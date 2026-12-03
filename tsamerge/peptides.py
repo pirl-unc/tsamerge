@@ -17,37 +17,57 @@ from .taxonomy import pick_primary_class
 STANDARD_AA = frozenset("ACDEFGHIKLMNPQRSTVWY")
 
 
-def find_canonical_wt_hits(peptides: Sequence[str], wt_sequences: Sequence[str]) -> set[str]:
+def find_canonical_wt_hits(
+    peptides: Sequence[str],
+    wt_sequences: Sequence[str],
+    *,
+    il_indistinguishable: bool = False,
+) -> set[str]:
     """Return the exact subset of ``peptides`` appearing verbatim in ``wt_sequences``.
 
+    When ``il_indistinguishable=True``, Isoleucine (``I``) and Leucine (``L``)
+    are treated as equivalent (matching isobaric mass-spectrometry matching).
     Uses a 2-stage line-filter (``rg -F`` / ``grep -F``) followed by exact
     Python substring checks so overlapping peptides are never missed while
     scanning tens of millions of residues in ~1 second.
     """
     if not peptides or not wt_sequences:
         return set()
-    # Small reference proteomes (e.g. unit tests) are fastest in pure Python
-    total_wt_chars = sum(len(s) for s in wt_sequences)
-    if total_wt_chars < 500_000:
-        joined = "\n".join(wt_sequences)
-        return {p for p in peptides if p in joined}
+    if il_indistinguishable:
+        norm_wt = [s.replace("I", "L") for s in wt_sequences]
+        key_to_peps: dict[str, list[str]] = defaultdict(list)
+        for p in peptides:
+            key_to_peps[p.replace("I", "L")].append(p)
+        norm_peps = list(key_to_peps.keys())
+    else:
+        norm_wt = list(wt_sequences)
+        norm_peps = list(peptides)
+        key_to_peps = {p: [p] for p in peptides}
 
-    with tempfile.TemporaryDirectory() as td:
-        wt_file = Path(td) / "wt.txt"
-        pep_file = Path(td) / "peps.txt"
-        wt_file.write_text("\n".join(wt_sequences) + "\n")
-        pep_file.write_text("\n".join(peptides) + "\n")
-        rg = shutil.which("rg")
-        cmd = (
-            [rg, "-F", "--no-filename", "-f", str(pep_file), str(wt_file)]
-            if rg
-            else ["grep", "-F", "-f", str(pep_file), str(wt_file)]
-        )
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode not in (0, 1):
-            raise RuntimeError(f"Canonical WT subtraction failed: {proc.stderr[:300]}")
-        matched_lines = proc.stdout
-    return {p for p in peptides if p in matched_lines}
+    # Small reference proteomes (e.g. unit tests) are fastest in pure Python
+    total_wt_chars = sum(len(s) for s in norm_wt)
+    if total_wt_chars < 500_000:
+        joined = "\n".join(norm_wt)
+        hit_keys = {k for k in norm_peps if k in joined}
+    else:
+        with tempfile.TemporaryDirectory() as td:
+            wt_file = Path(td) / "wt.txt"
+            pep_file = Path(td) / "peps.txt"
+            wt_file.write_text("\n".join(norm_wt) + "\n")
+            pep_file.write_text("\n".join(norm_peps) + "\n")
+            rg = shutil.which("rg")
+            cmd = (
+                [rg, "-F", "--no-filename", "-f", str(pep_file), str(wt_file)]
+                if rg
+                else ["grep", "-F", "-f", str(pep_file), str(wt_file)]
+            )
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode not in (0, 1):
+                raise RuntimeError(f"Canonical WT subtraction failed: {proc.stderr[:300]}")
+            matched_lines = proc.stdout
+        hit_keys = {k for k in norm_peps if k in matched_lines}
+
+    return {p for k in hit_keys for p in key_to_peps[k]}
 
 
 def extract_target_peptides(
@@ -56,6 +76,8 @@ def extract_target_peptides(
     proteome: ReferenceProteome | None = None,
     min_length: int = 8,
     max_length: int = 15,
+    flank_length: int = 5,
+    il_indistinguishable: bool = False,
     include_flagged: bool = False,
 ) -> list[PeptideRecord]:
     """Extract target peptides of length ``min_length..max_length`` from aligned proteins.
@@ -109,7 +131,11 @@ def extract_target_peptides(
         if all(owner.antigen_class.subtract_canonical_wt_peptides for owner in owners)
     ]
     wt_hits = (
-        find_canonical_wt_hits(to_check_wt, proteome.all_wt_sequences)
+        find_canonical_wt_hits(
+            to_check_wt,
+            proteome.all_wt_sequences,
+            il_indistinguishable=il_indistinguishable,
+        )
         if proteome is not None and to_check_wt
         else set()
     )
@@ -123,6 +149,10 @@ def extract_target_peptides(
         assert primary.alignment is not None
         ann = annotate_peptide(pep, primary, primary.alignment)
         assert ann is not None
+
+        idx = primary.sequence.find(pep)
+        n_flank = primary.sequence[max(0, idx - flank_length):idx] if idx >= 0 and flank_length > 0 else ""
+        c_flank = primary.sequence[idx + len(pep):idx + len(pep) + flank_length] if idx >= 0 and flank_length > 0 else ""
 
         genes = tuple(dict.fromkeys(g for o in owners for g in o.genes))
         acls = pick_primary_class(o.antigen_class for o in owners)
@@ -144,6 +174,8 @@ def extract_target_peptides(
                 genomic_variant=";".join(gvs[:2]) if gvs else "not_reported",
                 protein_change=";".join(pcs[:2]) if pcs else "not_reported",
                 raw_pipeline_events=primary.raw_pipeline_events,
+                n_flank=n_flank,
+                c_flank=c_flank,
                 flags=flags,
             )
         )
