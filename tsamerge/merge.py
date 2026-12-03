@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Iterable
+from collections.abc import Iterable, Sequence
 
-from .models import CanonicalProtein, MergeResult, ProvenanceEntry, SourceRecord
+from .models import CanonicalProtein, MergeResult, PeptideRecord, ProvenanceEntry, SourceRecord
 from .taxonomy import AntigenFilter, pick_primary_class
 
 PIPELINE_ORDER = {"Exacto": 0, "Isovar": 1, "pVACseq": 2, "LENS": 3}
@@ -174,3 +174,150 @@ def merge_sources(
         excluded_by_filter=excluded,
         provenance=provenance,
     )
+
+
+def collapse_alt_isoforms(
+    result: MergeResult,
+    peptides: Sequence[PeptideRecord],
+    *,
+    isoform_pipelines: Sequence[str] = ("pVACseq",),
+) -> MergeResult:
+    """Collapse redundant alternate-isoform proteins whose target peptides are already covered.
+
+    DNA-only variant annotators such as VEP / pVACseq frequently emit dozens of
+    Ensembl transcript isoforms per variant (e.g., 51 MADD isoforms) that all
+    carry the exact same mutant peptides. This pass:
+
+    1. Keeps all proteins from non-isoform pipelines (e.g., Exacto, Isovar, LENS)
+       and any multi-pipeline proteins as anchors.
+    2. For single-pipeline proteins from ``isoform_pipelines``:
+       - If 100% of their target peptides are already contained in anchor
+         proteins, attaches their pipeline support & raw members onto the
+         best-overlapping anchor protein and logs ``alt_isoform_same_peptides``
+         in ``result.provenance``.
+       - For remaining isoform-only peptides not covered by anchors, runs
+         deterministic greedy set-cover (most newly covered peptides, then
+         longest sequence) to emit one representative protein per uncovered
+         event while collapsing redundant sibling isoforms onto it.
+    3. Rewrites ``canonical_protein_ids`` on ``peptides`` to reference only
+       retained canonical proteins.
+    """
+    iso_pipe_set = set(isoform_pipelines)
+    if not result.proteins or not peptides or not iso_pipe_set:
+        return result
+
+    peps_by_prot: dict[str, set[str]] = defaultdict(set)
+    for pr in peptides:
+        for cid in pr.canonical_protein_ids:
+            peps_by_prot[cid].add(pr.peptide)
+
+    anchors: list[CanonicalProtein] = []
+    candidates: list[CanonicalProtein] = []
+    for prot in result.proteins:
+        # Never collapse flagged proteins or proteins supported by non-isoform pipelines
+        if (not prot.is_clean) or (set(prot.pipelines) - iso_pipe_set):
+            anchors.append(prot)
+        else:
+            candidates.append(prot)
+
+    if not candidates:
+        return result
+
+    covered_peps: set[str] = set()
+    for a in anchors:
+        covered_peps.update(peps_by_prot.get(a.seq_id, set()))
+
+    reassigned: dict[str, str] = {}  # old_seq_id -> target_seq_id
+    by_id: dict[str, CanonicalProtein] = {p.seq_id: p for p in result.proteins}
+
+    def _attach_alt_isoform(src: CanonicalProtein, dst: CanonicalProtein) -> None:
+        all_src_members = src.exact_members + src.collapsed_substrings + src.collapsed_alt_isoforms
+        dst.collapsed_alt_isoforms.extend(all_src_members)
+        dst.pipelines = _sort_pipelines(list(dst.pipelines) + list(src.pipelines))
+        dst.genes = tuple(dict.fromkeys(list(dst.genes) + list(src.genes)))
+        reassigned[src.seq_id] = dst.seq_id
+
+    # Step 1: Attach candidate isoforms whose peptides are already 100% covered by anchors
+    remaining: list[CanonicalProtein] = []
+    for cand in candidates:
+        c_peps = peps_by_prot.get(cand.seq_id, set())
+        if c_peps and c_peps.issubset(covered_peps):
+            best_anchor = max(
+                (a for a in anchors if a.is_clean and (peps_by_prot.get(a.seq_id, set()) & c_peps)),
+                key=lambda a: (len(peps_by_prot.get(a.seq_id, set()) & c_peps), a.length_aa, a.seq_id),
+                default=None,
+            )
+            if best_anchor is not None:
+                _attach_alt_isoform(cand, best_anchor)
+                continue
+        remaining.append(cand)
+
+    # Step 2: Greedy set-cover over remaining candidates that introduce new peptides
+    uncovered = set().union(*(peps_by_prot.get(c.seq_id, set()) for c in remaining)) - covered_peps
+    chosen: list[CanonicalProtein] = []
+    pool = list(remaining)
+
+    while uncovered and pool:
+        best = max(
+            pool,
+            key=lambda c: (len(peps_by_prot.get(c.seq_id, set()) & uncovered), c.length_aa, c.seq_id),
+        )
+        gain = peps_by_prot.get(best.seq_id, set()) & uncovered
+        if not gain:
+            break
+        chosen.append(best)
+        pool.remove(best)
+        uncovered -= gain
+        covered_peps |= peps_by_prot.get(best.seq_id, set())
+
+    kept_set = anchors + chosen
+    # Attach any leftover redundant isoforms in `pool` that had >=1 peptide to their best kept representative
+    still_kept: list[CanonicalProtein] = []
+    for leftover in pool:
+        l_peps = peps_by_prot.get(leftover.seq_id, set())
+        if l_peps:
+            best_dst = max(
+                (k for k in kept_set if k.is_clean and (peps_by_prot.get(k.seq_id, set()) & l_peps)),
+                key=lambda k: (len(peps_by_prot.get(k.seq_id, set()) & l_peps), k.length_aa, k.seq_id),
+                default=None,
+            )
+            if best_dst is not None:
+                _attach_alt_isoform(leftover, best_dst)
+                continue
+        still_kept.append(leftover)
+
+    if not reassigned:
+        return result
+
+    kept_ids = {p.seq_id for p in kept_set + still_kept}
+    result.proteins = [p for p in result.proteins if p.seq_id in kept_ids]
+
+    # Update provenance entries for collapsed alt-isoforms
+    updated_prov: list[ProvenanceEntry] = []
+    for entry in result.provenance:
+        if entry.canonical_seq_id in reassigned:
+            updated_prov.append(
+                ProvenanceEntry(
+                    canonical_seq_id=reassigned[entry.canonical_seq_id],
+                    resolution="alt_isoform_same_peptides",
+                    pipeline=entry.pipeline,
+                    source_id=entry.source_id,
+                    gene=entry.gene,
+                    antigen_class=entry.antigen_class,
+                    length_aa=entry.length_aa,
+                    event=entry.event,
+                )
+            )
+        else:
+            updated_prov.append(entry)
+    result.provenance = updated_prov
+
+    # Rewrite peptide canonical_protein_ids and pipeline support
+    for pr in peptides:
+        new_cids = tuple(dict.fromkeys(reassigned.get(cid, cid) for cid in pr.canonical_protein_ids))
+        pr.canonical_protein_ids = new_cids
+        pr.pipelines = _sort_pipelines(
+            list(pr.pipelines) + [pipe for cid in new_cids if cid in by_id for pipe in by_id[cid].pipelines]
+        )
+
+    return result

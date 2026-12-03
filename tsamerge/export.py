@@ -1,4 +1,4 @@
-"""Export clean, self-documenting MS / immunopeptidomics delivery bundles."""
+"""Export clean, self-documenting MS / immunopeptidomics delivery bundles (single- or multi-sample)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ import hashlib
 import re
 import zipfile
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from .models import MergeResult
 
@@ -15,6 +17,56 @@ from .models import MergeResult
 def _clean_token(val: str, max_len: int = 44) -> str:
     t = re.sub(r"\s+", "_", str(val).strip())
     return t[:max_len] + ("..." if len(t) > max_len else "")
+
+
+def _fmt_score_value(key: str, val: Any) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, bool):
+        return str(val)
+    if isinstance(val, float):
+        kl = key.lower()
+        if "affinity" in kl or kl.endswith("_nm"):
+            return f"{val:.2f}"
+        if "rank_el" in kl or "rank_ba" in kl:
+            return f"{val:.3f}"
+        return f"{val:.6f}"
+    return str(val)
+
+
+def _format_peptide_score_header_tokens(scores: dict[str, Any]) -> str:
+    """Format full, unambiguous predictor score tokens for FASTA headers."""
+    if not scores:
+        return ""
+    tokens: list[str] = []
+    # Find NetMHCpan-style and MHCflurry-style prefixes present in scores
+    for k in sorted(scores.keys()):
+        if k.endswith("_best_allele") and scores[k]:
+            prefix = k[: -len("_best_allele")]
+            tokens.append(f"{prefix}_allele={_clean_token(str(scores[k]), 24)}")
+            rank_key = f"{prefix}_rank_el_pct"
+            if scores.get(rank_key) is not None:
+                tokens.append(f"{rank_key}={float(scores[rank_key]):.3f}")
+            pres_key = f"{prefix}_presentation_pct"
+            if scores.get(pres_key) is not None:
+                tokens.append(f"{prefix}_pres_pct={float(scores[pres_key]):.4f}")
+    return (" " + " ".join(tokens)) if tokens else ""
+
+
+def _format_protein_score_header_tokens(summary: dict[str, Any]) -> str:
+    if not summary:
+        return ""
+    tokens: list[str] = []
+    if "n_passing_peptides" in summary:
+        tokens.append(f"peps={summary['n_passing_peptides']}")
+    for k in sorted(summary.keys()):
+        if k.endswith("_best_rank_el_pct") and summary[k] is not None:
+            prefix = k[: -len("_best_rank_el_pct")]
+            tokens.append(f"{prefix}_rank_el_pct={float(summary[k]):.3f}")
+        elif k.endswith("_best_presentation_pct") and summary[k] is not None:
+            prefix = k[: -len("_best_presentation_pct")]
+            tokens.append(f"{prefix}_pres_pct={float(summary[k]):.4f}")
+    return (" " + " ".join(tokens)) if tokens else ""
 
 
 def _write_fasta(path: Path, records: list[tuple[str, str]]) -> None:
@@ -26,18 +78,29 @@ def _write_fasta(path: Path, records: list[tuple[str, str]]) -> None:
                 f.write(seq[i:i + 80] + "\n")
 
 
-def export_bundle(
-    result: MergeResult,
-    output_dir: str | Path,
-    *,
-    create_zip: bool = True,
-) -> Path:
-    """Write non-redundant protein FASTA/TSV, peptide FASTA/TSV, audit ledgers, README, and SHA256SUMS."""
-    out = Path(output_dir).resolve()
-    (out / "audit").mkdir(parents=True, exist_ok=True)
+def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
+    """Write per-sample FASTAs, TSVs, and audit ledgers into ``out``."""
     sample = result.sample_id
     clean_prots = result.clean_proteins
     flagged_prots = result.flagged_proteins
+
+    # Discover extra protein summary score columns across clean proteins
+    extra_prot_score_cols: list[str] = []
+    has_pep_summary = any(bool(p.peptide_summary) for p in clean_prots)
+    if has_pep_summary:
+        extra_prot_score_cols = [
+            "n_passing_peptides",
+            "n_passing_peptides_8_11",
+            "n_passing_peptides_12_15",
+        ]
+        dynamic_best_cols = sorted({
+            k
+            for p in clean_prots
+            for k in p.peptide_summary
+            if k.endswith(("_best_rank_el_pct", "_best_presentation_pct"))
+        })
+        extra_prot_score_cols.extend(dynamic_best_cols)
+        extra_prot_score_cols.append("passing_peptides")
 
     # 1. Clean non-redundant protein FASTA & TSV
     prot_fasta: list[tuple[str, str]] = []
@@ -55,9 +118,10 @@ def export_bundle(
             f"group={p.antigen_class.group.value} "
             f"class={_clean_token(p.antigen_class.display_name, 32)} "
             f"pipelines={pipes} len={p.length_aa}"
+            f"{_format_protein_score_header_tokens(p.peptide_summary)}"
         )
         prot_fasta.append((hdr, p.sequence))
-        prot_rows.append({
+        row: dict[str, str] = {
             "seq_id": p.seq_id,
             "sample": p.sample_id,
             "genes": genes_str,
@@ -73,20 +137,36 @@ def export_bundle(
             "n_pipelines": str(len(p.pipelines)),
             "n_exact_records": str(len(p.exact_members)),
             "n_collapsed_substring_records": str(len(p.collapsed_substrings)),
+            "n_collapsed_alt_isoforms": str(len(p.collapsed_alt_isoforms)),
             "exact_member_ids": ";".join(f"{m.pipeline}:{m.source_id}" for m in p.exact_members),
             "collapsed_substring_ids": ";".join(
                 f"{m.pipeline}:{m.source_id}(len={len(m.sequence)})" for m in p.collapsed_substrings
             ),
+            "collapsed_alt_isoform_ids": ";".join(
+                f"{m.pipeline}:{m.source_id}(len={len(m.sequence)})" for m in p.collapsed_alt_isoforms
+            ),
             "raw_pipeline_events": p.raw_pipeline_events,
-        })
+        }
+        if has_pep_summary:
+            ps = p.peptide_summary
+            row["n_passing_peptides"] = str(ps.get("n_passing_peptides", 0))
+            row["n_passing_peptides_8_11"] = str(ps.get("n_passing_peptides_8_11", 0))
+            row["n_passing_peptides_12_15"] = str(ps.get("n_passing_peptides_12_15", 0))
+            for col in extra_prot_score_cols:
+                if col not in row and col != "passing_peptides":
+                    row[col] = _fmt_score_value(col, ps.get(col))
+            row["passing_peptides"] = ";".join(ps.get("passing_peptides", []))
+        prot_rows.append(row)
 
     _write_fasta(out / f"{sample}_clean_nonredundant_proteins.fasta", prot_fasta)
     prot_fields = [
         "seq_id", "sample", "genes", "antigen_group", "antigen_class",
         "mutation_summary", "genomic_variant", "protein_change", "mutant_span_aa",
         "wt_reference_protein_id", "length_aa", "pipelines", "n_pipelines",
-        "n_exact_records", "n_collapsed_substring_records",
-        "exact_member_ids", "collapsed_substring_ids", "raw_pipeline_events",
+        "n_exact_records", "n_collapsed_substring_records", "n_collapsed_alt_isoforms",
+        "exact_member_ids", "collapsed_substring_ids", "collapsed_alt_isoform_ids",
+        "raw_pipeline_events",
+        *extra_prot_score_cols,
     ]
     with (out / f"{sample}_clean_proteins.tsv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=prot_fields, delimiter="\t", lineterminator="\n")
@@ -95,6 +175,14 @@ def export_bundle(
 
     # 2. Target peptide FASTA & TSV (if extracted)
     if result.peptides:
+        score_keys: list[str] = []
+        seen_sk: set[str] = set()
+        for pr in result.peptides:
+            for k in pr.scores:
+                if k not in seen_sk:
+                    seen_sk.add(k)
+                    score_keys.append(k)
+
         pep_fasta: list[tuple[str, str]] = []
         pep_rows: list[dict[str, str]] = []
         for idx, pr in enumerate(result.peptides, 1):
@@ -112,6 +200,7 @@ def export_bundle(
                 f"mutation={_clean_token(pr.mutation_summary, 36)} "
                 f"variant={_clean_token(pr.genomic_variant, 36)} "
                 f"pipelines={pipes}"
+                f"{_format_peptide_score_header_tokens(pr.scores)}"
             )
             pep_fasta.append((hdr, pr.peptide))
             row = {
@@ -132,17 +221,19 @@ def export_bundle(
                 "canonical_protein_ids": ";".join(pr.canonical_protein_ids),
                 "raw_pipeline_events": pr.raw_pipeline_events,
             }
-            for k, v in sorted(pr.scores.items()):
-                row[k] = str(v)
+            for k in score_keys:
+                row[k] = _fmt_score_value(k, pr.scores.get(k))
             pep_rows.append(row)
 
         _write_fasta(out / f"{sample}_clean_peptides.fasta", pep_fasta)
+        pep_fields = list(pep_rows[0].keys())
         with (out / f"{sample}_clean_peptides.tsv").open("w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(pep_rows[0].keys()), delimiter="\t", lineterminator="\n")
+            w = csv.DictWriter(f, fieldnames=pep_fields, delimiter="\t", lineterminator="\n")
             w.writeheader()
             w.writerows(pep_rows)
 
-    # 3. Audit ledgers: excluded flagged artifacts & full raw-to-canonical provenance
+    # 3. Audit ledgers: excluded flagged artifacts, excluded zero-peptide proteins,
+    #    antigen-filtered records, and full raw-to-canonical provenance
     excl_fields = [
         "seq_id", "sample", "exclusion_flags", "genes", "antigen_group", "antigen_class",
         "mutation_summary", "genomic_variant", "length_aa", "pipelines", "raw_pipeline_events",
@@ -165,6 +256,41 @@ def export_bundle(
                 "raw_pipeline_events": p.raw_pipeline_events,
             })
 
+    if result.excluded_no_passing_peptides:
+        with (out / "audit" / f"{sample}_excluded_no_passing_peptides.tsv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=excl_fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            for p in result.excluded_no_passing_peptides:
+                w.writerow({
+                    "seq_id": p.seq_id,
+                    "sample": p.sample_id,
+                    "exclusion_flags": "no_passing_peptides",
+                    "genes": ";".join(p.genes),
+                    "antigen_group": p.antigen_class.group.value,
+                    "antigen_class": p.antigen_class.display_name,
+                    "mutation_summary": p.mutation_summary,
+                    "genomic_variant": p.genomic_variant,
+                    "length_aa": str(p.length_aa),
+                    "pipelines": ",".join(p.pipelines),
+                    "raw_pipeline_events": p.raw_pipeline_events,
+                })
+
+    if result.excluded_by_filter:
+        filt_fields = ["pipeline", "source_id", "gene", "antigen_group", "antigen_class", "length_aa", "event"]
+        with (out / "audit" / f"{sample}_excluded_by_antigen_filter.tsv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=filt_fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            for r in result.excluded_by_filter:
+                w.writerow({
+                    "pipeline": r.pipeline,
+                    "source_id": r.source_id,
+                    "gene": r.gene,
+                    "antigen_group": r.antigen_class.group.value,
+                    "antigen_class": r.antigen_class.display_name,
+                    "length_aa": str(len(r.sequence)),
+                    "event": r.event,
+                })
+
     prov_fields = [
         "canonical_seq_id", "resolution", "pipeline", "source_id",
         "gene", "antigen_group", "antigen_class", "length_aa", "event",
@@ -185,21 +311,74 @@ def export_bundle(
                 "event": entry.event,
             })
 
-    # 4. README & SHA256SUMS
-    class_counts = Counter(p.antigen_class.display_name for p in clean_prots)
+    len_counts = dict(sorted(Counter(p.length for p in result.peptides).items()))
+    return {
+        "sample": sample,
+        "clean_proteins": len(clean_prots),
+        "flagged_proteins": len(flagged_prots),
+        "excluded_no_passing_peptides": len(result.excluded_no_passing_peptides),
+        "excluded_by_filter": len(result.excluded_by_filter),
+        "peptides_total": len(result.peptides),
+        "peptides_8_11": sum(1 for p in result.peptides if p.length <= 11),
+        "peptides_12_15": sum(1 for p in result.peptides if p.length >= 12),
+        "by_length": len_counts,
+        "class_counts": Counter(p.antigen_class.display_name for p in clean_prots),
+        "metadata": result.metadata,
+    }
+
+
+def export_multi_sample_bundle(
+    results: Sequence[MergeResult],
+    output_dir: str | Path,
+    *,
+    title: str | None = None,
+    create_zip: bool = True,
+) -> Path:
+    """Write a unified single- or multi-sample MS / immunopeptidomics delivery bundle."""
+    if not results:
+        raise ValueError("export_multi_sample_bundle requires at least one MergeResult")
+    out = Path(output_dir).resolve()
+    (out / "audit").mkdir(parents=True, exist_ok=True)
+
+    summaries = [_write_sample_files(res, out) for res in results]
+    sample_names = " & ".join(s["sample"] for s in summaries)
+    heading = title or f"{sample_names} Non-Redundant TSA Proteome Delivery (`tsamerge`)"
+
     readme = [
-        f"# {sample} Non-Redundant TSA Proteome Delivery (`tsamerge`)",
+        f"# {heading}",
         "",
-        f"- **Clean non-redundant proteins:** {len(clean_prots)}",
-        f"- **Flagged/excluded artifacts (`audit/`):** {len(flagged_prots)}",
-        f"- **Excluded by antigen-class filter:** {len(result.excluded_by_filter)}",
-        f"- **Target peptides extracted:** {len(result.peptides)}",
+        "## Summary",
         "",
-        "## Included Antigen Classes",
-        "",
+        "| Sample | Clean Proteins | Flagged (`audit/`) | Filtered (Class) | Peptides 8–11 | Peptides 12–15 | Total Peptides | Length Distribution |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
     ]
-    for cls_name, count in sorted(class_counts.items()):
+    total_classes: Counter[str] = Counter()
+    for s in summaries:
+        total_classes.update(s["class_counts"])
+        readme.append(
+            f"| **{s['sample']}** | {s['clean_proteins']} | {s['flagged_proteins']} "
+            f"| {s['excluded_by_filter']} | {s['peptides_8_11']} | {s['peptides_12_15']} "
+            f"| **{s['peptides_total']}** | `{s['by_length']}` |"
+        )
+
+    # Record predictor / selection metadata if present
+    meta_entries = [s["metadata"] for s in summaries if s["metadata"]]
+    if meta_entries:
+        m0 = meta_entries[0]
+        readme.extend(["", "## MHC Presentation Scoring & Selection", ""])
+        if m0.get("alleles"):
+            for s in summaries:
+                if s["metadata"].get("alleles"):
+                    readme.append(f"- **{s['sample']} alleles:** `{', '.join(s['metadata']['alleles'])}`")
+        if m0.get("predictors"):
+            readme.append(f"- **Predictors:** {', '.join(m0['predictors'])}")
+        if m0.get("selection_summary"):
+            readme.append(f"- **Selection rule:** {m0['selection_summary']}")
+
+    readme.extend(["", "## Included Antigen Classes", ""])
+    for cls_name, count in sorted(total_classes.items()):
         readme.append(f"- **{cls_name}:** {count}")
+
     readme.extend([
         "",
         "## Peptide Residue Marking (`wt_lower_mut_UPPER`)",
@@ -227,3 +406,13 @@ def export_bundle(
                     zf.write(p, arcname=f"{out.name}/{p.relative_to(out).as_posix()}")
         return zip_path
     return out
+
+
+def export_bundle(
+    result: MergeResult,
+    output_dir: str | Path,
+    *,
+    create_zip: bool = True,
+) -> Path:
+    """Write non-redundant protein FASTA/TSV, peptide FASTA/TSV, audit ledgers, README, and SHA256SUMS."""
+    return export_multi_sample_bundle([result], output_dir, create_zip=create_zip)

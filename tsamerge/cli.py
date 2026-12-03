@@ -3,22 +3,37 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from collections.abc import Sequence
+from pathlib import Path
 
 from . import __version__
 from .adapters import (
     load_exacto_fasta,
+    load_exacto_proteoform_tsv,
     load_generic_fasta,
     load_isovar_fasta,
     load_lens_report,
     load_pvacseq_fasta,
+    read_fasta,
 )
 from .alignment import ReferenceProteome, align_protein_to_wt
-from .export import export_bundle
-from .merge import merge_sources
-from .models import SourceRecord
+from .export import _fmt_score_value, export_bundle
+from .merge import collapse_alt_isoforms, merge_sources
+from .models import PeptideAnnotation, PeptideRecord, SourceRecord
 from .peptides import extract_target_peptides
 from .qc import flag_artifacts
+from .scoring import (
+    MHCflurryScorer,
+    NetMHCpanScorer,
+    PeptideScorer,
+    PrecomputedScorer,
+    SelectionCriteria,
+    load_scores_tsv,
+    normalize_hla_allele,
+    score_and_filter_peptides,
+    summarize_proteins_from_peptides,
+)
 from .taxonomy import PRESETS, AntigenClass, AntigenFilter, AntigenGroup, parse_antigen_class
 
 
@@ -31,10 +46,63 @@ def _split_csv_arg(values: list[str] | None) -> list[str] | None:
     return out
 
 
+def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
+    sc = parser.add_argument_group("MHC Class I presentation rescoring (NetMHCpan / MHCflurry / precomputed)")
+    sc.add_argument(
+        "--alleles",
+        action="append",
+        default=None,
+        help="HLA Class I alleles (comma-separated or repeatable, e.g. HLA-A*01:01,HLA-B*08:01)",
+    )
+    sc.add_argument("--score-netmhcpan", action="store_true", help="Score peptides with local NetMHCpan (-BA)")
+    sc.add_argument("--netmhcpan-bin", default=None, help="Path to netMHCpan executable (or set NETMHCPAN_BIN)")
+    sc.add_argument("--score-mhcflurry", action="store_true", help="Score peptides with MHCflurry Class1PresentationPredictor")
+    sc.add_argument(
+        "--mhcflurry-python",
+        default=None,
+        help="Optional Python executable in a dedicated MHCflurry venv (e.g. PyTorch mhcflurry 2.5)",
+    )
+    sc.add_argument("--mhcflurry-use-flanks", action="store_true", help="Pass 5-aa N/C protein flanks to MHCflurry")
+    sc.add_argument("--scores-tsv", action="append", default=[], help="Load precomputed (peptide, allele, predictor) TSV")
+    sc.add_argument("--score-cache", default=None, help="Path to read/write cached (peptide, allele, predictor) scores TSV")
+    sc.add_argument("--netmhcpan-prefix", default="netmhcpan", help="Output column prefix for NetMHCpan (default: netmhcpan)")
+    sc.add_argument("--mhcflurry-prefix", default="mhcflurry", help="Output column prefix for MHCflurry (default: mhcflurry)")
+    sc.add_argument(
+        "--selection-mode",
+        choices=("union", "intersection", "none"),
+        default="union",
+        help="Multi-predictor selection mode (default: union)",
+    )
+    sc.add_argument("--netmhcpan-rank-cutoff", type=float, default=2.0, help="NetMHCpan EL %%Rank cutoff (default: 2.0)")
+    sc.add_argument("--mhcflurry-pct-cutoff", type=float, default=2.0, help="MHCflurry presentation %% cutoff (default: 2.0)")
+    sc.add_argument("--mhcflurry-score-cutoff", type=float, default=None, help="Optional minimum MHCflurry presentation score")
+    sc.add_argument("--max-affinity-nm", type=float, default=None, help="Optional maximum predicted IC50 affinity (nM)")
+    sc.add_argument("--keep-all-peptides", action="store_true", help="Keep non-passing peptides with pass_* flags attached")
+
+
+def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
+    scorers: list[PeptideScorer] = []
+    if args.score_netmhcpan or args.netmhcpan_bin:
+        scorers.append(NetMHCpanScorer(binary=args.netmhcpan_bin))
+    if args.score_mhcflurry or args.mhcflurry_python:
+        scorers.append(
+            MHCflurryScorer(
+                use_flanks=args.mhcflurry_use_flanks,
+                python_executable=args.mhcflurry_python,
+            )
+        )
+    for path in args.scores_tsv:
+        loaded = load_scores_tsv(path)
+        predictors = list(dict.fromkeys(r.predictor for r in loaded))
+        for pred_name in predictors:
+            scorers.append(PrecomputedScorer(loaded, predictor=pred_name, name=pred_name))
+    return scorers
+
+
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="tsamerge",
-        description="Merge, deduplicate, QC-flag, WT-annotate, and export TSA protein/peptide predictions across pipelines.",
+        description="Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines.",
     )
     parser.add_argument("--version", action="version", version=f"tsamerge {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -45,8 +113,11 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--sample-id", required=True, help="Sample / cell-line identifier (e.g. COLO829)")
     m.add_argument("--output-dir", required=True, help="Output directory for FASTAs, TSVs, audit ledgers, and zip")
     m.add_argument("--isovar", action="append", default=[], help="Isovar protein FASTA (repeatable)")
+    m.add_argument("--isovar-tsv", action="append", default=[], help="Optional paired Isovar proteins.tsv matching --isovar order")
     m.add_argument("--exacto", action="append", default=[], help="Exacto protein FASTA (repeatable)")
-    m.add_argument("--pvacseq", action="append", default=[], help="pVACseq / pVACfuse protein FASTA (repeatable)")
+    m.add_argument("--exacto-tsv", action="append", default=[], help="Exacto proteoform list TSV (repeatable)")
+    m.add_argument("--pvacseq", action="append", default=[], help="pVACseq protein FASTA (repeatable)")
+    m.add_argument("--pvacfuse", action="append", default=[], help="pVACfuse fusion protein FASTA (repeatable)")
     m.add_argument("--lens", action="append", default=[], help="LENS report TSV (repeatable)")
     m.add_argument(
         "--fasta",
@@ -64,6 +135,11 @@ def make_parser() -> argparse.ArgumentParser:
     flt.add_argument("--exclude-class", action="append", help="Exclude fine-grained class(es)")
 
     m.add_argument("--no-collapse-substrings", action="store_true", help="Keep shorter substrings separate instead of collapsing")
+    m.add_argument(
+        "--collapse-alt-isoforms",
+        action="store_true",
+        help="Collapse redundant pVACseq alternate isoforms covering the same target peptides via greedy set-cover",
+    )
     m.add_argument("--no-qc-flags", action="store_true", help="Disable MHC/paralog noise and unphased single-SNV flagging")
     m.add_argument(
         "--ensembl-release",
@@ -75,7 +151,23 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--extract-peptides", action="store_true", help="Extract target peptides (default 8-15mers)")
     m.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length (default: 8)")
     m.add_argument("--max-peptide-length", type=int, default=15, help="Maximum peptide length (default: 15)")
+    m.add_argument(
+        "--il-indistinguishable",
+        action="store_true",
+        help="Treat Isoleucine (I) and Leucine (L) as equivalent during canonical WT subtraction (MS proteomics)",
+    )
+    m.add_argument(
+        "--filter-proteins-with-peptides",
+        action="store_true",
+        help="Keep only clean proteins carrying >= 1 passing peptide (zeros logged in audit/)",
+    )
+    _add_scoring_args(m)
     m.add_argument("--no-zip", action="store_true", help="Skip creating a .zip archive alongside --output-dir")
+
+    s = sub.add_parser("score", help="Rescore a standalone peptide FASTA/TSV/list with NetMHCpan and/or MHCflurry")
+    s.add_argument("--peptides", required=True, help="Input peptides file (.fasta/.fa, .tsv with 'peptide' column, or 1 peptide/line)")
+    s.add_argument("--output-tsv", required=True, help="Output scored peptides TSV")
+    _add_scoring_args(s)
     return parser
 
 
@@ -92,12 +184,17 @@ def _cmd_classes() -> int:
 
 def _cmd_merge(args: argparse.Namespace) -> int:
     records: list[SourceRecord] = []
-    for path in args.isovar:
-        records.extend(load_isovar_fasta(path, sample_id=args.sample_id))
+    for idx, path in enumerate(args.isovar):
+        meta_tsv = args.isovar_tsv[idx] if idx < len(args.isovar_tsv) else None
+        records.extend(load_isovar_fasta(path, metadata_tsv=meta_tsv, sample_id=args.sample_id))
     for path in args.exacto:
         records.extend(load_exacto_fasta(path, sample_id=args.sample_id))
+    for path in args.exacto_tsv:
+        records.extend(load_exacto_proteoform_tsv(path, sample_id=args.sample_id))
     for path in args.pvacseq:
-        records.extend(load_pvacseq_fasta(path, sample_id=args.sample_id))
+        records.extend(load_pvacseq_fasta(path, sample_id=args.sample_id, is_fusion=False))
+    for path in args.pvacfuse:
+        records.extend(load_pvacseq_fasta(path, sample_id=args.sample_id, is_fusion=True))
     for path in args.lens:
         records.extend(load_lens_report(path, sample_id=args.sample_id))
     for spec in args.fasta:
@@ -129,20 +226,178 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     for prot in result.proteins:
         prot.alignment = align_protein_to_wt(prot, proteome)
 
-    if args.extract_peptides:
-        result.peptides = extract_target_peptides(
+    scorers = _build_scorers(args)
+    need_peptides = bool(
+        args.extract_peptides or scorers or args.collapse_alt_isoforms or args.filter_proteins_with_peptides
+    )
+    if need_peptides:
+        peptides = extract_target_peptides(
             result.proteins,
             proteome=proteome,
             min_length=args.min_peptide_length,
             max_length=args.max_peptide_length,
+            il_indistinguishable=args.il_indistinguishable,
         )
+        if scorers:
+            alleles = [normalize_hla_allele(a) for a in (_split_csv_arg(args.alleles) or [])]
+            if not alleles and any(not isinstance(s, PrecomputedScorer) for s in scorers):
+                raise ValueError("--alleles is required when running NetMHCpan or MHCflurry scoring")
+            criteria = SelectionCriteria(
+                mode=args.selection_mode,
+                max_netmhcpan_rank_el_pct=args.netmhcpan_rank_cutoff,
+                max_mhcflurry_presentation_pct=args.mhcflurry_pct_cutoff,
+                min_mhcflurry_presentation_score=args.mhcflurry_score_cutoff,
+                max_affinity_nm=args.max_affinity_nm,
+                filter_passing=not args.keep_all_peptides,
+            )
+            kept_peps, excl_peps, _ = score_and_filter_peptides(
+                peptides,
+                alleles=alleles,
+                scorers=scorers,
+                criteria=criteria,
+                score_cache=args.score_cache,
+                netmhcpan_prefix=args.netmhcpan_prefix,
+                mhcflurry_prefix=args.mhcflurry_prefix,
+            )
+            result.peptides = kept_peps
+            result.excluded_peptides = excl_peps
+            pred_labels = []
+            for sc in scorers:
+                ver = getattr(sc, "version", None)
+                pred_labels.append(f"{sc.name} ({ver})" if ver else sc.name)
+            result.metadata = {
+                "alleles": alleles,
+                "predictors": pred_labels,
+                "selection_summary": (
+                    f"mode={criteria.mode}, netmhcpan_rank_el_pct<={criteria.max_netmhcpan_rank_el_pct}, "
+                    f"mhcflurry_presentation_pct<={criteria.max_mhcflurry_presentation_pct}"
+                ),
+            }
+        else:
+            result.peptides = peptides
+
+        if args.collapse_alt_isoforms:
+            collapse_alt_isoforms(result, result.peptides)
+
+        kept_prots, empty_prots = summarize_proteins_from_peptides(
+            result.proteins,
+            result.peptides,
+            filter_empty=args.filter_proteins_with_peptides,
+            netmhcpan_prefix=args.netmhcpan_prefix,
+            mhcflurry_prefix=args.mhcflurry_prefix,
+        )
+        result.proteins = kept_prots
+        result.excluded_no_passing_peptides = empty_prots
 
     out = export_bundle(result, args.output_dir, create_zip=not args.no_zip)
     print(
         f"Exported {len(result.clean_proteins)} clean proteins "
-        f"({len(result.flagged_proteins)} flagged, {len(result.excluded_by_filter)} filtered out, "
+        f"({len(result.flagged_proteins)} flagged, {len(result.excluded_by_filter)} filtered by class, "
+        f"{len(result.excluded_no_passing_peptides)} zero-peptide, "
         f"{len(result.peptides)} peptides) -> {out}"
     )
+    return 0
+
+
+def _load_standalone_peptides(path: Path) -> list[PeptideRecord]:
+    suffix = path.suffix.lower()
+    raw_peps: list[tuple[str, str, str]] = []  # (peptide, n_flank, c_flank)
+    if suffix in (".fa", ".fasta", ".faa"):
+        for _hdr, seq in read_fasta(path):
+            cleaned = seq.strip().upper()
+            if cleaned:
+                raw_peps.append((cleaned, "", ""))
+    elif suffix in (".tsv", ".csv"):
+        delim = "," if suffix == ".csv" else "\t"
+        with path.open() as handle:
+            for row in csv.DictReader(handle, delimiter=delim):
+                pep = (row.get("peptide") or row.get("Peptide") or "").strip().upper()
+                if pep:
+                    raw_peps.append((pep, (row.get("n_flank") or "").strip(), (row.get("c_flank") or "").strip()))
+    else:
+        for line in path.read_text().splitlines():
+            pep = line.strip().upper()
+            if pep and not pep.startswith("#"):
+                raw_peps.append((pep, "", ""))
+
+    records: list[PeptideRecord] = []
+    seen: set[str] = set()
+    for pep, nf, cf in raw_peps:
+        if pep in seen:
+            continue
+        seen.add(pep)
+        records.append(
+            PeptideRecord(
+                peptide=pep,
+                genes=(),
+                antigen_class=AntigenClass.OTHER,
+                pipelines=(),
+                canonical_protein_ids=(),
+                annotation=PeptideAnnotation(
+                    peptide=pep,
+                    protein_pos_1based="1-" + str(len(pep)),
+                    n_mutant_residues=len(pep),
+                    mutant_positions_1based="1-" + str(len(pep)),
+                    wt_peptide="not_aligned",
+                    peptide_wt_lower_mut_UPPER=pep,
+                ),
+                mutation_summary="",
+                genomic_variant="not_reported",
+                protein_change="not_reported",
+                raw_pipeline_events="",
+                n_flank=nf,
+                c_flank=cf,
+            )
+        )
+    return records
+
+
+def _cmd_score(args: argparse.Namespace) -> int:
+    scorers = _build_scorers(args)
+    if not scorers:
+        raise ValueError("Specify at least one scorer: --score-netmhcpan, --score-mhcflurry, or --scores-tsv")
+    alleles = [normalize_hla_allele(a) for a in (_split_csv_arg(args.alleles) or [])]
+    if not alleles and any(not isinstance(s, PrecomputedScorer) for s in scorers):
+        raise ValueError("--alleles is required when running NetMHCpan or MHCflurry scoring")
+
+    records = _load_standalone_peptides(Path(args.peptides))
+    criteria = SelectionCriteria(
+        mode=args.selection_mode,
+        max_netmhcpan_rank_el_pct=args.netmhcpan_rank_cutoff,
+        max_mhcflurry_presentation_pct=args.mhcflurry_pct_cutoff,
+        min_mhcflurry_presentation_score=args.mhcflurry_score_cutoff,
+        max_affinity_nm=args.max_affinity_nm,
+        filter_passing=not args.keep_all_peptides,
+    )
+    kept, excluded, _ = score_and_filter_peptides(
+        records,
+        alleles=alleles,
+        scorers=scorers,
+        criteria=criteria,
+        score_cache=args.score_cache,
+        netmhcpan_prefix=args.netmhcpan_prefix,
+        mhcflurry_prefix=args.mhcflurry_prefix,
+    )
+
+    out_path = Path(args.output_tsv)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    score_keys: list[str] = []
+    seen_k: set[str] = set()
+    for pr in kept:
+        for k in pr.scores:
+            if k not in seen_k:
+                seen_k.add(k)
+                score_keys.append(k)
+    fields = ["peptide", "length", *score_keys]
+    with out_path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        for pr in kept:
+            row = {"peptide": pr.peptide, "length": str(pr.length)}
+            for k in score_keys:
+                row[k] = _fmt_score_value(k, pr.scores.get(k))
+            writer.writerow(row)
+    print(f"Scored {len(records)} peptides -> {len(kept)} kept ({len(excluded)} filtered out) -> {out_path}")
     return 0
 
 
@@ -151,6 +406,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "classes":
         return _cmd_classes()
+    if args.command == "score":
+        return _cmd_score(args)
     return _cmd_merge(args)
 
 

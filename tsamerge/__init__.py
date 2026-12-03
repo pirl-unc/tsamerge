@@ -1,17 +1,18 @@
-"""tsamerge: Merge, deduplicate, QC-flag, WT-annotate, and export TSA predictions across pipelines."""
+"""tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .adapters import (
     load_exacto_fasta,
+    load_exacto_proteoform_tsv,
     load_generic_fasta,
     load_isovar_fasta,
     load_lens_report,
     load_pvacseq_fasta,
 )
 from .alignment import ReferenceProteome, align_protein_to_wt, annotate_peptide
-from .export import export_bundle
-from .merge import merge_sources
+from .export import export_bundle, export_multi_sample_bundle
+from .merge import collapse_alt_isoforms, merge_sources
 from .models import (
     CanonicalProtein,
     MergeResult,
@@ -23,31 +24,62 @@ from .models import (
 )
 from .peptides import extract_target_peptides
 from .qc import flag_artifacts
+from .scoring import (
+    AlleleScore,
+    MHCflurryScorer,
+    NetMHCpanScorer,
+    PeptideScorer,
+    PrecomputedScorer,
+    SelectionCriteria,
+    load_scores_tsv,
+    normalize_hla_allele,
+    parse_netmhcpan_stdout,
+    save_scores_tsv,
+    score_and_filter_peptides,
+    summarize_proteins_from_peptides,
+    to_netmhcpan_allele,
+)
 from .taxonomy import PRESETS, AntigenClass, AntigenFilter, AntigenGroup
 
 __all__ = [
     "__version__",
+    "AlleleScore",
     "AntigenClass",
     "AntigenFilter",
     "AntigenGroup",
     "CanonicalProtein",
+    "MHCflurryScorer",
     "MergeResult",
+    "NetMHCpanScorer",
     "PRESETS",
     "PeptideAnnotation",
     "PeptideRecord",
+    "PeptideScorer",
+    "PrecomputedScorer",
     "ProvenanceEntry",
     "ReferenceProteome",
     "ResidueAlignment",
+    "SelectionCriteria",
     "SourceRecord",
     "align_protein_to_wt",
     "annotate_peptide",
+    "collapse_alt_isoforms",
     "export_bundle",
+    "export_multi_sample_bundle",
     "extract_target_peptides",
     "flag_artifacts",
     "load_exacto_fasta",
+    "load_exacto_proteoform_tsv",
     "load_generic_fasta",
     "load_isovar_fasta",
     "load_lens_report",
     "load_pvacseq_fasta",
+    "load_scores_tsv",
     "merge_sources",
+    "normalize_hla_allele",
+    "parse_netmhcpan_stdout",
+    "save_scores_tsv",
+    "score_and_filter_peptides",
+    "summarize_proteins_from_peptides",
+    "to_netmhcpan_allele",
 ]

@@ -109,39 +109,61 @@ def load_generic_fasta(
 def load_isovar_fasta(
     path: str | Path,
     *,
+    metadata_tsv: str | Path | None = None,
     default_class: AntigenClass | None = None,
     sample_id: str = "",
 ) -> list[SourceRecord]:
-    """Load an Isovar protein FASTA (small variants, ncORFs, fusions, CTA isoforms, or viral)."""
+    """Load an Isovar protein FASTA (small variants, ncORFs, fusions, CTA isoforms, or viral).
+
+    If ``metadata_tsv`` is provided (or a companion ``<stem>.proteins.tsv`` sits
+    next to the FASTA), ``gene``, ``event``, ``effect``, and ``protein_change``
+    are enriched from that table.
+    """
+    fa_path = Path(path)
+    meta_path = Path(metadata_tsv) if metadata_tsv is not None else fa_path.with_suffix(".proteins.tsv")
+    tsv_meta: dict[str, dict[str, str]] = {}
+    if meta_path.is_file():
+        with meta_path.open() as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                pid = (row.get("protein_id") or "").strip()
+                if pid and pid not in tsv_meta:
+                    tsv_meta[pid] = row
+
     records: list[SourceRecord] = []
-    for header, seq in read_fasta(path):
+    for header, seq in read_fasta(fa_path):
         cleaned = seq.strip().upper().rstrip("*")
         if not cleaned or "*" in cleaned:
             continue
         sid, kv = _parse_kv_tokens(header)
-        gene = kv.get("gene") or kv.get("genes") or kv.get("viral_contigs") or sid
-        gv = kv.get("variant") or ""
-        pc = kv.get("protein_change") or kv.get("mutation") or ""
+        m = tsv_meta.get(sid, {})
+        gene = (m.get("gene") or "").strip() or kv.get("gene") or kv.get("genes") or kv.get("viral_contigs") or sid
+        gv = (m.get("event") or "").strip() or kv.get("variant") or ""
+        pc = (m.get("protein_change") or "").strip() or kv.get("protein_change") or kv.get("mutation") or ""
+        effect = (m.get("effect") or "").strip()
+        combined_text = f"{header} {effect} {pc}".lower()
         if default_class is not None:
             acls = default_class
         elif "viral_contigs" in kv or sid.startswith("isovar_viral_"):
             acls = AntigenClass.VIRAL
-        elif sid.startswith("isovar_isoform_") or "cta" in header.lower():
-            acls = AntigenClass.CTA_ALT_ISOFORM if "novel" in header.lower() else AntigenClass.CTA
-        elif "ncorf" in kv or "uorf" in header.lower() or "dorf" in header.lower() or "lncorf" in header.lower():
+        elif sid.startswith("isovar_isoform_") or "cta" in combined_text:
+            acls = AntigenClass.CTA_ALT_ISOFORM if "novel" in combined_text else AntigenClass.CTA
+        elif "ncorf" in kv or "uorf" in combined_text or "dorf" in combined_text or "lncorf" in combined_text:
             acls = AntigenClass.NONCANONICAL_ORF
-        elif "--" in gene or "fusion" in header.lower():
+        elif "--" in gene or "fusion" in combined_text:
             acls = AntigenClass.GENE_FUSION
         elif gene.upper().startswith("MT-") or gv.lower().startswith(("chrm:", "mt:")):
             acls = AntigenClass.MITOCHONDRIAL
-        elif "frameshift" in header.lower() or "fs" in pc.lower():
+        elif "frameshift" in combined_text or "fs" in pc.lower():
             acls = AntigenClass.FRAMESHIFT
-        elif "+" in gv or "cis_" in pc.lower():
+        elif "insertion" in effect.lower() or "deletion" in effect.lower() or "indel" in effect.lower():
+            acls = AntigenClass.INFRAME_INDEL
+        elif "+" in gv or "cis_" in pc.lower() or "phased" in effect.lower() or "mnv" in effect.lower():
             acls = AntigenClass.CIS_MNV_PHASED
         elif "class" in kv:
             acls = parse_antigen_class(kv["class"])
         else:
             acls = AntigenClass.MISSENSE_SNV
+        event_str = f"{gv} ({pc})".strip() if (m and (gv or pc)) else header
         records.append(
             SourceRecord(
                 pipeline="Isovar",
@@ -149,13 +171,40 @@ def load_isovar_fasta(
                 sequence=cleaned,
                 gene=gene,
                 antigen_class=acls,
-                event=header,
+                event=event_str,
                 genomic_variant=gv,
-                protein_change=pc,
+                protein_change=shorten_hgvsp(pc) if pc else "",
                 sample_id=sample_id,
             )
         )
     return records
+
+
+def _classify_exacto_event(gene: str, change_text: str) -> tuple[AntigenClass, list[str]]:
+    pchanges: list[str] = []
+    if gene.upper().startswith("MT-"):
+        pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
+        return AntigenClass.MITOCHONDRIAL, pchanges
+    if "::" in change_text or "--" in gene:
+        m_fus = re.findall(r"(ENSP\d+\.\d+:p\.[A-Za-z0-9_?*]+)", change_text)
+        if m_fus:
+            pchanges.append("fusion:" + "::".join(shorten_hgvsp(x.split(":", 1)[1]) for x in m_fus))
+        else:
+            pchanges.append(f"fusion:{gene}")
+        return AntigenClass.GENE_FUSION, pchanges
+    if "fsTer" in change_text or "frameshift" in change_text.lower():
+        pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
+        return AntigenClass.FRAMESHIFT, pchanges
+    if re.search(r"del|ins|dup", change_text):
+        pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
+        return AntigenClass.INFRAME_INDEL, pchanges
+    if ":p." in change_text or re.search(r"\bp\.[A-Za-z]", change_text):
+        pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
+        return AntigenClass.MISSENSE_SNV, pchanges
+    m_tx = re.findall(r"(ENST\d+(?:\.\d+)?)", change_text)
+    if m_tx:
+        pchanges.append(f"novel_ORF:{m_tx[0]}")
+    return AntigenClass.NONCANONICAL_ORF, pchanges
 
 
 def load_exacto_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
@@ -171,32 +220,17 @@ def load_exacto_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRe
         _, kv = _parse_kv_tokens(header)
         gene = kv.get("gene") or ""
         if not gene:
-            # Handle Exacto header formats like `exacto|1137 FZD7 284:284:ENSP...:p.Pro285Ser:36922`
+            # Handle pipe-delimited headers like `exacto|1137|gene=FZD7|change=...`
+            for ptok in sid.split("|"):
+                if ptok.startswith("gene="):
+                    gene = ptok[5:]
+                    break
+        if not gene:
+            # Handle space-delimited Exacto headers like `exacto|1137 FZD7 284:284:ENSP...:p.Pro285Ser:36922`
             non_kv = [t for t in parts[1:] if "=" not in t]
             gene = non_kv[0] if non_kv else sid
 
-        pchanges: list[str] = []
-        if "::" in header:
-            acls = AntigenClass.GENE_FUSION
-            m_fus = re.findall(r"(ENSP\d+\.\d+:p\.[A-Za-z0-9_?*]+)", header)
-            if m_fus:
-                pchanges.append("fusion:" + "::".join(shorten_hgvsp(x.split(":", 1)[1]) for x in m_fus))
-            else:
-                pchanges.append(f"fusion:{gene}")
-        elif "fsTer" in header or "frameshift" in header.lower():
-            acls = AntigenClass.FRAMESHIFT
-            pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", header))
-        elif re.search(r"del|ins|dup", header):
-            acls = AntigenClass.INFRAME_INDEL
-            pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", header))
-        elif ":p." in header:
-            acls = AntigenClass.MISSENSE_SNV
-            pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", header))
-        else:
-            acls = AntigenClass.NONCANONICAL_ORF
-            m_tx = re.findall(r"(ENST\d+(?:\.\d+)?)", header)
-            if m_tx:
-                pchanges.append(f"novel_ORF:{m_tx[0]}")
+        acls, pchanges = _classify_exacto_event(gene, header)
 
         records.append(
             SourceRecord(
@@ -214,10 +248,69 @@ def load_exacto_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRe
     return records
 
 
-def load_pvacseq_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
-    """Load mutant protein records (``MT.*``) from a pVACseq or pVACfuse FASTA."""
+def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load Exacto proteoforms from an ``*_antigen_prediction_proteoform_list.tsv`` table."""
     records: list[SourceRecord] = []
-    for header, seq in read_fasta(path):
+    with Path(path).open() as handle:
+        for idx, row in enumerate(csv.DictReader(handle, delimiter="\t"), 1):
+            seq = (
+                row.get("amino_acid_sequence")
+                or row.get("protein_sequence")
+                or row.get("sequence")
+                or ""
+            ).strip().upper().rstrip("*")
+            if not seq or "*" in seq:
+                continue
+            pid = (
+                row.get("proteoform_id")
+                or row.get("transcript_model_id")
+                or row.get("id")
+                or str(idx)
+            ).strip()
+            sid = pid if pid.startswith("exacto|") else f"exacto|{pid}"
+            gene = (
+                row.get("gene_name")
+                or row.get("gene_names")
+                or row.get("gene_symbol")
+                or row.get("gene")
+                or sid
+            ).strip()
+            change = (
+                row.get("amino_acid_changes")
+                or row.get("protein_change")
+                or row.get("mutation")
+                or row.get("reference_transcript_ids")
+                or ""
+            ).strip()
+            gv = (row.get("genomic_variant") or row.get("variant") or "").strip()
+            acls, pchanges = _classify_exacto_event(gene, f"{gene} {change}")
+            records.append(
+                SourceRecord(
+                    pipeline="Exacto",
+                    source_id=sid,
+                    sequence=seq,
+                    gene=gene,
+                    antigen_class=acls,
+                    event=change or sid,
+                    genomic_variant="" if gv == "NA" else gv,
+                    protein_change=";".join(dict.fromkeys(pchanges)),
+                    sample_id=sample_id,
+                )
+            )
+    return records
+
+
+def load_pvacseq_fasta(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    is_fusion: bool | None = None,
+) -> list[SourceRecord]:
+    """Load mutant protein records (``MT.*``) from a pVACseq or pVACfuse FASTA."""
+    p = Path(path)
+    fuse_mode = ("pvacfuse" in str(p).lower()) if is_fusion is None else is_fusion
+    records: list[SourceRecord] = []
+    for header, seq in read_fasta(p):
         sid = header.split()[0]
         # Skip WT comparator entries in pVACseq FASTAs
         if sid.startswith("WT."):
@@ -225,13 +318,17 @@ def load_pvacseq_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceR
         cleaned = seq.strip().upper().rstrip("*")
         if not cleaned or "*" in cleaned:
             continue
-        # Typical format: >MT.380.FZD7 or >MT.1.WARS1--DEGS2 or pipe/space metadata
+        # Typical pVACseq: >MT.380.FZD7 or >MT.1.WARS1--DEGS2
+        # Typical pVACfuse: >0.EIF3K_CYP39A1.ENST....frameshift...
         tokens = sid.split(".")
-        gene = tokens[2] if len(tokens) >= 3 else sid
+        if fuse_mode and len(tokens) >= 2:
+            gene = tokens[1].replace("_", "--")
+        else:
+            gene = tokens[2] if len(tokens) >= 3 else sid
         _, kv = _parse_kv_tokens(header)
         gene = kv.get("gene", gene)
         raw_lower = header.lower()
-        if "--" in gene or "fusion" in raw_lower:
+        if fuse_mode or "--" in gene or "fusion" in raw_lower:
             acls = AntigenClass.GENE_FUSION
         elif ":fs:" in raw_lower or "frameshift" in raw_lower:
             acls = AntigenClass.FRAMESHIFT
@@ -247,10 +344,12 @@ def load_pvacseq_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceR
             m = re.search(r"missense:(\d+)([A-Z*]+)/([A-Z*]+)", header)
             if m:
                 pc = f"p.{m.group(2)}{m.group(1)}{m.group(3)}"
+        prefix = "pvacfuse" if fuse_mode else "pvacseq"
+        source_id = sid if sid.startswith(("pvacseq:", "pvacfuse:")) else f"{prefix}:{sid}"
         records.append(
             SourceRecord(
                 pipeline="pVACseq",
-                source_id=f"pvacseq:{sid}" if not sid.startswith("pvacseq:") else sid,
+                source_id=source_id,
                 sequence=cleaned,
                 gene=gene,
                 antigen_class=acls,

@@ -87,8 +87,10 @@ class CanonicalProtein:
     genomic_variant: str
     protein_change: str
     raw_pipeline_events: str
+    collapsed_alt_isoforms: list[SourceRecord] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     alignment: ResidueAlignment | None = None
+    peptide_summary: dict[str, Any] = field(default_factory=dict)
 
     @property
     def is_clean(self) -> bool:
@@ -113,6 +115,8 @@ class PeptideRecord:
     genomic_variant: str
     protein_change: str
     raw_pipeline_events: str
+    n_flank: str = ""
+    c_flank: str = ""
     scores: dict[str, Any] = field(default_factory=dict)
     flags: list[str] = field(default_factory=list)
 
@@ -130,6 +134,9 @@ class MergeResult:
     excluded_by_filter: list[SourceRecord]
     provenance: list[ProvenanceEntry]
     peptides: list[PeptideRecord] = field(default_factory=list)
+    excluded_peptides: list[PeptideRecord] = field(default_factory=list)
+    excluded_no_passing_peptides: list[CanonicalProtein] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
     def clean_proteins(self) -> list[CanonicalProtein]:
