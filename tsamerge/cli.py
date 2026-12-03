@@ -19,6 +19,7 @@ from .adapters import (
 )
 from .alignment import ReferenceProteome, align_protein_to_wt
 from .export import _fmt_score_value, export_bundle
+from .germline import GermlineSelfContext, apply_germline_checks
 from .merge import collapse_alt_isoforms, merge_sources
 from .models import PeptideAnnotation, PeptideRecord, SourceRecord
 from .peptides import extract_target_peptides
@@ -180,8 +181,27 @@ def make_parser() -> argparse.ArgumentParser:
         action="append",
         nargs="+",
         default=None,
-        help="Local PyEnsembl GRCh38 release(s) for WT alignment & subtraction (e.g. --ensembl-release 115, or 87 107 115, or 87,107,115)",
+        help="Local PyEnsembl GRCh38 release(s) for WT alignment & matching (e.g. --ensembl-release 115, or 87 107 115, or 87,107,115)",
     )
+    m.add_argument(
+        "--wt-action",
+        choices=("mark", "filter"),
+        default="mark",
+        help="How to handle peptides matching canonical GRCh38 WT: 'mark' (default, keep with in_canonical_wt=True) or 'filter' (subtract & log in audit/)",
+    )
+
+    germ = m.add_argument_group("Patient-specific germline (SNV/indel/SV) & self-proteome checks")
+    germ.add_argument("--germline-vcf", action="append", default=[], help="Patient germline VCF (.vcf or .vcf.gz; SNVs/indels and/or SVs, repeatable)")
+    germ.add_argument("--germline-sv-vcf", action="append", default=[], help="Patient germline SV VCF (e.g. Manta diploidSV.vcf.gz, Severus, Sniffles; repeatable)")
+    germ.add_argument("--self-proteome-fasta", action="append", default=[], help="Pre-translated patient-normal / germline self protein FASTA (repeatable)")
+    germ.add_argument(
+        "--germline-action",
+        choices=("mark", "filter"),
+        default="mark",
+        help="How to handle germline/self-proteome matches: 'mark' (default, annotate without dropping) or 'filter' (exclude & log in audit/)",
+    )
+    germ.add_argument("--germline-sv-pad-bp", type=int, default=1000, help="Breakpoint padding (bp) for germline SV overlap marking (default: 1000)")
+    germ.add_argument("--no-germline-translate", action="store_true", help="Skip varcode protein translation of germline VCFs (coordinate/SV-overlap checks only)")
     m.add_argument("--extract-peptides", action="store_true", help="Extract target peptides (default 8-15mers)")
     m.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length (default: 8)")
     m.add_argument("--max-peptide-length", type=int, default=15, help="Maximum peptide length (default: 15)")
@@ -271,18 +291,46 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     for prot in result.proteins:
         prot.alignment = align_protein_to_wt(prot, proteome)
 
+    has_germline_inputs = bool(args.germline_vcf or args.germline_sv_vcf or args.self_proteome_fasta)
+    germline_ctx = (
+        GermlineSelfContext.from_inputs(
+            germline_vcfs=args.germline_vcf,
+            germline_sv_vcfs=args.germline_sv_vcf,
+            self_proteome_fastas=args.self_proteome_fasta,
+            ensembl_release=max(ensembl_releases) if ensembl_releases else None,
+            translate_vcf_effects=not args.no_germline_translate,
+        )
+        if has_germline_inputs
+        else None
+    )
+
     scorers = _build_scorers(args)
     need_peptides = bool(
         args.extract_peptides or scorers or args.collapse_alt_isoforms or args.filter_proteins_with_peptides
     )
     if need_peptides:
+        excluded_wt: list[PeptideRecord] = []
         peptides = extract_target_peptides(
             result.proteins,
             proteome=proteome,
             min_length=args.min_peptide_length,
             max_length=args.max_peptide_length,
             il_indistinguishable=args.il_indistinguishable,
+            wt_action=args.wt_action,
+            excluded_wt_out=excluded_wt,
         )
+        result.excluded_wt_peptides = excluded_wt
+
+        if germline_ctx is not None:
+            peptides, excl_germ = apply_germline_checks(
+                result.proteins,
+                peptides,
+                germline_ctx,
+                action=args.germline_action,
+                il_indistinguishable=args.il_indistinguishable,
+                breakpoint_pad_bp=args.germline_sv_pad_bp,
+            )
+            result.excluded_germline_peptides = excl_germ
         if scorers:
             alleles = [normalize_hla_allele(a) for a in (_split_csv_arg(args.alleles) or [])]
             if not alleles and any(not isinstance(s, PrecomputedScorer) for s in scorers):
@@ -333,6 +381,14 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         )
         result.proteins = kept_prots
         result.excluded_no_passing_peptides = empty_prots
+    elif germline_ctx is not None:
+        apply_germline_checks(
+            result.proteins,
+            [],
+            germline_ctx,
+            action=args.germline_action,
+            breakpoint_pad_bp=args.germline_sv_pad_bp,
+        )
 
     out = export_bundle(result, args.output_dir, create_zip=not args.no_zip)
     print(

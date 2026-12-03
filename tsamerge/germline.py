@@ -1,0 +1,461 @@
+"""Patient-personalized germline (SNV, indel, SV) & normal self-proteome annotation and optional filtering.
+
+Supports:
+- ``--germline-vcf``: germline small variants (and SVs if present), translated
+  into patient-specific coding self protein sequences via ``varcode`` / ``pyensembl``.
+- ``--germline-sv-vcf``: germline structural variants (e.g. Manta ``diploidSV.vcf.gz``,
+  Severus, Sniffles, Delly), both translated via ``varcode`` (``parse_structural_variants=True``)
+  for germline-SV self-peptides (including germline fusions) and indexed by genomic interval /
+  overlapping genes for structural overlap marking.
+- ``--self-proteome-fasta``: any pre-translated patient-normal / germline / tissue-normal
+  protein FASTA (works with zero optional dependencies).
+
+Default policy is **mark-only** (``action="mark"``): germline-matching peptides and proteins
+are explicitly annotated (``in_germline_self``, ``germline_self_sources``, ``germline_sv_overlap``,
+``germline_flags``) rather than silently dropped. Pass ``action="filter"`` to exclude them
+into ``audit/<sample>_excluded_germline_self.tsv``.
+"""
+
+from __future__ import annotations
+
+import gzip
+import re
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .adapters import read_fasta
+from .models import CanonicalProtein, PeptideRecord
+from .peptides import find_canonical_wt_hits
+from .taxonomy import AntigenClass
+
+STRUCTURAL_ANTIGEN_CLASSES = frozenset({
+    AntigenClass.GENE_FUSION,
+    AntigenClass.NOVEL_SPLICE,
+    AntigenClass.INFRAME_INDEL,
+    AntigenClass.FRAMESHIFT,
+    AntigenClass.NONCANONICAL_ORF,
+})
+
+_GENOMIC_VAR_RE = re.compile(
+    r"(?:chr)?([0-9A-Za-z_.-]+):(\d+)(?:-(\d+))?(?::([ACGTNacgtn]+)>([ACGTNacgtn]+))?"
+)
+_BND_MATE_RE = re.compile(r"[\[\]](?:chr)?([^:\[\]]+):(\d+)[\[\]]")
+
+
+def _norm_contig(contig: str) -> str:
+    c = contig.strip()
+    if c.lower().startswith("chr"):
+        c = c[3:]
+    if c.upper() == "M":
+        return "MT"
+    return c.upper()
+
+
+def _parse_vcf_info(info: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for tok in info.split(";"):
+        if "=" in tok:
+            k, v = tok.split("=", 1)
+            out[k] = v
+        elif tok:
+            out[tok] = "true"
+    return out
+
+
+def _open_text(path: Path):
+    return gzip.open(path, "rt", encoding="utf-8", errors="replace") if path.suffix == ".gz" else path.open("r", encoding="utf-8", errors="replace")
+
+
+@dataclass(frozen=True)
+class GermlineSV:
+    """One germline structural variant (DEL, DUP, INS, INV, BND, CNV)."""
+
+    sv_id: str
+    sv_type: str
+    chrom: str
+    start: int
+    end: int
+    mate_chrom: str = ""
+    mate_pos: int | None = None
+    genes: tuple[str, ...] = ()
+
+    def overlaps_locus(self, chrom: str, pos: int, *, pad_bp: int = 1000) -> bool:
+        c = _norm_contig(chrom)
+        if c == self.chrom and (self.start - pad_bp) <= pos <= (self.end + pad_bp):
+            return True
+        if self.mate_chrom and self.mate_pos is not None and c == self.mate_chrom:
+            if (self.mate_pos - pad_bp) <= pos <= (self.mate_pos + pad_bp):
+                return True
+        return False
+
+    def overlaps_fusion_genes(self, genes: Sequence[str]) -> bool:
+        if not self.genes:
+            return False
+        parts = [p.upper() for g in genes for p in g.split("--") if p]
+        if len(parts) < 2:
+            return False
+        gset = {g.upper() for g in self.genes if g}
+        return len(set(parts) & gset) >= 2
+
+
+@dataclass
+class GermlineSelfContext:
+    """Patient-personalized germline variants, germline SVs, and translated self-proteome sequences."""
+
+    variant_keys: dict[tuple[str, int, str, str], str] = field(default_factory=dict)
+    self_sequences: list[tuple[str, str]] = field(default_factory=list)
+    structural_variants: list[GermlineSV] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.variant_keys or self.self_sequences or self.structural_variants)
+
+    @classmethod
+    def from_sequences(
+        cls,
+        sequences: Iterable[tuple[str, str]],
+        *,
+        variant_keys: dict[tuple[str, int, str, str], str] | None = None,
+        structural_variants: Sequence[GermlineSV] = (),
+        sources: Sequence[str] = (),
+    ) -> "GermlineSelfContext":
+        cleaned = [(lbl, seq.strip().upper().rstrip("*")) for lbl, seq in sequences if seq and seq.strip()]
+        return cls(
+            variant_keys=dict(variant_keys or {}),
+            self_sequences=cleaned,
+            structural_variants=list(structural_variants),
+            sources=list(sources),
+        )
+
+    @classmethod
+    def from_inputs(
+        cls,
+        *,
+        germline_vcfs: Sequence[str | Path] = (),
+        germline_sv_vcfs: Sequence[str | Path] = (),
+        self_proteome_fastas: Sequence[str | Path] = (),
+        ensembl_release: int | None = None,
+        only_passing: bool = True,
+        translate_vcf_effects: bool = True,
+        genome_fasta: str | Path | None = None,
+    ) -> "GermlineSelfContext":
+        """Build a ``GermlineSelfContext`` from germline VCFs, germline SV VCFs, and normal FASTAs.
+
+        Delegates coding variant & structural variant protein translation to ``varcode``
+        when ``translate_vcf_effects=True`` and ``ensembl_release`` is provided. Always
+        parses exact germline variant coordinates, germline SV intervals/breakpoints, and
+        ``self_proteome_fastas`` cleanly even without ``varcode``.
+        """
+        ctx = cls()
+
+        # 1. Pre-translated patient-normal / germline self-proteome FASTAs
+        for fa in self_proteome_fastas:
+            p = Path(fa)
+            ctx.sources.append(f"self_fasta:{p.name}")
+            for hdr, seq in read_fasta(p):
+                cleaned = seq.strip().upper().rstrip("*")
+                if cleaned:
+                    sid = hdr.split()[0]
+                    ctx.self_sequences.append((f"self_fasta:{p.name}:{sid}", cleaned))
+
+        # 2. Pure-Python fast parse of germline VCFs & germline SV VCFs for exact keys & SV records
+        all_vcfs = [(Path(v), False) for v in germline_vcfs] + [(Path(v), True) for v in germline_sv_vcfs]
+        for vpath, is_sv_file in all_vcfs:
+            ctx.sources.append(f"{'germline_sv_vcf' if is_sv_file else 'germline_vcf'}:{vpath.name}")
+            _parse_vcf_keys_and_svs(vpath, ctx, only_passing=only_passing, treat_as_sv=is_sv_file)
+
+        # 3. Translate coding germline small variants & germline SVs via varcode (if requested)
+        if translate_vcf_effects and all_vcfs and ensembl_release is not None:
+            _translate_vcfs_with_varcode(
+                all_vcfs,
+                ctx,
+                ensembl_release=ensembl_release,
+                only_passing=only_passing,
+                genome_fasta=genome_fasta,
+            )
+
+        return ctx
+
+
+def _parse_vcf_keys_and_svs(
+    vcf_path: Path,
+    ctx: GermlineSelfContext,
+    *,
+    only_passing: bool = True,
+    treat_as_sv: bool = False,
+) -> None:
+    with _open_text(vcf_path) as handle:
+        for line in handle:
+            if not line or line.startswith("#"):
+                continue
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 8:
+                continue
+            chrom, pos_s, vid, ref, alt_str, _qual, flt, info_str = parts[:8]
+            if only_passing and flt not in (".", "PASS"):
+                continue
+            try:
+                pos = int(pos_s)
+            except ValueError:
+                continue
+            contig = _norm_contig(chrom)
+            info = _parse_vcf_info(info_str)
+            sv_type = info.get("SVTYPE", "").upper()
+            genes_raw = info.get("GENE") or info.get("GENES") or info.get("SV_GENES") or ""
+            info_genes = tuple(g.strip() for g in re.split(r"[,;|]+", genes_raw) if g.strip())
+
+            for alt in alt_str.split(","):
+                alt = alt.strip()
+                if not alt or alt == ".":
+                    continue
+                is_symbolic = alt.startswith("<") or ("[" in alt) or ("]" in alt)
+                is_large_indel = (not is_symbolic) and abs(len(alt) - len(ref)) >= 50
+                if treat_as_sv or sv_type or is_symbolic or is_large_indel:
+                    eff_type = sv_type
+                    if not eff_type:
+                        if alt.startswith("<"):
+                            eff_type = alt.strip("<>").split(":")[0].upper()
+                        elif "[" in alt or "]" in alt:
+                            eff_type = "BND"
+                        else:
+                            eff_type = "INS" if len(alt) > len(ref) else "DEL"
+                    try:
+                        end = int(info["END"]) if "END" in info else pos + max(1, len(ref)) - 1
+                    except ValueError:
+                        end = pos + max(1, len(ref)) - 1
+                    mate_chrom, mate_pos = "", None
+                    m_bnd = _BND_MATE_RE.search(alt)
+                    if m_bnd:
+                        mate_chrom = _norm_contig(m_bnd.group(1))
+                        mate_pos = int(m_bnd.group(2))
+                    sv_id = vid if vid and vid != "." else f"{eff_type}:{contig}:{pos}-{end}"
+                    ctx.structural_variants.append(
+                        GermlineSV(
+                            sv_id=sv_id,
+                            sv_type=eff_type,
+                            chrom=contig,
+                            start=min(pos, end),
+                            end=max(pos, end),
+                            mate_chrom=mate_chrom,
+                            mate_pos=mate_pos,
+                            genes=info_genes,
+                        )
+                    )
+                else:
+                    key = (contig, pos, ref.upper(), alt.upper())
+                    ctx.variant_keys[key] = f"germline_vcf:{vcf_path.name}:chr{contig}:{pos}:{ref.upper()}>{alt.upper()}"
+
+
+def _translate_vcfs_with_varcode(
+    vcfs: Sequence[tuple[Path, bool]],
+    ctx: GermlineSelfContext,
+    *,
+    ensembl_release: int,
+    only_passing: bool = True,
+    genome_fasta: str | Path | None = None,
+) -> None:
+    try:
+        import varcode
+        from pyensembl import EnsemblRelease
+    except ImportError as exc:
+        raise ImportError(
+            "varcode and pyensembl are required to translate germline VCFs into self protein sequences. "
+            "Install with `pip install 'tsamerge[germline]'` or provide --self-proteome-fasta."
+        ) from exc
+
+    genome = EnsemblRelease(ensembl_release)
+    seen_seqs: set[str] = {s for _, s in ctx.self_sequences}
+    sv_genes_by_key: dict[tuple[str, int], set[str]] = defaultdict(set)
+
+    for vpath, is_sv_file in vcfs:
+        load_kwargs = {
+            "genome": genome,
+            "only_passing": only_passing,
+            "parse_structural_variants": True,
+        }
+        if genome_fasta is not None:
+            load_kwargs["genome_fasta"] = str(genome_fasta)
+        vc = varcode.load_vcf(str(vpath), **load_kwargs)
+
+        # Populate overlapping gene names onto parsed GermlineSV records
+        for v in vc:
+            if type(v).__name__ == "StructuralVariant":
+                c = _norm_contig(str(v.contig))
+                gnames = [g for g in (getattr(v, "gene_names", None) or []) if g]
+                if gnames:
+                    sv_genes_by_key[(c, int(v.start))].update(gnames)
+
+        effs = vc.effects().drop_silent_and_noncoding()
+        for eff in effs:
+            mseq = getattr(eff, "mutant_protein_sequence", None)
+            if not mseq:
+                continue
+            cleaned = str(mseq).strip().upper().rstrip("*")
+            if not cleaned or cleaned in seen_seqs:
+                continue
+            seen_seqs.add(cleaned)
+            gene = getattr(eff, "gene_name", None) or "unknown"
+            desc = getattr(eff, "short_description", None) or type(eff).__name__
+            prefix = "germline_sv" if is_sv_file or type(getattr(eff, "variant", None)).__name__ == "StructuralVariant" else "germline_vcf"
+            ctx.self_sequences.append((f"{prefix}:{gene}:{desc}", cleaned))
+
+    if sv_genes_by_key:
+        updated_svs: list[GermlineSV] = []
+        for sv in ctx.structural_variants:
+            extra = sv_genes_by_key.get((sv.chrom, sv.start))
+            if extra:
+                merged_genes = tuple(sorted(set(sv.genes) | extra))
+                updated_svs.append(
+                    GermlineSV(
+                        sv_id=sv.sv_id,
+                        sv_type=sv.sv_type,
+                        chrom=sv.chrom,
+                        start=sv.start,
+                        end=sv.end,
+                        mate_chrom=sv.mate_chrom,
+                        mate_pos=sv.mate_pos,
+                        genes=merged_genes,
+                    )
+                )
+            else:
+                updated_svs.append(sv)
+        ctx.structural_variants = updated_svs
+
+
+def _extract_genomic_loci(text: str) -> list[tuple[str, int, str, str]]:
+    """Parse ``chr1:12345:A>G`` or ``chr1:12345-12400`` tokens into ``(contig, pos, ref, alt)``."""
+    out: list[tuple[str, int, str, str]] = []
+    if not text or text == "not_reported":
+        return out
+    for m in _GENOMIC_VAR_RE.finditer(text):
+        contig = _norm_contig(m.group(1))
+        pos = int(m.group(2))
+        ref = (m.group(4) or "").upper()
+        alt = (m.group(5) or "").upper()
+        out.append((contig, pos, ref, alt))
+    return out
+
+
+def apply_germline_checks(
+    proteins: Sequence[CanonicalProtein],
+    peptides: Sequence[PeptideRecord],
+    germline_ctx: GermlineSelfContext,
+    *,
+    action: str = "mark",
+    il_indistinguishable: bool = False,
+    breakpoint_pad_bp: int = 1000,
+) -> tuple[list[PeptideRecord], list[PeptideRecord]]:
+    """Mark (default) or filter germline variant, germline SV, and patient-self proteome hits.
+
+    Parameters
+    ----------
+    action : ``"mark"`` or ``"filter"``
+        - ``"mark"`` (default): keeps all proteins and peptides, populating
+          ``prot.germline_flags``, ``pep.in_germline_self``, ``pep.germline_self_sources``,
+          and ``pep.germline_sv_overlap`` so germline leakage is visible in outputs.
+        - ``"filter"``: returns ``(kept_peptides, excluded_germline_peptides)`` with
+          germline-self-matched or germline-variant/SV-flagged peptides separated for
+          auditing in ``audit/<sample>_excluded_germline_self.tsv``.
+    """
+    if action not in ("mark", "filter"):
+        raise ValueError(f"Unsupported germline action {action!r}; expected 'mark' or 'filter'")
+    if germline_ctx.is_empty:
+        return list(peptides), []
+
+    # 1. Protein-level germline coordinate & germline SV overlap checks
+    prot_by_id: dict[str, CanonicalProtein] = {}
+    for prot in proteins:
+        prot_by_id[prot.seq_id] = prot
+        gflags: list[str] = list(prot.germline_flags)
+
+        # Collect candidate genomic variants across protein summary and raw members
+        cand_texts = [prot.genomic_variant] + [m.genomic_variant for m in prot.exact_members + prot.collapsed_substrings]
+        loci: list[tuple[str, int, str, str]] = []
+        for txt in cand_texts:
+            loci.extend(_extract_genomic_loci(txt))
+
+        # Exact germline small-variant coordinate match
+        for contig, pos, ref, alt in loci:
+            if ref and alt and (contig, pos, ref, alt) in germline_ctx.variant_keys:
+                flag = f"germline_variant_match:{germline_ctx.variant_keys[(contig, pos, ref, alt)]}"
+                if flag not in gflags:
+                    gflags.append(flag)
+
+        # Germline SV overlap for structural / non-SNV antigen classes
+        if germline_ctx.structural_variants and prot.antigen_class in STRUCTURAL_ANTIGEN_CLASSES:
+            for sv in germline_ctx.structural_variants:
+                matched_sv = False
+                if prot.antigen_class == AntigenClass.GENE_FUSION and sv.overlaps_fusion_genes(prot.genes):
+                    matched_sv = True
+                else:
+                    for contig, pos, _ref, _alt in loci:
+                        if sv.overlaps_locus(contig, pos, pad_bp=breakpoint_pad_bp):
+                            matched_sv = True
+                            break
+                if matched_sv:
+                    flag = f"germline_sv_overlap:{sv.sv_type}:{sv.sv_id}"
+                    if flag not in gflags:
+                        gflags.append(flag)
+
+        prot.germline_flags = gflags
+
+    # 2. Peptide-level patient-self proteome subtraction/marking
+    peps_to_check = [
+        pr.peptide
+        for pr in peptides
+        if pr.antigen_class.subtract_canonical_wt_peptides
+    ]
+    self_seqs_only = [s for _, s in germline_ctx.self_sequences]
+    hit_peps = (
+        find_canonical_wt_hits(peps_to_check, self_seqs_only, il_indistinguishable=il_indistinguishable)
+        if peps_to_check and self_seqs_only
+        else set()
+    )
+
+    # Resolve exact source labels ONLY for the small subset of hit peptides
+    hit_sources: dict[str, tuple[str, ...]] = {}
+    if hit_peps:
+        norm_hits = {p: (p.replace("I", "L") if il_indistinguishable else p) for p in hit_peps}
+        matched_by_p: dict[str, list[str]] = defaultdict(list)
+        for label, seq in germline_ctx.self_sequences:
+            s_norm = seq.replace("I", "L") if il_indistinguishable else seq
+            for orig_p, key_p in norm_hits.items():
+                if len(matched_by_p[orig_p]) < 5 and key_p in s_norm:
+                    matched_by_p[orig_p].append(label)
+        hit_sources = {p: tuple(dict.fromkeys(lbls)) for p, lbls in matched_by_p.items()}
+
+    kept: list[PeptideRecord] = []
+    excluded: list[PeptideRecord] = []
+
+    for pr in peptides:
+        owner_gflags: list[str] = []
+        owner_sv_flags: list[str] = []
+        for cid in pr.canonical_protein_ids:
+            owner = prot_by_id.get(cid)
+            if owner is not None:
+                for gf in owner.germline_flags:
+                    if gf not in owner_gflags:
+                        owner_gflags.append(gf)
+                    if gf.startswith("germline_sv_overlap:") and gf not in owner_sv_flags:
+                        owner_sv_flags.append(gf)
+
+        in_self = pr.peptide in hit_peps
+        sources = list(hit_sources.get(pr.peptide, ()))
+        for gf in owner_gflags:
+            if gf.startswith("germline_variant_match:") and gf not in sources:
+                sources.append(gf)
+                in_self = True
+
+        pr.in_germline_self = in_self
+        pr.germline_self_sources = tuple(sources)
+        pr.germline_sv_overlap = tuple(owner_sv_flags)
+
+        if action == "filter" and (pr.in_germline_self or pr.germline_sv_overlap):
+            excluded.append(pr)
+        else:
+            kept.append(pr)
+
+    return kept, excluded

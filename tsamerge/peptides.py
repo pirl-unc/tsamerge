@@ -79,20 +79,34 @@ def extract_target_peptides(
     flank_length: int = 5,
     il_indistinguishable: bool = False,
     restrict_to_somatic_intervals: bool = True,
+    wt_action: str = "filter",
+    excluded_wt_out: list[PeptideRecord] | None = None,
     include_flagged: bool = False,
 ) -> list[PeptideRecord]:
     """Extract target peptides of length ``min_length..max_length`` from aligned proteins.
 
+    Parameters
+    ----------
+    wt_action : ``"filter"`` or ``"mark"``
+        - ``"filter"`` (default for Python API): subtracts canonical human WT
+          hits for classes with ``subtract_canonical_wt_peptides=True`` (if
+          ``excluded_wt_out`` is provided, appends those WT-matched records for
+          auditing).
+        - ``"mark"``: keeps WT-matching peptides and marks them with
+          ``in_canonical_wt=True`` so callers can inspect or filter downstream.
+
     Class-aware behavior:
-    - **Mutant classes**: only peptides spanning >= 1 mutated residue, deletion
-      junction, or fusion junction, and absent from the canonical human WT proteome.
-    - **Viral / ERV**: all peptides across the foreign sequence that are absent
-      from the canonical human WT proteome (preventing self-cross-reactivity).
+    - **Mutant classes**: peptides spanning >= 1 somatic interval (or mutated
+      residue / deletion / fusion junction).
+    - **Viral / ERV**: all peptides across the foreign sequence, checked against
+      canonical human WT proteome to mark/block self-cross-reactivity.
     - **CTA (`AntigenClass.CTA`)**: all peptides across the self-restricted CTA
-      protein (NOT subtracted against canonical WT proteome).
+      protein (NOT checked/subtracted against canonical WT proteome).
     """
     if min_length < 1 or max_length < min_length:
         raise ValueError("Require 1 <= min_length <= max_length")
+    if wt_action not in ("filter", "mark"):
+        raise ValueError(f"Unsupported wt_action {wt_action!r}; expected 'filter' or 'mark'")
 
     prot_list = [p for p in proteins if include_flagged or p.is_clean]
     raw_by_pep: dict[str, list[CanonicalProtein]] = defaultdict(list)
@@ -152,7 +166,8 @@ def extract_target_peptides(
 
     records: list[PeptideRecord] = []
     for pep in sorted(raw_by_pep.keys()):
-        if pep in wt_hits:
+        is_wt_hit = pep in wt_hits
+        if is_wt_hit and wt_action == "filter" and excluded_wt_out is None:
             continue
         owners = raw_by_pep[pep]
         primary = owners[0]
@@ -172,22 +187,26 @@ def extract_target_peptides(
         pcs = list(dict.fromkeys(o.protein_change for o in owners if o.protein_change != "not_reported"))
         flags = list(dict.fromkeys(f for o in owners for f in o.flags))
 
-        records.append(
-            PeptideRecord(
-                peptide=pep,
-                genes=genes,
-                antigen_class=acls,
-                pipelines=pipes,
-                canonical_protein_ids=tuple(o.seq_id for o in owners),
-                annotation=ann,
-                mutation_summary=";".join(mut_sums[:2]) + (f";(+{len(mut_sums)-2})" if len(mut_sums) > 2 else ""),
-                genomic_variant=";".join(gvs[:2]) if gvs else "not_reported",
-                protein_change=";".join(pcs[:2]) if pcs else "not_reported",
-                raw_pipeline_events=primary.raw_pipeline_events,
-                n_flank=n_flank,
-                c_flank=c_flank,
-                flags=flags,
-            )
+        rec = PeptideRecord(
+            peptide=pep,
+            genes=genes,
+            antigen_class=acls,
+            pipelines=pipes,
+            canonical_protein_ids=tuple(o.seq_id for o in owners),
+            annotation=ann,
+            mutation_summary=";".join(mut_sums[:2]) + (f";(+{len(mut_sums)-2})" if len(mut_sums) > 2 else ""),
+            genomic_variant=";".join(gvs[:2]) if gvs else "not_reported",
+            protein_change=";".join(pcs[:2]) if pcs else "not_reported",
+            raw_pipeline_events=primary.raw_pipeline_events,
+            n_flank=n_flank,
+            c_flank=c_flank,
+            in_canonical_wt=is_wt_hit,
+            flags=flags,
         )
+        if is_wt_hit and wt_action == "filter":
+            assert excluded_wt_out is not None
+            excluded_wt_out.append(rec)
+        else:
+            records.append(rec)
 
     return records

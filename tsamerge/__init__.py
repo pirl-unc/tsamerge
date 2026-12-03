@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 
 from .adapters import (
     load_exacto_fasta,
@@ -12,6 +12,7 @@ from .adapters import (
 )
 from .alignment import ReferenceProteome, align_protein_to_wt, annotate_peptide
 from .export import export_bundle, export_multi_sample_bundle
+from .germline import GermlineSelfContext, GermlineSV, apply_germline_checks
 from .merge import collapse_alt_isoforms, merge_sources
 from .models import (
     CanonicalProtein,
@@ -47,6 +48,8 @@ __all__ = [
     "AntigenFilter",
     "AntigenGroup",
     "CanonicalProtein",
+    "GermlineSV",
+    "GermlineSelfContext",
     "MHCflurryScorer",
     "MHCToolsScorer",
     "MergeResult",
@@ -63,6 +66,7 @@ __all__ = [
     "SourceRecord",
     "align_protein_to_wt",
     "annotate_peptide",
+    "apply_germline_checks",
     "collapse_alt_isoforms",
     "export_bundle",
     "export_multi_sample_bundle",
