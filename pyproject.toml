@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tsamerge"
+version = "0.1.0"
+description = "Merge, deduplicate, QC-flag, WT-annotate, and export tumor-specific antigen (TSA) predictions across pipelines"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+dependencies = [
+    "edlib>=1.3.9",
+]
+
+[project.optional-dependencies]
+ensembl = ["pyensembl>=2.3.0"]
+dev = ["pytest>=8.0", "ruff>=0.6.0"]
+
+[project.scripts]
+tsamerge = "tsamerge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tsamerge*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

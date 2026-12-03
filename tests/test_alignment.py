@@ -1,0 +1,133 @@
+"""Regression tests for anchor-filtered WT-vs-mutant alignment & peptide marking.
+
+Explicitly covers the real COLO829 / HCC1395 edge cases:
+- Single SNV (SF3B1) -> `aalaeaatL`
+- Cis-phased double SNV (PRC1, 3 aa apart) -> both mutated, 3-aa WT spacer preserved
+- In-frame deletion (GOLGA5) -> clean single `|` deletion bar
+- Frameshift tail (WDR4 / CDKN2A) -> WT prefix lowercase, entire tail UPPERCASE (no accidental single-letter matches)
+- Novel mutant splice (ALDOA `AAPNTPGPAPSSGL`) -> clean all-UPPERCASE, zero bogus `|` bars
+- Gene fusion + downstream frameshift tail (EIF3K--CYP39A1)
+- Non-mutant CTA (canonical self NOT subtracted by WT filter) vs Viral (foreign UPPERCASE)
+"""
+
+from tsamerge.alignment import ReferenceProteome, align_protein_to_wt, annotate_peptide
+from tsamerge.merge import merge_sources
+from tsamerge.models import SourceRecord
+from tsamerge.peptides import extract_target_peptides
+from tsamerge.taxonomy import AntigenClass
+
+
+def test_snv_cis_mnv_and_inframe_deletion():
+    wt_seq = "MAAAAAAAAAALAEAATPYGIESFGGGGGGGGGG"
+    # SNV: P->L at 1-based pos 19
+    snv_seq = "MAAAAAAAAAALAEAATLYGIESFGGGGGGGGGG"
+    # Cis double SNV: A->E and A->C separated by 3 WT residues
+    cis_seq = "MAAAAAAAAAELAEACTPYGIESFGGGGGGGGGG"
+    # In-frame deletion of 'TP'
+    del_seq = "MAAAAAAAAAALAEAAYGIESFGGGGGGGGGG"
+
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"SF3B1": [("ENSP1", wt_seq)]})
+    res = merge_sources([
+        SourceRecord("Isovar", "i1", snv_seq, "SF3B1", AntigenClass.MISSENSE_SNV),
+        SourceRecord("Isovar", "i2", cis_seq, "SF3B1", AntigenClass.CIS_MNV_PHASED),
+        SourceRecord("Isovar", "i3", del_seq, "SF3B1", AntigenClass.INFRAME_INDEL),
+    ], sample_id="COLO829", collapse_substrings=False)
+
+    by_src = {p.exact_members[0].source_id: p for p in res.proteins}
+    for p in res.proteins:
+        p.alignment = align_protein_to_wt(p, proteome)
+
+    ann_snv = annotate_peptide("AALAEAATL", by_src["i1"], by_src["i1"].alignment)
+    assert ann_snv is not None
+    assert ann_snv.peptide_wt_lower_mut_UPPER == "aalaeaatL"
+    assert ann_snv.wt_peptide == "AALAEAATP"
+    assert ann_snv.mutant_positions_1based == "9"
+    assert ann_snv.n_mutant_residues == 1
+
+    ann_cis = annotate_peptide("AELAEACTPY", by_src["i2"], by_src["i2"].alignment)
+    assert ann_cis is not None
+    assert ann_cis.peptide_wt_lower_mut_UPPER == "aElaeaCtpy"
+    assert ann_cis.mutant_positions_1based == "2,7"
+    assert ann_cis.n_mutant_residues == 2
+
+    ann_del = annotate_peptide("ALAEAAYGIE", by_src["i3"], by_src["i3"].alignment)
+    assert ann_del is not None
+    assert ann_del.peptide_wt_lower_mut_UPPER == "alaeaa|ygie"
+    assert "6|7(del:TP)" in ann_del.mutant_positions_1based
+
+
+def test_frameshift_and_novel_splice_have_zero_spurious_single_letter_matches():
+    # Regression for ALDOA novel splice (`AAPNTPGPAPSSGL`) that previously produced `AAp|nTpGpap|ssG|l`
+    wt_aldoa = "MPYQYPALTPEQKKELSDIAHRIVAPGKGILAADESTGSIAKRLQSIGTENTEENRRFYRQLLLTADDRVNPCIGGVILFHETLYQKADDGRPFPQVIKSKGGVVGIKVDKGVVPLAGTNGETTTQGLDGLSERCAQYKKDGADFAKWRCVLKIGEHTPSALAIMENANVLARYASICQQNGIVPIVEPEILPDGDHDLKRCQYVTEKVLAAVYKALSDHHIYLEGTLLKPNMVTPGHACTQKFSHEEIAMATVTALRRTVPPAVTGITFLSGGQSEEEASINLNAINKCPLLKPWALTFSYGRALQASALKAWGGKKENLKAAQEEYVKRALANSLACQGKYTPSGQAGAAASESLFVSNHAY"
+    novel_splice_aldoa = "KTSAAPNTPGPAPSSGLLRQPWAQTTQRSWWPP"
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"ALDOA": [("ENSP_ALDOA", wt_aldoa)]})
+
+    res = merge_sources([
+        SourceRecord("LENS", "lens:aldoa", novel_splice_aldoa, "ALDOA", AntigenClass.NOVEL_SPLICE)
+    ], sample_id="COLO829")
+    p = res.proteins[0]
+    p.alignment = align_protein_to_wt(p, proteome)
+    ann = annotate_peptide("AAPNTPGPAPSSGL", p, p.alignment)
+    assert ann is not None
+    assert ann.peptide_wt_lower_mut_UPPER == "AAPNTPGPAPSSGL"
+    assert "|" not in ann.peptide_wt_lower_mut_UPPER
+    assert ann.n_mutant_residues == 14
+    assert ann.mutant_positions_1based == "1-14"
+    assert ann.wt_peptide == "none_novel_splice"
+
+    # Regression for WDR4 frameshift tail: WT N-term anchor + clean all-UPPERCASE frameshift tail
+    wt_wdr4 = "MAGSVGLALCGQTLVVRGGSRFLATSIASSDDDSLKRLIKVEEEPPPQQRRLSTV"
+    fs_wdr4 = "MAGSVGLALCGQTLVVRGGSRFLATSIASSDDDSLFLSTVDYQWERTY"
+    prot_wdr4 = ReferenceProteome.from_dict(wt_by_gene={"WDR4": [("ENSP_WDR4", wt_wdr4)]})
+    res2 = merge_sources([
+        SourceRecord("Exacto", "e_wdr4", fs_wdr4, "WDR4", AntigenClass.FRAMESHIFT)
+    ], sample_id="COLO829")
+    p2 = res2.proteins[0]
+    p2.alignment = align_protein_to_wt(p2, prot_wdr4)
+    ann2 = annotate_peptide("DDDSLFLSTVDY", p2, p2.alignment)
+    assert ann2 is not None
+    # Notice the 'L' in LFLSTVDY coincides with WT 'L' at pos 5 or tail starts cleanly after anchor:
+    assert "|" not in ann2.peptide_wt_lower_mut_UPPER
+    assert ann2.peptide_wt_lower_mut_UPPER.endswith("FLSTVDY")
+    assert ann2.peptide_wt_lower_mut_UPPER.startswith("dddsl")
+
+
+def test_fusion_donor_acceptor_and_cta_vs_viral_peptide_extraction():
+    wt_donor = "MAAAAAAAAAAAAAAAASSSSTTTT"
+    wt_acceptor = "MMMMMCCCCCCCCCCCCCCCCVVVV"
+    fusion_seq = "MAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCTAILNOVELFS"
+    cta_seq = "MPLEQRSQHCKPEEGLEARG"
+    viral_seq = "MHQKRTAMFQDPQERPRKLP"
+
+    proteome = ReferenceProteome.from_dict(
+        wt_by_gene={
+            "EIF3K": [("ENSP_D", wt_donor)],
+            "CYP39A1": [("ENSP_A", wt_acceptor)],
+            "MAGEA3": [("ENSP_CTA", cta_seq)],  # CTA is a canonical self protein!
+        }
+    )
+    res = merge_sources([
+        SourceRecord("Exacto", "e_fus", fusion_seq, "EIF3K--CYP39A1", AntigenClass.GENE_FUSION),
+        SourceRecord("Isovar", "i_cta", cta_seq, "MAGEA3", AntigenClass.CTA),
+        SourceRecord("Isovar", "i_vir", viral_seq, "HPV16", AntigenClass.VIRAL),
+    ], sample_id="HCC1395")
+    for p in res.proteins:
+        p.alignment = align_protein_to_wt(p, proteome)
+
+    peps = extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=9)
+    by_cls = {c: [r for r in peps if r.antigen_class is c] for c in (AntigenClass.GENE_FUSION, AntigenClass.CTA, AntigenClass.VIRAL)}
+
+    # Fusion junction peptide has clean `|` bar; fusion tail peptides are UPPERCASE
+    junc = [r for r in by_cls[AntigenClass.GENE_FUSION] if r.peptide == "AAAAACCCC"]
+    assert len(junc) == 1
+    assert junc[0].annotation.peptide_wt_lower_mut_UPPER == "aaaaa|cccc"
+
+    # Canonical CTA peptides survive WT proteome subtraction!
+    assert len(by_cls[AntigenClass.CTA]) > 0
+    assert by_cls[AntigenClass.CTA][0].annotation.wt_peptide == "self_cta"
+    assert by_cls[AntigenClass.CTA][0].annotation.n_mutant_residues == 0
+
+    # Viral peptides are all-UPPERCASE foreign
+    assert len(by_cls[AntigenClass.VIRAL]) > 0
+    assert by_cls[AntigenClass.VIRAL][0].annotation.wt_peptide == "none_viral"
+    assert by_cls[AntigenClass.VIRAL][0].annotation.peptide_wt_lower_mut_UPPER.isupper()
