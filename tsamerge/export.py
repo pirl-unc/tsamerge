@@ -110,6 +110,7 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
         wt_id = p.alignment.wt_reference_id if p.alignment else "not_aligned"
         pipes = ",".join(p.pipelines)
         genes_str = ";".join(p.genes)
+        germline_hdr = f" germline_flags={_clean_token(';'.join(p.germline_flags), 44)}" if p.germline_flags else ""
         hdr = (
             f"{p.seq_id} gene={_clean_token(genes_str, 36)} "
             f"mutation={_clean_token(p.mutation_summary, 44)} "
@@ -119,6 +120,7 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
             f"class={_clean_token(p.antigen_class.display_name, 32)} "
             f"pipelines={pipes} len={p.length_aa}"
             f"{_format_protein_score_header_tokens(p.peptide_summary)}"
+            f"{germline_hdr}"
         )
         prot_fasta.append((hdr, p.sequence))
         row: dict[str, str] = {
@@ -138,6 +140,7 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
             "n_exact_records": str(len(p.exact_members)),
             "n_collapsed_substring_records": str(len(p.collapsed_substrings)),
             "n_collapsed_alt_isoforms": str(len(p.collapsed_alt_isoforms)),
+            "germline_flags": ";".join(p.germline_flags),
             "exact_member_ids": ";".join(f"{m.pipeline}:{m.source_id}" for m in p.exact_members),
             "collapsed_substring_ids": ";".join(
                 f"{m.pipeline}:{m.source_id}(len={len(m.sequence)})" for m in p.collapsed_substrings
@@ -164,6 +167,7 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
         "mutation_summary", "genomic_variant", "protein_change", "mutant_span_aa",
         "wt_reference_protein_id", "length_aa", "pipelines", "n_pipelines",
         "n_exact_records", "n_collapsed_substring_records", "n_collapsed_alt_isoforms",
+        "germline_flags",
         "exact_member_ids", "collapsed_substring_ids", "collapsed_alt_isoform_ids",
         "raw_pipeline_events",
         *extra_prot_score_cols,
@@ -189,6 +193,14 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
             ann = pr.annotation
             genes_str = ";".join(pr.genes)
             pipes = ",".join(pr.pipelines)
+            self_flags: list[str] = []
+            if pr.in_canonical_wt:
+                self_flags.append("in_canonical_wt=True")
+            if pr.in_germline_self:
+                self_flags.append("in_germline_self=True")
+            if pr.germline_sv_overlap:
+                self_flags.append(f"germline_sv={_clean_token(';'.join(pr.germline_sv_overlap), 36)}")
+            self_hdr = (" " + " ".join(self_flags)) if self_flags else ""
             hdr = (
                 f"{sample}_PEP_{idx:04d} gene={_clean_token(genes_str, 32)} "
                 f"wt_lower_mut_UPPER={ann.peptide_wt_lower_mut_UPPER} "
@@ -201,6 +213,7 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
                 f"variant={_clean_token(pr.genomic_variant, 36)} "
                 f"pipelines={pipes}"
                 f"{_format_peptide_score_header_tokens(pr.scores)}"
+                f"{self_hdr}"
             )
             pep_fasta.append((hdr, pr.peptide))
             row = {
@@ -214,6 +227,10 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
                 "mutant_positions_1based": ann.mutant_positions_1based,
                 "n_mutant_residues": str(ann.n_mutant_residues),
                 "protein_pos_1based": ann.protein_pos_1based,
+                "in_canonical_wt": str(pr.in_canonical_wt),
+                "in_germline_self": str(pr.in_germline_self),
+                "germline_self_sources": ";".join(pr.germline_self_sources),
+                "germline_sv_overlap": ";".join(pr.germline_sv_overlap),
                 "mutation_summary": pr.mutation_summary,
                 "genomic_variant": pr.genomic_variant,
                 "protein_change": pr.protein_change,
@@ -289,6 +306,45 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
                     "antigen_class": r.antigen_class.display_name,
                     "length_aa": str(len(r.sequence)),
                     "event": r.event,
+                })
+
+    if result.excluded_wt_peptides:
+        wt_fields = ["peptide", "length", "genes", "antigen_class", "pipelines", "mutation_summary", "genomic_variant"]
+        with (out / "audit" / f"{sample}_excluded_canonical_wt.tsv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=wt_fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            for pr in result.excluded_wt_peptides:
+                w.writerow({
+                    "peptide": pr.peptide,
+                    "length": str(pr.length),
+                    "genes": ";".join(pr.genes),
+                    "antigen_class": pr.antigen_class.display_name,
+                    "pipelines": ",".join(pr.pipelines),
+                    "mutation_summary": pr.mutation_summary,
+                    "genomic_variant": pr.genomic_variant,
+                })
+
+    if result.excluded_germline_peptides:
+        germ_fields = [
+            "peptide", "length", "genes", "antigen_class", "pipelines",
+            "in_germline_self", "germline_self_sources", "germline_sv_overlap",
+            "mutation_summary", "genomic_variant",
+        ]
+        with (out / "audit" / f"{sample}_excluded_germline_self.tsv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=germ_fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            for pr in result.excluded_germline_peptides:
+                w.writerow({
+                    "peptide": pr.peptide,
+                    "length": str(pr.length),
+                    "genes": ";".join(pr.genes),
+                    "antigen_class": pr.antigen_class.display_name,
+                    "pipelines": ",".join(pr.pipelines),
+                    "in_germline_self": str(pr.in_germline_self),
+                    "germline_self_sources": ";".join(pr.germline_self_sources),
+                    "germline_sv_overlap": ";".join(pr.germline_sv_overlap),
+                    "mutation_summary": pr.mutation_summary,
+                    "genomic_variant": pr.genomic_variant,
                 })
 
     prov_fields = [

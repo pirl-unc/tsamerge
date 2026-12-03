@@ -91,6 +91,7 @@ class CanonicalProtein:
     somatic_intervals: tuple[tuple[int, int], ...] = ()
     collapsed_alt_isoforms: list[SourceRecord] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
+    germline_flags: list[str] = field(default_factory=list)
     alignment: ResidueAlignment | None = None
     peptide_summary: dict[str, Any] = field(default_factory=dict)
 
@@ -119,6 +120,10 @@ class PeptideRecord:
     raw_pipeline_events: str
     n_flank: str = ""
     c_flank: str = ""
+    in_canonical_wt: bool = False
+    in_germline_self: bool = False
+    germline_self_sources: tuple[str, ...] = ()
+    germline_sv_overlap: tuple[str, ...] = ()
     scores: dict[str, Any] = field(default_factory=dict)
     flags: list[str] = field(default_factory=list)
 
@@ -137,6 +142,8 @@ class MergeResult:
     provenance: list[ProvenanceEntry]
     peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_peptides: list[PeptideRecord] = field(default_factory=list)
+    excluded_wt_peptides: list[PeptideRecord] = field(default_factory=list)
+    excluded_germline_peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_no_passing_peptides: list[CanonicalProtein] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 

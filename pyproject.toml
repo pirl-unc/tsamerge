@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tsamerge"
-version = "0.3.2"
+version = "0.4.0"
 description = "Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export tumor-specific antigen (TSA) predictions across pipelines"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -15,9 +15,10 @@ dependencies = [
 
 [project.optional-dependencies]
 ensembl = ["pyensembl>=2.3.0"]
+germline = ["pyensembl>=2.3.0", "varcode>=1.0.0"]
 scoring = ["mhctools>=4.0.0"]
 mhcflurry = ["mhctools>=4.0.0", "mhcflurry>=2.1.0"]
-all = ["pyensembl>=2.3.0", "mhctools>=4.0.0", "mhcflurry>=2.1.0"]
+all = ["pyensembl>=2.3.0", "varcode>=1.0.0", "mhctools>=4.0.0", "mhcflurry>=2.1.0"]
 dev = ["pytest>=8.0", "ruff>=0.6.0"]
 
 [project.scripts]
