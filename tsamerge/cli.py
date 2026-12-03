@@ -25,6 +25,7 @@ from .peptides import extract_target_peptides
 from .qc import flag_artifacts
 from .scoring import (
     MHCflurryScorer,
+    MHCToolsScorer,
     NetMHCpanScorer,
     PeptideScorer,
     PrecomputedScorer,
@@ -37,32 +38,43 @@ from .scoring import (
 from .taxonomy import PRESETS, AntigenClass, AntigenFilter, AntigenGroup, parse_antigen_class
 
 
-def _split_csv_arg(values: list[str] | None) -> list[str] | None:
+def _split_csv_arg(values: list[str] | list[list[str]] | None) -> list[str] | None:
     if not values:
         return None
     out: list[str] = []
     for item in values:
-        out.extend(tok.strip() for tok in item.split(",") if tok.strip())
+        subitems = item if isinstance(item, list) else [item]
+        for sub in subitems:
+            out.extend(tok.strip() for tok in str(sub).split(",") if tok.strip())
     return out
 
 
+def _parse_int_list_arg(values: list[list[str]] | list[str] | None) -> list[int] | None:
+    tokens = _split_csv_arg(values)
+    return [int(t) for t in tokens] if tokens else None
+
+
 def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
-    sc = parser.add_argument_group("MHC Class I presentation rescoring (NetMHCpan / MHCflurry / precomputed)")
+    sc = parser.add_argument_group("MHC Class I presentation rescoring (powered by mhctools)")
     sc.add_argument(
         "--alleles",
         action="append",
+        nargs="+",
         default=None,
-        help="HLA Class I alleles (comma-separated or repeatable, e.g. HLA-A*01:01,HLA-B*08:01)",
+        help="HLA Class I alleles (space- or comma-separated, e.g. --alleles HLA-A*01:01 HLA-B*08:01 or HLA-A*01:01,HLA-B*08:01)",
     )
-    sc.add_argument("--score-netmhcpan", action="store_true", help="Score peptides with local NetMHCpan (-BA)")
-    sc.add_argument("--netmhcpan-bin", default=None, help="Path to netMHCpan executable (or set NETMHCPAN_BIN)")
-    sc.add_argument("--score-mhcflurry", action="store_true", help="Score peptides with MHCflurry Class1PresentationPredictor")
     sc.add_argument(
-        "--mhcflurry-python",
+        "--predictor",
+        action="append",
+        nargs="+",
         default=None,
-        help="Optional Python executable in a dedicated MHCflurry venv (e.g. PyTorch mhcflurry 2.5)",
+        help="mhctools predictor name(s) (e.g. --predictor NetMHCpan42 MHCflurry, or MixMHCpred, BigMHC_EL)",
     )
-    sc.add_argument("--mhcflurry-use-flanks", action="store_true", help="Pass 5-aa N/C protein flanks to MHCflurry")
+    sc.add_argument("--score-netmhcpan", action="store_true", help="Shorthand for mhctools NetMHCpan42 (-BA) scoring")
+    sc.add_argument("--netmhcpan-bin", default=None, help="Path to netMHCpan executable passed to mhctools (or set NETMHCPAN_BIN)")
+    sc.add_argument("--score-mhcflurry", action="store_true", help="Shorthand for mhctools MHCflurry per-allele presentation scoring")
+    sc.add_argument("--mhcflurry-models-path", default=None, help="Optional MHCflurry models directory passed to mhctools.MHCflurry")
+    sc.add_argument("--mhcflurry-use-flanks", action="store_true", help="Pass 5-aa N/C protein flanks to mhctools.MHCflurry")
     sc.add_argument("--scores-tsv", action="append", default=[], help="Load precomputed (peptide, allele, predictor) TSV")
     sc.add_argument("--score-cache", default=None, help="Path to read/write cached (peptide, allele, predictor) scores TSV")
     sc.add_argument("--netmhcpan-prefix", default="netmhcpan", help="Output column prefix for NetMHCpan (default: netmhcpan)")
@@ -82,15 +94,34 @@ def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
 
 def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
     scorers: list[PeptideScorer] = []
-    if args.score_netmhcpan or args.netmhcpan_bin:
+    seen_names: set[str] = set()
+
+    for pred_name in _split_csv_arg(args.predictor) or []:
+        pl = pred_name.lower()
+        if "netmhcpan" in pl:
+            sc = NetMHCpanScorer(binary=args.netmhcpan_bin, predictor_class=pred_name)
+        elif pl == "mhcflurry":
+            sc = MHCflurryScorer(
+                use_flanks=args.mhcflurry_use_flanks,
+                models_path=args.mhcflurry_models_path,
+            )
+        else:
+            sc = MHCToolsScorer.from_name(pred_name, use_flanks=args.mhcflurry_use_flanks)
+        if sc.name not in seen_names:
+            scorers.append(sc)
+            seen_names.add(sc.name)
+
+    if (args.score_netmhcpan or args.netmhcpan_bin) and "netmhcpan" not in seen_names:
         scorers.append(NetMHCpanScorer(binary=args.netmhcpan_bin))
-    if args.score_mhcflurry or args.mhcflurry_python:
+        seen_names.add("netmhcpan")
+    if (args.score_mhcflurry or args.mhcflurry_models_path) and "mhcflurry" not in seen_names:
         scorers.append(
             MHCflurryScorer(
                 use_flanks=args.mhcflurry_use_flanks,
-                python_executable=args.mhcflurry_python,
+                models_path=args.mhcflurry_models_path,
             )
         )
+        seen_names.add("mhcflurry")
     for path in args.scores_tsv:
         loaded = load_scores_tsv(path)
         predictors = list(dict.fromkeys(r.predictor for r in loaded))
@@ -117,6 +148,9 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--exacto", action="append", default=[], help="Exacto protein FASTA (repeatable)")
     m.add_argument("--exacto-tsv", action="append", default=[], help="Exacto proteoform list TSV (repeatable)")
     m.add_argument("--pvacseq", action="append", default=[], help="pVACseq protein FASTA (repeatable)")
+    m.add_argument("--pvacseq-epitopes-tsv", action="append", default=[], help="Optional pVACseq *.all_epitopes.tsv matching --pvacseq order (for RNA filtering & genomic coords)")
+    m.add_argument("--pvacseq-min-rna-depth", type=float, default=None, help="Minimum Tumor RNA Depth for pVACseq (requires --pvacseq-epitopes-tsv; e.g. 1)")
+    m.add_argument("--pvacseq-min-rna-vaf", type=float, default=None, help="Minimum Tumor RNA VAF for pVACseq (requires --pvacseq-epitopes-tsv; e.g. 0.001)")
     m.add_argument("--pvacfuse", action="append", default=[], help="pVACfuse fusion protein FASTA (repeatable)")
     m.add_argument("--lens", action="append", default=[], help="LENS report TSV (repeatable)")
     m.add_argument(
@@ -144,9 +178,9 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument(
         "--ensembl-release",
         action="append",
-        type=int,
+        nargs="+",
         default=None,
-        help="Local PyEnsembl GRCh38 release(s) for WT alignment & subtraction (repeatable; omit to skip Ensembl)",
+        help="Local PyEnsembl GRCh38 release(s) for WT alignment & subtraction (e.g. --ensembl-release 115, or 87 107 115, or 87,107,115)",
     )
     m.add_argument("--extract-peptides", action="store_true", help="Extract target peptides (default 8-15mers)")
     m.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length (default: 8)")
@@ -191,8 +225,18 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         records.extend(load_exacto_fasta(path, sample_id=args.sample_id))
     for path in args.exacto_tsv:
         records.extend(load_exacto_proteoform_tsv(path, sample_id=args.sample_id))
-    for path in args.pvacseq:
-        records.extend(load_pvacseq_fasta(path, sample_id=args.sample_id, is_fusion=False))
+    for idx, path in enumerate(args.pvacseq):
+        ep_tsv = args.pvacseq_epitopes_tsv[idx] if idx < len(args.pvacseq_epitopes_tsv) else None
+        records.extend(
+            load_pvacseq_fasta(
+                path,
+                sample_id=args.sample_id,
+                is_fusion=False,
+                epitopes_tsv=ep_tsv,
+                min_rna_depth=args.pvacseq_min_rna_depth,
+                min_rna_vaf=args.pvacseq_min_rna_vaf,
+            )
+        )
     for path in args.pvacfuse:
         records.extend(load_pvacseq_fasta(path, sample_id=args.sample_id, is_fusion=True))
     for path in args.lens:
@@ -222,7 +266,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     if not args.no_qc_flags:
         flag_artifacts(result.proteins)
 
-    proteome = ReferenceProteome.from_pyensembl(args.ensembl_release) if args.ensembl_release else None
+    ensembl_releases = _parse_int_list_arg(args.ensembl_release)
+    proteome = ReferenceProteome.from_pyensembl(ensembl_releases) if ensembl_releases else None
     for prot in result.proteins:
         prot.alignment = align_protein_to_wt(prot, proteome)
 

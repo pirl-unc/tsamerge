@@ -1,21 +1,26 @@
-"""Built-in MHC Class I presentation rescoring hooks (NetMHCpan, MHCflurry, precomputed/custom).
+"""Built-in MHC Class I presentation rescoring hooks powered by ``mhctools``.
 
-Provides uniform, allele-consistent scoring across candidate peptides (8-15mers)
-and configurable selection rules (default: 2.0% union across NetMHCpan EL %Rank
-and MHCflurry presentation percentile), plus optional disk caching and
-protein-level summary rollups.
+Delegates predictor execution, multi-core batching, and allele handling to
+``mhctools`` (supporting ``NetMHCpan42``, ``NetMHCpan41``, ``MHCflurry``,
+``MixMHCpred``, ``BigMHC_EL``, ``CapHLA_EL``, and any other ``mhctools``
+predictor), while providing:
+
+- Uniform per-``(peptide, allele)`` score normalization (``AlleleScore``)
+- Optional on-disk TSV score caching (``--score-cache``) and ``PrecomputedScorer``
+- Allele-consistent cross-predictor reporting (zero allele cross-reporting)
+- Configurable selection criteria (default: 2.0% union across NetMHCpan EL
+  ``%Rank`` and MHCflurry presentation percentile)
+- Protein-level peptide count & best-score rollups with auditable zero-peptide filtering
 """
 
 from __future__ import annotations
 
 import csv
-import json
+import inspect
 import math
 import os
 import re
 import shutil
-import subprocess
-import tempfile
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -48,11 +53,6 @@ def normalize_hla_allele(allele: str) -> str:
     if m:
         return f"HLA-{m.group(1).upper()}*{m.group(2)}"
     return a
-
-
-def to_netmhcpan_allele(allele: str) -> str:
-    """Format an HLA allele for NetMHCpan CLI ``-a`` (``HLA-A*01:01`` -> ``HLA-A01:01``)."""
-    return normalize_hla_allele(allele).replace("*", "")
 
 
 @dataclass(frozen=True)
@@ -89,12 +89,14 @@ class SelectionCriteria:
 
     def __post_init__(self) -> None:
         if self.mode not in ("union", "intersection", "none"):
-            raise ValueError(f"Unsupported selection mode {self.mode!r}; expected 'union', 'intersection', or 'none'")
+            raise ValueError(
+                f"Unsupported selection mode {self.mode!r}; expected 'union', 'intersection', or 'none'"
+            )
 
 
 @runtime_checkable
 class PeptideScorer(Protocol):
-    """Protocol implemented by built-in and custom MHC presentation scorers."""
+    """Protocol implemented by ``MHCToolsScorer``, ``PrecomputedScorer``, and custom scorers."""
 
     name: str
 
@@ -109,7 +111,7 @@ class PeptideScorer(Protocol):
         ...
 
 
-def _parse_optional_float(value: str | None) -> float | None:
+def _parse_optional_float(value: Any) -> float | None:
     if value is None:
         return None
     s = str(value).strip()
@@ -170,292 +172,135 @@ def save_scores_tsv(path: str | Path, scores: Sequence[AlleleScore]) -> None:
             })
 
 
-def parse_netmhcpan_stdout(
-    stdout: str,
+def _import_mhctools() -> Any:
+    try:
+        import mhctools
+    except ImportError as exc:
+        raise ImportError(
+            "mhctools is required for live MHC scoring. Install with `pip install 'tsamerge[scoring]'`."
+        ) from exc
+    return mhctools
+
+
+def _peptide_results_to_allele_scores(
+    results: Sequence[Any],
     *,
-    allele_map: Mapping[str, str] | None = None,
-    predictor_name: str = "netmhcpan",
+    predictor_name: str,
 ) -> list[AlleleScore]:
-    """Parse NetMHCpan 4.x stdout (with or without ``-BA``) into ``AlleleScore`` rows."""
+    """Convert ``mhctools`` ``PeptideResult`` objects into flat ``AlleleScore`` rows."""
+    is_mhcflurry = "mhcflurry" in predictor_name.lower()
     rows: list[AlleleScore] = []
-    for line in stdout.splitlines():
-        s = line.strip()
-        if not s or not s[0].isdigit():
-            continue
-        toks = s.split()
-        if len(toks) < 13:
-            continue
-        raw_allele = toks[1]
-        allele = allele_map.get(raw_allele, normalize_hla_allele(raw_allele)) if allele_map else normalize_hla_allele(raw_allele)
-        peptide = toks[2].strip().upper()
-        score_el = _parse_optional_float(toks[11])
-        rank_el = _parse_optional_float(toks[12])
-        rank_ba: float | None = None
-        aff_nm: float | None = None
-        if len(toks) >= 16:
-            rank_ba = _parse_optional_float(toks[14])
-            aff_nm = _parse_optional_float(toks[15])
-        rows.append(
-            AlleleScore(
-                peptide=peptide,
-                allele=allele,
-                predictor=predictor_name,
-                rank_el_pct=rank_el,
-                score_el=score_el,
-                rank_ba_pct=rank_ba,
-                affinity_nm=aff_nm,
+
+    for res in results:
+        pep = str(res.peptide).strip().upper()
+        proc_score: float | None = None
+        by_allele: dict[str, dict[str, float | None]] = {}
+
+        for pred in res.preds:
+            kind = str(pred.kind)
+            if kind == "antigen_processing":
+                proc_score = _parse_optional_float(pred.score)
+                continue
+            allele = normalize_hla_allele(str(pred.allele or ""))
+            if not allele:
+                continue
+            slot = by_allele.setdefault(allele, {})
+            if kind == "pMHC_presentation":
+                if is_mhcflurry:
+                    slot["presentation_pct"] = _parse_optional_float(pred.percentile_rank)
+                    slot["presentation_score"] = _parse_optional_float(pred.score)
+                else:
+                    slot["rank_el_pct"] = _parse_optional_float(pred.percentile_rank)
+                    slot["score_el"] = _parse_optional_float(pred.score)
+            elif kind == "pMHC_affinity":
+                slot["affinity_nm"] = _parse_optional_float(pred.value)
+                if is_mhcflurry:
+                    slot["affinity_pct"] = _parse_optional_float(pred.percentile_rank)
+                else:
+                    slot["rank_ba_pct"] = _parse_optional_float(pred.percentile_rank)
+
+        for allele, vals in by_allele.items():
+            rows.append(
+                AlleleScore(
+                    peptide=pep,
+                    allele=allele,
+                    predictor=predictor_name,
+                    rank_el_pct=vals.get("rank_el_pct"),
+                    score_el=vals.get("score_el"),
+                    rank_ba_pct=vals.get("rank_ba_pct"),
+                    affinity_nm=vals.get("affinity_nm"),
+                    presentation_pct=vals.get("presentation_pct"),
+                    presentation_score=vals.get("presentation_score"),
+                    processing_score=proc_score,
+                    affinity_pct=vals.get("affinity_pct"),
+                )
             )
-        )
     return rows
 
 
-class NetMHCpanScorer:
-    """Built-in hook for local NetMHCpan (4.1 / 4.2) Class I EL+BA rescoring."""
+class MHCToolsScorer:
+    """Thin adapter delegating MHC scoring to any ``mhctools`` predictor.
 
-    def __init__(
-        self,
-        binary: str | Path | None = None,
-        *,
-        batch_size: int = 4000,
-        min_length: int = 8,
-        max_length: int = 15,
-        include_ba: bool = True,
-        name: str = "netmhcpan",
-    ) -> None:
-        self.binary = str(binary) if binary is not None else None
-        self.batch_size = batch_size
-        self.min_length = min_length
-        self.max_length = max_length
-        self.include_ba = include_ba
-        self.name = name
-        self.version: str | None = None
-
-    def resolve_binary(self) -> str:
-        """Resolve the NetMHCpan executable from explicit path, ``NETMHCPAN_BIN``, or ``PATH``."""
-        candidates = [
-            self.binary,
-            os.environ.get("NETMHCPAN_BIN"),
-            shutil.which("netMHCpan-4.2"),
-            shutil.which("netMHCpan"),
-        ]
-        for cand in candidates:
-            if not cand:
-                continue
-            p = Path(cand)
-            if p.is_file() and os.access(p, os.X_OK):
-                return str(p)
-            resolved = shutil.which(cand)
-            if resolved:
-                return resolved
-        raise FileNotFoundError(
-            "NetMHCpan executable not found. Pass --netmhcpan-bin /path/to/netMHCpan-4.2 "
-            "or set NETMHCPAN_BIN."
-        )
-
-    def score(
-        self,
-        peptides: Sequence[str],
-        alleles: Sequence[str],
-        *,
-        flanks: Mapping[str, tuple[str, str]] | None = None,
-    ) -> list[AlleleScore]:
-        del flanks  # NetMHCpan peptide-list mode does not take flanks
-        if not peptides or not alleles:
-            return []
-        exe = self.resolve_binary()
-        norm_alleles = [normalize_hla_allele(a) for a in alleles]
-        nm_alleles = [to_netmhcpan_allele(a) for a in norm_alleles]
-        allele_str = ",".join(nm_alleles)
-        allele_map = dict(zip(nm_alleles, norm_alleles))
-
-        by_len: dict[int, list[str]] = defaultdict(list)
-        for p in sorted(set(peptides)):
-            if self.min_length <= len(p) <= self.max_length:
-                by_len[len(p)].append(p)
-
-        results: list[AlleleScore] = []
-        for _length, group in sorted(by_len.items()):
-            for i in range(0, len(group), self.batch_size):
-                batch = group[i:i + self.batch_size]
-                with tempfile.TemporaryDirectory() as td:
-                    pep_file = Path(td) / "peptides.txt"
-                    pep_file.write_text("\n".join(batch) + "\n")
-                    cmd = [exe, "-p", str(pep_file), "-a", allele_str]
-                    if self.include_ba:
-                        cmd.append("-BA")
-                    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
-                    if self.version is None:
-                        m_ver = re.search(r"NetMHCpan\s+version\s+([0-9.]+[a-z]?)", proc.stdout, flags=re.IGNORECASE)
-                        if m_ver:
-                            self.version = m_ver.group(1)
-                    results.extend(
-                        parse_netmhcpan_stdout(
-                            proc.stdout,
-                            allele_map=allele_map,
-                            predictor_name=self.name,
-                        )
-                    )
-        return results
-
-
-_MHCFLURRY_SUBPROCESS_SCRIPT = r"""
-import json, sys
-from mhcflurry import Class1PresentationPredictor, __version__ as mhcflurry_version
-
-req = json.loads(sys.stdin.read())
-peptides = req["peptides"]
-alleles = req["alleles"]
-n_flanks = req.get("n_flanks")
-c_flanks = req.get("c_flanks")
-include_aff_pct = bool(req.get("include_affinity_percentile", False))
-
-pred = Class1PresentationPredictor.load()
-kwargs = {
-    "peptides": peptides,
-    "alleles": {a: [a] for a in alleles},
-    "include_affinity_percentile": include_aff_pct,
-    "verbose": 0,
-}
-if n_flanks is not None and c_flanks is not None:
-    kwargs["n_flanks"] = n_flanks
-    kwargs["c_flanks"] = c_flanks
-
-df = pred.predict(**kwargs)
-rows = []
-has_aff_pct = "affinity_percentile" in df.columns
-has_proc = "processing_score" in df.columns
-for row in df.itertuples(index=False):
-    rows.append({
-        "peptide": str(row.peptide),
-        "allele": str(row.best_allele),
-        "affinity_nm": float(row.affinity),
-        "presentation_score": float(row.presentation_score),
-        "presentation_pct": float(row.presentation_percentile),
-        "processing_score": float(row.processing_score) if has_proc else None,
-        "affinity_pct": float(row.affinity_percentile) if has_aff_pct else None,
-    })
-sys.stdout.write(json.dumps({"version": mhcflurry_version, "rows": rows}))
-"""
-
-
-class MHCflurryScorer:
-    """Built-in hook for MHCflurry Class 1 presentation rescoring (in-process or external venv).
-
-    Runs per-allele (``alleles={a: [a] for a in alleles}``) so every
-    ``(peptide, allele)`` pair receives an exact score with zero NaNs.
+    Works with ``NetMHCpan42``, ``NetMHCpan41``, ``MHCflurry``, ``MixMHCpred``,
+    ``BigMHC_EL``, ``CapHLA_EL``, ``NetMHCIIpan43_EL``, or any pre-instantiated
+    ``mhctools`` predictor object.
     """
 
     def __init__(
         self,
+        predictor_class_or_instance: Any,
         *,
+        name: str | None = None,
         use_flanks: bool = False,
-        include_affinity_percentile: bool = False,
-        python_executable: str | Path | None = None,
-        predictor: Any | None = None,
         min_length: int = 8,
         max_length: int = 15,
-        name: str = "mhcflurry",
+        predictor_kwargs: Mapping[str, Any] | None = None,
     ) -> None:
+        self._target = predictor_class_or_instance
+        self._predictor_kwargs = dict(predictor_kwargs or {})
         self.use_flanks = use_flanks
-        self.include_affinity_percentile = include_affinity_percentile
-        self.python_executable = str(python_executable) if python_executable is not None else None
-        self._predictor = predictor
         self.min_length = min_length
         self.max_length = max_length
-        self.name = name
-        self.version: str | None = None
-
-    def _score_via_subprocess(
-        self,
-        peptides: list[str],
-        alleles: list[str],
-        n_flanks: list[str] | None,
-        c_flanks: list[str] | None,
-    ) -> list[AlleleScore]:
-        assert self.python_executable is not None
-        payload = {
-            "peptides": peptides,
-            "alleles": alleles,
-            "n_flanks": n_flanks,
-            "c_flanks": c_flanks,
-            "include_affinity_percentile": self.include_affinity_percentile,
-        }
-        proc = subprocess.run(
-            [self.python_executable, "-c", _MHCFLURRY_SUBPROCESS_SCRIPT],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        data = json.loads(proc.stdout)
-        self.version = data.get("version")
-        return [
-            AlleleScore(
-                peptide=r["peptide"].upper(),
-                allele=normalize_hla_allele(r["allele"]),
-                predictor=self.name,
-                affinity_nm=r.get("affinity_nm"),
-                presentation_pct=r.get("presentation_pct"),
-                presentation_score=r.get("presentation_score"),
-                processing_score=r.get("processing_score"),
-                affinity_pct=r.get("affinity_pct"),
-            )
-            for r in data["rows"]
-        ]
-
-    def _score_in_process(
-        self,
-        peptides: list[str],
-        alleles: list[str],
-        n_flanks: list[str] | None,
-        c_flanks: list[str] | None,
-    ) -> list[AlleleScore]:
-        pred = self._predictor
-        if pred is None:
-            try:
-                import mhcflurry
-                from mhcflurry import Class1PresentationPredictor
-            except ImportError as exc:
-                raise ImportError(
-                    "mhcflurry is required for in-process MHCflurry scoring. "
-                    "Install with `pip install 'tsamerge[mhcflurry]'` or pass "
-                    "--mhcflurry-python /path/to/venv/bin/python."
-                ) from exc
-            self.version = getattr(mhcflurry, "__version__", None)
-            pred = Class1PresentationPredictor.load()
-            self._predictor = pred
-
-        kwargs: dict[str, Any] = {
-            "peptides": peptides,
-            "alleles": {a: [a] for a in alleles},
-            "include_affinity_percentile": self.include_affinity_percentile,
-            "verbose": 0,
-        }
-        if n_flanks is not None and c_flanks is not None:
-            kwargs["n_flanks"] = n_flanks
-            kwargs["c_flanks"] = c_flanks
-        df = pred.predict(**kwargs)
-
-        rows: list[AlleleScore] = []
-        # Support both pandas DataFrame and list-of-dict / mock outputs
-        if hasattr(df, "to_dict"):
-            records = df.to_dict(orient="records")
+        if name is not None:
+            self.name = name
+        elif isinstance(predictor_class_or_instance, str):
+            self.name = predictor_class_or_instance.lower()
+        elif isinstance(predictor_class_or_instance, type):
+            self.name = predictor_class_or_instance.__name__.lower()
         else:
-            records = list(df)
-        for rec in records:
-            rows.append(
-                AlleleScore(
-                    peptide=str(rec["peptide"]).strip().upper(),
-                    allele=normalize_hla_allele(str(rec.get("best_allele") or rec.get("allele") or "")),
-                    predictor=self.name,
-                    affinity_nm=_parse_optional_float(rec.get("affinity")),
-                    presentation_pct=_parse_optional_float(rec.get("presentation_percentile")),
-                    presentation_score=_parse_optional_float(rec.get("presentation_score")),
-                    processing_score=_parse_optional_float(rec.get("processing_score")),
-                    affinity_pct=_parse_optional_float(rec.get("affinity_percentile")),
-                )
-            )
-        return rows
+            self.name = type(predictor_class_or_instance).__name__.lower()
+
+    @classmethod
+    def from_name(
+        cls,
+        predictor_name: str,
+        *,
+        name: str | None = None,
+        use_flanks: bool = False,
+        min_length: int = 8,
+        max_length: int = 15,
+        **predictor_kwargs: Any,
+    ) -> "MHCToolsScorer":
+        """Create a scorer by ``mhctools`` class name (e.g. ``'NetMHCpan42'``, ``'MHCflurry'``, ``'MixMHCpred'``)."""
+        return cls(
+            predictor_name,
+            name=name or predictor_name.lower(),
+            use_flanks=use_flanks,
+            min_length=min_length,
+            max_length=max_length,
+            predictor_kwargs=predictor_kwargs,
+        )
+
+    def _build_predictor(self, alleles: list[str]) -> Any:
+        target = self._target
+        if isinstance(target, str):
+            mhctools = _import_mhctools()
+            if not hasattr(mhctools, target):
+                raise ValueError(f"Unknown mhctools predictor {target!r}")
+            target = getattr(mhctools, target)
+        if isinstance(target, type):
+            return target(alleles=alleles, **self._predictor_kwargs)
+        return target
 
     def score(
         self,
@@ -471,15 +316,111 @@ class MHCflurryScorer:
         if not valid_peps:
             return []
 
-        n_flanks: list[str] | None = None
-        c_flanks: list[str] | None = None
-        if self.use_flanks and flanks is not None:
-            n_flanks = [flanks.get(p, ("", ""))[0] for p in valid_peps]
-            c_flanks = [flanks.get(p, ("", ""))[1] for p in valid_peps]
+        predictor = self._build_predictor(norm_alleles)
 
-        if self.python_executable is not None:
-            return self._score_via_subprocess(valid_peps, norm_alleles, n_flanks, c_flanks)
-        return self._score_in_process(valid_peps, norm_alleles, n_flanks, c_flanks)
+        if hasattr(predictor, "predict"):
+            kwargs: dict[str, Any] = {}
+            if self.use_flanks and flanks is not None:
+                sig = inspect.signature(predictor.predict)
+                if "n_flanks" in sig.parameters and "c_flanks" in sig.parameters:
+                    kwargs["n_flanks"] = [flanks.get(p, ("", ""))[0] for p in valid_peps]
+                    kwargs["c_flanks"] = [flanks.get(p, ("", ""))[1] for p in valid_peps]
+            results = predictor.predict(valid_peps, **kwargs)
+            return _peptide_results_to_allele_scores(results, predictor_name=self.name)
+
+        # Fallback for legacy mhctools predictors exposing only predict_peptides()
+        preds = predictor.predict_peptides(valid_peps)
+        rows: list[AlleleScore] = []
+        is_mhcflurry = "mhcflurry" in self.name.lower()
+        for bp in preds:
+            allele = normalize_hla_allele(str(bp.allele))
+            pct = _parse_optional_float(bp.percentile_rank)
+            sc = _parse_optional_float(bp.score)
+            aff = _parse_optional_float(bp.affinity)
+            rows.append(
+                AlleleScore(
+                    peptide=str(bp.peptide).strip().upper(),
+                    allele=allele,
+                    predictor=self.name,
+                    rank_el_pct=None if is_mhcflurry else pct,
+                    score_el=None if is_mhcflurry else sc,
+                    affinity_nm=aff,
+                    presentation_pct=pct if is_mhcflurry else None,
+                    presentation_score=sc if is_mhcflurry else None,
+                )
+            )
+        return rows
+
+
+def NetMHCpanScorer(
+    binary: str | Path | None = None,
+    *,
+    predictor_class: str = "NetMHCpan42",
+    mode: str = "binding_affinity",
+    process_limit: int = -1,
+    max_peptides_per_file: int = 10000,
+    min_length: int = 8,
+    max_length: int = 15,
+    name: str = "netmhcpan",
+) -> MHCToolsScorer:
+    """Create a parallel ``mhctools`` NetMHCpan scorer (default: ``NetMHCpan42`` with ``-BA``).
+
+    In ``mode="binding_affinity"``, ``mhctools.NetMHCpan42`` passes ``-BA`` and
+    returns **both** eluted-ligand ``%Rank_EL`` (``pMHC_presentation``) and
+    binding affinity nM (``pMHC_affinity``) in a single multi-core pass.
+    """
+    exe = str(binary) if binary is not None else (
+        os.environ.get("NETMHCPAN_BIN")
+        or shutil.which("netMHCpan-4.2")
+        or shutil.which("netMHCpan")
+        or "netMHCpan-4.2"
+    )
+    return MHCToolsScorer.from_name(
+        predictor_class,
+        name=name,
+        min_length=min_length,
+        max_length=max_length,
+        program_name=exe,
+        mode=mode,
+        process_limit=process_limit,
+        max_peptides_per_file=max_peptides_per_file,
+    )
+
+
+def MHCflurryScorer(
+    *,
+    use_flanks: bool = False,
+    models_path: str | Path | None = None,
+    include_affinity_percentile_ranks: bool = False,
+    presentation_allele_mode: str = "per_allele",
+    predictor: Any | None = None,
+    min_length: int = 8,
+    max_length: int = 15,
+    name: str = "mhcflurry",
+) -> MHCToolsScorer:
+    """Create a per-allele ``mhctools.MHCflurry`` Class 1 presentation scorer."""
+    if predictor is not None:
+        return MHCToolsScorer(
+            predictor,
+            name=name,
+            use_flanks=use_flanks,
+            min_length=min_length,
+            max_length=max_length,
+        )
+    kwargs: dict[str, Any] = {
+        "include_affinity_percentile_ranks": include_affinity_percentile_ranks,
+        "presentation_allele_mode": presentation_allele_mode,
+    }
+    if models_path is not None:
+        kwargs["models_path"] = str(models_path)
+    return MHCToolsScorer.from_name(
+        "MHCflurry",
+        name=name,
+        use_flanks=use_flanks,
+        min_length=min_length,
+        max_length=max_length,
+        **kwargs,
+    )
 
 
 class PrecomputedScorer:
@@ -625,7 +566,6 @@ def score_and_filter_peptides(
                 cache_map[(r.predictor, r.peptide, r.allele)] = r
             cache_updated = True
 
-        # Deduplicate (predictor, peptide, allele) preferring fresh over cached
         merged_rows: dict[tuple[str, str, str], AlleleScore] = {}
         for r in cached_rows:
             merged_rows[(r.predictor, r.peptide, r.allele)] = r
@@ -693,7 +633,6 @@ def score_and_filter_peptides(
                         break
             scores[f"{mhcflurry_prefix}_presentation_pct_at_{netmhcpan_prefix}_allele"] = mf_at_nm
 
-        # Attach any extra custom predictors cleanly
         for p_name in predictor_names:
             if p_name in (nm_key, mf_key):
                 continue
@@ -706,7 +645,6 @@ def score_and_filter_peptides(
             if best and best.affinity_nm is not None:
                 scores[f"{p_name}_affinity_nM"] = best.affinity_nm
 
-        # Evaluate selection criteria
         if crit.mode == "none":
             passed = True
         else:
@@ -715,7 +653,7 @@ def score_and_filter_peptides(
                 passed = True
             elif crit.mode == "union":
                 passed = any(checks)
-            else:  # intersection
+            else:
                 passed = all(checks)
 
             if passed and crit.min_mhcflurry_presentation_score is not None and mf_key is not None:

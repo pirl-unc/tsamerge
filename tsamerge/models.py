@@ -21,6 +21,7 @@ class SourceRecord:
     genomic_variant: str = ""
     protein_change: str = ""
     sample_id: str = ""
+    somatic_intervals: tuple[tuple[int, int], ...] = ()
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -87,6 +88,7 @@ class CanonicalProtein:
     genomic_variant: str
     protein_change: str
     raw_pipeline_events: str
+    somatic_intervals: tuple[tuple[int, int], ...] = ()
     collapsed_alt_isoforms: list[SourceRecord] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     alignment: ResidueAlignment | None = None

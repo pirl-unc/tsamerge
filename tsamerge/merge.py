@@ -124,6 +124,18 @@ def merge_sources(
         pipelines = _sort_pipelines(r.pipeline for r in all_members)
         mut_sum, gv_str, pc_str, raw_events = _summarize_mutations(all_members)
 
+        # Lift explicit somatic intervals from exact and collapsed substring members
+        lifted_intervals: list[tuple[int, int]] = []
+        for rec in exact_members:
+            lifted_intervals.extend(rec.somatic_intervals)
+        for rec in sub_members:
+            if rec.somatic_intervals:
+                off = seq.find(rec.sequence)
+                if off >= 0:
+                    for s0, e0 in rec.somatic_intervals:
+                        lifted_intervals.append((off + s0, off + e0))
+        somatic_intervals = tuple(sorted(set(lifted_intervals)))
+
         proteins.append(
             CanonicalProtein(
                 seq_id=seq_id,
@@ -138,6 +150,7 @@ def merge_sources(
                 genomic_variant=gv_str,
                 protein_change=pc_str,
                 raw_pipeline_events=raw_events,
+                somatic_intervals=somatic_intervals,
             )
         )
 
@@ -214,8 +227,11 @@ def collapse_alt_isoforms(
     anchors: list[CanonicalProtein] = []
     candidates: list[CanonicalProtein] = []
     for prot in result.proteins:
-        # Never collapse flagged proteins or proteins supported by non-isoform pipelines
-        if (not prot.is_clean) or (set(prot.pipelines) - iso_pipe_set):
+        # Never collapse flagged proteins or proteins whose full-length exact sequence
+        # is directly supported by a non-isoform pipeline (a short substring window from
+        # e.g. LENS contained in 50 pVACseq isoforms does not make all 50 anchors).
+        exact_pipes = {m.pipeline for m in prot.exact_members}
+        if (not prot.is_clean) or (exact_pipes - iso_pipe_set):
             anchors.append(prot)
         else:
             candidates.append(prot)
