@@ -1,6 +1,10 @@
 # tsamerge
 
-Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export tumor-specific antigen (TSA) protein and peptide predictions across multiple pipelines (`Isovar`, `Exacto`, `pVACseq` / `pVACfuse`, `LENS`, and generic FASTAs).
+Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore (via `mhctools`), and export tumor-specific antigen (TSA) protein and peptide predictions across multiple pipelines (`Isovar`, `Exacto`, `pVACseq` / `pVACfuse`, `LENS`, and generic FASTAs).
+
+**Documentation & Usage Guide:** https://pirl-unc.github.io/tsamerge/
+
+![tsamerge Graphical Abstract](docs/graphical-abstract.svg)
 
 ## Why `tsamerge`?
 
@@ -8,7 +12,7 @@ Harmonizing candidate neoantigens and tumor-specific antigens across heterogeneo
 
 1. **Format & sequence quirks:** Exacto trailing `*` stop codons and proteoform TSVs, LENS bracketed alt alleles (`C>[T]`), `pVACseq` alternate-isoform explosion (e.g. 51 VEP isoforms for the same mutant peptides), and 71-aa LENS windows duplicating full-length proteins.
 2. **Granular antigen selection:** Sometimes you want **mutant-only** targets (or specific mutant subtypes like SNVs + frameshifts + fusions), and sometimes you want **CTAs, viral antigens, or ERVs** included too — without canonical human WT subtraction accidentally erasing canonical self-CTAs.
-3. **Uniform MHC Class I rescoring:** Pipelines ship with different predictor versions, cutoffs, and allele-reporting conventions. `tsamerge` includes built-in **NetMHCpan** and **MHCflurry** rescoring hooks (plus precomputed/custom `PeptideScorer` hooks and on-disk score caching) to apply one consistent allele-matched selection rule (default: 2.0% union across NetMHCpan EL `%Rank` and MHCflurry presentation percentile) across all 8–15mers.
+3. **Uniform MHC Class I rescoring via `mhctools`:** Pipelines ship with different predictor versions, cutoffs, and allele-reporting conventions. `tsamerge` delegates MHC scoring directly to **`mhctools`** (`NetMHCpan42`, `MHCflurry`, `MixMHCpred`, `BigMHC_EL`, `CapHLA_EL`, etc.) with multi-core batching, on-disk score caching, and one consistent allele-matched selection rule (default: 2.0% union across NetMHCpan EL `%Rank` and MHCflurry presentation percentile) across all 8–15mers.
 4. **Explicit QC / artifact audit trails:** Unphased single-SNV calls superseded by a cis-phased MNV/haplotype (`unphased_single_snv`), polymorphic MHC/paralog noise (`mhc_paralog_noise`), zero-peptide proteins, and filtered-out antigen classes are logged cleanly in `audit/` rather than silently dropped.
 5. **Clean WT-vs-mutant peptide marking (`wt_lower_mut_UPPER`):** Unconstrained edit-distance alignment produces spurious single-letter matches and fake `|` gaps on frameshift/novel-splice tails (e.g. `AAp|nTpGpap|ssG|l`). `tsamerge` requires genuine homologous **>= 6-aa collinear WT anchor blocks**, preserving SNVs, cis-MNVs, short in-frame indels, and fusion junctions while marking unanchored diverged tails cleanly as all-`UPPERCASE`.
 
@@ -34,30 +38,31 @@ pip install -e ".[all,dev]"
 tsamerge classes
 
 # End-to-end Biognosys-style 4-way mutant merge + 8-15mer extraction +
-# NetMHCpan 4.2 & MHCflurry 2.5 2%-union rescoring + alt-isoform collapsing
+# mhctools NetMHCpan42 & MHCflurry 2%-union rescoring + alt-isoform collapsing
 tsamerge merge \
   --sample-id COLO829 \
   --isovar COLO829.fasta --isovar-tsv COLO829.proteins.tsv \
   --exacto-tsv COLO829_antigen_prediction_proteoform_list.tsv \
   --pvacseq COLO829.full_proteins.fasta \
+  --pvacseq-epitopes-tsv COLO829.MHC_I.all_epitopes.tsv \
+  --pvacseq-min-rna-depth 1 --pvacseq-min-rna-vaf 0.0001 \
   --lens COLO829.lens.base_report.tsv \
   --preset mutant-only \
-  --ensembl-release 87 --ensembl-release 107 --ensembl-release 115 \
+  --ensembl-release 87 107 115 \
   --min-peptide-length 8 --max-peptide-length 15 \
   --il-indistinguishable \
-  --alleles HLA-A*01:01,HLA-B*08:01,HLA-B*40:02,HLA-C*03:04,HLA-C*07:06 \
-  --score-netmhcpan --netmhcpan-bin /path/to/netMHCpan-4.2 \
-  --score-mhcflurry --mhcflurry-python /path/to/mhcflurry-venv/bin/python \
+  --alleles HLA-A*01:01 HLA-B*08:01 HLA-B*40:02 HLA-C*03:04 HLA-C*07:06 \
+  --predictor NetMHCpan42 MHCflurry \
   --score-cache COLO829_scores_cache.tsv \
   --selection-mode union --netmhcpan-rank-cutoff 2.0 --mhcflurry-pct-cutoff 2.0 \
   --collapse-alt-isoforms --filter-proteins-with-peptides \
   --output-dir COLO829_bundle
 
-# Rescore any standalone peptide FASTA/TSV/list
+# Rescore any standalone peptide FASTA/TSV/list via mhctools
 tsamerge score \
   --peptides candidates.fasta \
-  --alleles HLA-A*01:01,HLA-C*03:04 \
-  --score-netmhcpan --score-mhcflurry \
+  --alleles HLA-A*01:01 HLA-C*03:04 \
+  --predictor NetMHCpan42 MHCflurry \
   --output-tsv scored_peptides.tsv
 
 # Include viral and CTA antigens alongside canonical mutants

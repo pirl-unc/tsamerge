@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .adapters import (
     load_exacto_fasta,
@@ -27,17 +27,16 @@ from .qc import flag_artifacts
 from .scoring import (
     AlleleScore,
     MHCflurryScorer,
+    MHCToolsScorer,
     NetMHCpanScorer,
     PeptideScorer,
     PrecomputedScorer,
     SelectionCriteria,
     load_scores_tsv,
     normalize_hla_allele,
-    parse_netmhcpan_stdout,
     save_scores_tsv,
     score_and_filter_peptides,
     summarize_proteins_from_peptides,
-    to_netmhcpan_allele,
 )
 from .taxonomy import PRESETS, AntigenClass, AntigenFilter, AntigenGroup
 
@@ -49,6 +48,7 @@ __all__ = [
     "AntigenGroup",
     "CanonicalProtein",
     "MHCflurryScorer",
+    "MHCToolsScorer",
     "MergeResult",
     "NetMHCpanScorer",
     "PRESETS",
@@ -77,9 +77,7 @@ __all__ = [
     "load_scores_tsv",
     "merge_sources",
     "normalize_hla_allele",
-    "parse_netmhcpan_stdout",
     "save_scores_tsv",
     "score_and_filter_peptides",
     "summarize_proteins_from_peptides",
-    "to_netmhcpan_allele",
 ]

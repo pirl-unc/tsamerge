@@ -1,10 +1,10 @@
-"""Tests for MHC Class I rescoring hooks (NetMHCpan, MHCflurry, precomputed/cache) and Biognosys workflow."""
+"""Tests for mhctools-backed MHC Class I rescoring hooks and Biognosys workflow."""
 
 from __future__ import annotations
 
 import csv
+from dataclasses import dataclass
 from pathlib import Path
-from unittest.mock import patch
 
 from tsamerge.adapters import (
     load_exacto_proteoform_tsv,
@@ -20,39 +20,46 @@ from tsamerge.peptides import extract_target_peptides
 from tsamerge.scoring import (
     AlleleScore,
     MHCflurryScorer,
-    NetMHCpanScorer,
+    MHCToolsScorer,
     PrecomputedScorer,
     SelectionCriteria,
     load_scores_tsv,
     normalize_hla_allele,
-    parse_netmhcpan_stdout,
     save_scores_tsv,
     score_and_filter_peptides,
     summarize_proteins_from_peptides,
-    to_netmhcpan_allele,
 )
 from tsamerge.taxonomy import AntigenClass
 
-SAMPLE_NETMHCPAN_STDOUT = """\
-# NetMHCpan version 4.2
----------------------------------------------------------------------------------------------------------------------------
- Pos         MHC        Peptide      Core Of Gp Gl Ip Il        Icore        Identity  Score_EL %Rank_EL Score_BA %Rank_BA  Aff(nM) BindLevel
----------------------------------------------------------------------------------------------------------------------------
-   1 HLA-C03:04      AALAEAATL AALAEAATL  0  0  0  0  0    AALAEAATL         PEPLIST 0.892100    0.085 0.781200    0.120    18.47 <= SB
-   1 HLA-A01:01      AALAEAATL AALAEAATL  0  0  0  0  0    AALAEAATL         PEPLIST 0.001200   12.400 0.050000   15.000 18500.00
-   1 HLA-C03:04      AALAEAATLY AALAEAATY 0  0  0  0  0   AALAEAATLY         PEPLIST 0.002100    9.500 0.100000   10.200  9500.00
-   1 HLA-A01:01      AALAEAATLY AALAEAATY 0  0  0  0  0   AALAEAATLY         PEPLIST 0.451200    0.469 0.250000    2.100  3398.42 <= SB
-"""
+
+@dataclass
+class _FakePred:
+    kind: str
+    allele: str
+    value: float | None = None
+    score: float | None = None
+    percentile_rank: float | None = None
 
 
-class _FakeMHCflurryPredictor:
-    def __init__(self, rows: list[dict]) -> None:
-        self._rows = rows
-        self.last_kwargs: dict = {}
+@dataclass
+class _FakePeptideResult:
+    peptide: str
+    preds: list[_FakePred]
 
-    def predict(self, **kwargs):
-        self.last_kwargs = kwargs
-        return self._rows
+
+class _FakeMHCToolsPredictor:
+    def __init__(self, results: list[_FakePeptideResult]) -> None:
+        self._results = results
+        self.last_peptides: list[str] = []
+        self.last_n_flanks: list[str] | None = None
+        self.last_c_flanks: list[str] | None = None
+
+    def predict(self, peptides, n_flanks=None, c_flanks=None):
+        self.last_peptides = list(peptides)
+        self.last_n_flanks = n_flanks
+        self.last_c_flanks = c_flanks
+        pep_set = set(peptides)
+        return [r for r in self._results if r.peptide in pep_set]
 
 
 def test_allele_normalization() -> None:
@@ -60,69 +67,49 @@ def test_allele_normalization() -> None:
     assert normalize_hla_allele("c*03:04") == "HLA-C*03:04"
     assert normalize_hla_allele("B08:01") == "HLA-B*08:01"
     assert normalize_hla_allele("H-2-Kb") == "H-2-Kb"
-    assert to_netmhcpan_allele("HLA-A*01:01") == "HLA-A01:01"
 
 
-def test_parse_netmhcpan_stdout_and_scorer_mock() -> None:
-    rows = parse_netmhcpan_stdout(SAMPLE_NETMHCPAN_STDOUT)
-    assert len(rows) == 4
-    first = rows[0]
-    assert first.peptide == "AALAEAATL"
-    assert first.allele == "HLA-C*03:04"
-    assert first.rank_el_pct == 0.085
-    assert first.affinity_nm == 18.47
-
-    scorer = NetMHCpanScorer(binary="/fake/netMHCpan-4.2")
-    with (
-        patch.object(scorer, "resolve_binary", return_value="/fake/netMHCpan-4.2"),
-        patch("tsamerge.scoring.subprocess.run") as mock_run,
-    ):
-        def _fake_run(cmd, **_kwargs):
-            peps_in = set(Path(cmd[cmd.index("-p") + 1]).read_text().splitlines())
-            filtered_lines = [
-                ln for ln in SAMPLE_NETMHCPAN_STDOUT.splitlines()
-                if not ln.strip() or not ln.strip()[0].isdigit() or ln.split()[2] in peps_in
-            ]
-            class _Res:
-                stdout = "\n".join(filtered_lines)
-            return _Res()
-
-        mock_run.side_effect = _fake_run
-        scored = scorer.score(["AALAEAATL", "AALAEAATLY"], ["HLA-A*01:01", "HLA-C*03:04"])
-    assert mock_run.call_count == 2  # batched cleanly by peptide length (9-mers, 10-mers)
-    assert len(scored) == 4
-    assert scorer.version == "4.2"
-
-
-def test_mhcflurry_scorer_in_process_and_flanks() -> None:
-    fake = _FakeMHCflurryPredictor([
-        {
-            "peptide": "AALAEAATL",
-            "best_allele": "HLA-C*03:04",
-            "affinity": 19.40,
-            "presentation_score": 0.933372,
-            "presentation_percentile": 0.074718,
-            "processing_score": 0.72,
-        },
-        {
-            "peptide": "AALAEAATL",
-            "best_allele": "HLA-A*01:01",
-            "affinity": 15000.0,
-            "presentation_score": 0.005,
-            "presentation_percentile": 45.0,
-            "processing_score": 0.72,
-        },
+def test_mhctools_scorer_netmhcpan_and_mhcflurry_flanks() -> None:
+    fake_nm = _FakeMHCToolsPredictor([
+        _FakePeptideResult(
+            "AALAEAATL",
+            [
+                _FakePred("pMHC_affinity", "HLA-C*03:04", value=18.47, score=0.73, percentile_rank=0.103),
+                _FakePred("pMHC_presentation", "HLA-C*03:04", value=None, score=0.753, percentile_rank=0.085),
+                _FakePred("pMHC_affinity", "HLA-A*01:01", value=18500.0, score=0.05, percentile_rank=15.0),
+                _FakePred("pMHC_presentation", "HLA-A*01:01", value=None, score=0.001, percentile_rank=12.4),
+            ],
+        )
     ])
-    scorer = MHCflurryScorer(use_flanks=True, predictor=fake)
-    rows = scorer.score(
+    nm_scorer = MHCToolsScorer(fake_nm, name="netmhcpan")
+    nm_rows = nm_scorer.score(["AALAEAATL"], ["HLA-A*01:01", "HLA-C*03:04"])
+    assert len(nm_rows) == 2
+    c03 = next(r for r in nm_rows if r.allele == "HLA-C*03:04")
+    assert c03.rank_el_pct == 0.085
+    assert c03.affinity_nm == 18.47
+
+    fake_mf = _FakeMHCToolsPredictor([
+        _FakePeptideResult(
+            "AALAEAATL",
+            [
+                _FakePred("pMHC_affinity", "HLA-C*03:04", value=19.40, score=0.72, percentile_rank=0.026),
+                _FakePred("pMHC_presentation", "HLA-C*03:04", value=None, score=0.933372, percentile_rank=0.074718),
+                _FakePred("antigen_processing", "", value=None, score=0.352, percentile_rank=None),
+            ],
+        )
+    ])
+    mf_scorer = MHCflurryScorer(use_flanks=True, predictor=fake_mf)
+    mf_rows = mf_scorer.score(
         ["AALAEAATL"],
-        ["HLA-A*01:01", "HLA-C*03:04"],
+        ["HLA-C*03:04"],
         flanks={"AALAEAATL": ("GGGGG", "YYYYY")},
     )
-    assert len(rows) == 2
-    assert fake.last_kwargs["n_flanks"] == ["GGGGG"]
-    assert fake.last_kwargs["c_flanks"] == ["YYYYY"]
-    assert fake.last_kwargs["alleles"] == {"HLA-A*01:01": ["HLA-A*01:01"], "HLA-C*03:04": ["HLA-C*03:04"]}
+    assert len(mf_rows) == 1
+    assert mf_rows[0].presentation_pct == 0.074718
+    assert mf_rows[0].presentation_score == 0.933372
+    assert mf_rows[0].processing_score == 0.352
+    assert fake_mf.last_n_flanks == ["GGGGG"]
+    assert fake_mf.last_c_flanks == ["YYYYY"]
 
 
 def test_union_intersection_same_allele_and_cache(tmp_path: Path) -> None:
@@ -137,11 +124,18 @@ def test_union_intersection_same_allele_and_cache(tmp_path: Path) -> None:
     for p in res.proteins:
         p.alignment = align_protein_to_wt(p, proteome)
     peps = extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=10)
-    # Keep 2 test peptides: AALAEAATL (passes both) and AALAEAATLY (passes NetMHCpan only)
     target_peps = [p for p in peps if p.peptide in ("AALAEAATL", "AALAEAATLY")]
     assert len(target_peps) == 2
 
-    nm_scores = PrecomputedScorer(parse_netmhcpan_stdout(SAMPLE_NETMHCPAN_STDOUT), predictor="netmhcpan")
+    nm_scores = PrecomputedScorer(
+        [
+            AlleleScore("AALAEAATL", "HLA-C*03:04", "netmhcpan", rank_el_pct=0.085, affinity_nm=18.47),
+            AlleleScore("AALAEAATL", "HLA-A*01:01", "netmhcpan", rank_el_pct=12.4, affinity_nm=18500.0),
+            AlleleScore("AALAEAATLY", "HLA-A*01:01", "netmhcpan", rank_el_pct=0.469, affinity_nm=3398.42),
+            AlleleScore("AALAEAATLY", "HLA-C*03:04", "netmhcpan", rank_el_pct=9.5, affinity_nm=9500.0),
+        ],
+        predictor="netmhcpan",
+    )
     mf_scores = PrecomputedScorer(
         [
             AlleleScore("AALAEAATL", "HLA-C*03:04", "mhcflurry", presentation_pct=0.0747, presentation_score=0.93, affinity_nm=19.4),
@@ -171,13 +165,12 @@ def test_union_intersection_same_allele_and_cache(tmp_path: Path) -> None:
     ly = by_p["AALAEAATLY"]
     assert ly.scores["netmhcpan_best_allele"] == "HLA-A*01:01"
     assert ly.scores["mhcflurry_best_allele"] == "HLA-C*03:04"
-    # At NetMHCpan's best allele (HLA-A*01:01), MHCflurry pct is 5.5 (NOT 3.9 from C*03:04!)
     assert ly.scores["mhcflurry_presentation_pct_at_netmhcpan_allele"] == 5.5
     assert ly.scores["pass_netmhcpan"] is True
     assert ly.scores["pass_mhcflurry"] is False
     assert ly.scores["pass_selection"] is True
 
-    # Intersection drops AALAEAATLY (only NetMHCpan <= 2.0) and keeps AALAEAATL
+    # Intersection keeps only AALAEAATL
     kept_i, excl_i, _ = score_and_filter_peptides(
         target_peps,
         alleles=["HLA-A*01:01", "HLA-C*03:04"],
@@ -197,7 +190,6 @@ def test_union_intersection_same_allele_and_cache(tmp_path: Path) -> None:
 
 
 def test_il_indistinguishable_wt_subtraction() -> None:
-    # WT has 'L' at pos 15; mutant substitutes 'I' -> identical under isobaric MS (I==L)
     wt = "MMMMMMMMMM" + "AALALAAAA" + "VVVVVVVVVV"
     mut = "MMMMMMMMMM" + "AALAIAAAA" + "VVVVVVVVVV"
     proteome = ReferenceProteome.from_dict(wt_by_gene={"G1": [("ENSP1", wt)]})
@@ -216,7 +208,6 @@ def test_il_indistinguishable_wt_subtraction() -> None:
 
 
 def test_collapse_alt_isoforms_pvacseq() -> None:
-    # Anchor protein from Isovar + 2 redundant pVACseq alt isoforms carrying the exact same mutant 9-mers
     wt = "GGGGGGGGGG" + "AALAEAATPY" + "CCCCCCCCCC"
     mut_iso = "GGGGGGGGGG" + "AALAEAATLY" + "CCCCCCCCCC"
     mut_pv_alt1 = "DDDDDDDDDD" + "AALAEAATLY" + "EEEEEEEEEE"
@@ -228,12 +219,13 @@ def test_collapse_alt_isoforms_pvacseq() -> None:
             SourceRecord("Isovar", "i1", mut_iso, "SF3B1", AntigenClass.MISSENSE_SNV, protein_change="p.P19L"),
             SourceRecord("pVACseq", "pv1", mut_pv_alt1, "SF3B1", AntigenClass.MISSENSE_SNV, protein_change="p.P19L"),
             SourceRecord("pVACseq", "pv2", mut_pv_alt2, "SF3B1", AntigenClass.MISSENSE_SNV, protein_change="p.P19L"),
+            # Short LENS window contained in ALL 3 isoforms must NOT prevent pVACseq alt-isoform collapsing!
+            SourceRecord("LENS", "l1", "AALAEAATLY", "SF3B1", AntigenClass.MISSENSE_SNV, protein_change="p.P19L"),
         ],
         sample_id="S1",
     )
     for p in res.proteins:
         p.alignment = align_protein_to_wt(p, proteome)
-    # Use the shared 9-mer AALAEAATL present in all 3 isoforms
     peps = [
         p
         for p in extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=9)
@@ -242,23 +234,32 @@ def test_collapse_alt_isoforms_pvacseq() -> None:
     assert len(res.proteins) == 3
     collapse_alt_isoforms(res, peps)
     assert len(res.proteins) == 1
-    assert res.proteins[0].pipelines == ("Isovar", "pVACseq")
-    assert len(res.proteins[0].collapsed_alt_isoforms) == 2
+    assert res.proteins[0].pipelines == ("Isovar", "pVACseq", "LENS")
+    assert len(res.proteins[0].collapsed_alt_isoforms) == 2 + 2  # 2 pVACseq exact + 2 LENS substrings attached to them
     assert any(e.resolution == "alt_isoform_same_peptides" for e in res.provenance)
     assert peps[0].canonical_protein_ids == (res.proteins[0].seq_id,)
 
 
-def test_new_adapters_exacto_tsv_isovar_tsv_pvacfuse(tmp_path: Path) -> None:
+def test_new_adapters_exacto_tsv_isovar_tsv_pvacseq_rna_and_pvacfuse(tmp_path: Path) -> None:
+    # Real Exacto column names (reference_gene_name, protein_changes, dna_variants) + >128KB field
+    # Includes BOTH a somatic segment (S5158) and a germline SNP segment (G673066)
     ex_tsv = tmp_path / "COLO829_antigen_prediction_proteoform_list.tsv"
+    huge_reads = ",".join(f"read_{i}" for i in range(20000))
     ex_tsv.write_text(
-        "proteoform_id\tgene_name\tamino_acid_changes\tamino_acid_sequence\n"
-        "1137\tFZD7\t284:284:ENSP00000286201.4:p.Pro285Ser:36922\tMRDPGAAAPL*\n"
+        "proteoform_id\treference_gene_name\tprotein_changes\tdna_variants\tmutant_amino_acid_segments\tamino_acid_sequence\tassembled_transcript_read_names\n"
+        f"337\tSMYD5\t369:416:ENSP00000374152.4:p.Glu370CysfsTer48:34235\tchr2:73225782:G>A\t"
+        f"2:2:R1/SNV/inframe:S5158/SNV/identical:ENSP00000374152.4:p.Asp3GlyfsTer48;"
+        f"8:8:R2/SNV/inframe:G673066/SNV/identical:ENSP00000374152.4:p.Ala9Val\t"
+        f"MRDPGAAAPL*\t{huge_reads}\n"
     )
     ex_recs = load_exacto_proteoform_tsv(ex_tsv, sample_id="COLO829")
     assert len(ex_recs) == 1
+    assert ex_recs[0].gene == "SMYD5"
     assert ex_recs[0].sequence == "MRDPGAAAPL"
-    assert ex_recs[0].protein_change == "p.P285S"
-    assert ex_recs[0].antigen_class == AntigenClass.MISSENSE_SNV
+    assert ex_recs[0].protein_change == "p.D3GfsTer48"
+    assert ex_recs[0].antigen_class == AntigenClass.FRAMESHIFT
+    # Only the somatic segment (2..3) is retained; germline G673066 (8..9) is excluded!
+    assert ex_recs[0].somatic_intervals == ((2, 3),)
 
     iso_fa = tmp_path / "COLO829.fasta"
     iso_fa.write_text(">prot_001\nMAALAEAATLYK\n")
@@ -273,6 +274,24 @@ def test_new_adapters_exacto_tsv_isovar_tsv_pvacfuse(tmp_path: Path) -> None:
     assert iso_recs[0].genomic_variant == "chr2:197402055:G>A"
     assert iso_recs[0].protein_change == "p.P718L"
 
+    # pVACseq dot-delimited header + RNA expression filtering via epitopes TSV
+    pv_fa = tmp_path / "COLO829.full_proteins.fasta"
+    pv_fa.write_text(
+        ">MT.6.TNFRSF8.ENST00000263932.missense.215P/S\nMAALAEAATLYK\n"
+        ">MT.7.UNEXPR.ENST00000999999.missense.10A/V\nMGGGGGGGGGGK\n"
+    )
+    pv_ep = tmp_path / "COLO829.MHC_I.all_epitopes.tsv"
+    pv_ep.write_text(
+        "Chromosome\tStart\tReference\tVariant\tTranscript\tGene Name\tTumor RNA Depth\tTumor RNA VAF\n"
+        "1\t12123456\tC\tT\tENST00000263932\tTNFRSF8\t12\t0.5\n"
+        "1\t12999999\tC\tT\tENST00000999999\tUNEXPR\t0\t0.0\n"
+    )
+    pv_recs = load_pvacseq_fasta(pv_fa, sample_id="COLO829", epitopes_tsv=pv_ep, min_rna_depth=1, min_rna_vaf=0.001)
+    assert len(pv_recs) == 1
+    assert pv_recs[0].gene == "TNFRSF8"
+    assert pv_recs[0].protein_change == "p.P215S"
+    assert pv_recs[0].genomic_variant == "chr1:12123456:C>T"
+
     pf_fa = tmp_path / "HCC1395_pvacfuse.fasta"
     pf_fa.write_text(">0.EIF3K_CYP39A1.ENST000001.frameshift.123\nMMMRRRDFSVEENFF\n")
     pf_recs = load_pvacseq_fasta(pf_fa, sample_id="HCC1395")
@@ -281,7 +300,7 @@ def test_new_adapters_exacto_tsv_isovar_tsv_pvacfuse(tmp_path: Path) -> None:
     assert pf_recs[0].antigen_class == AntigenClass.GENE_FUSION
 
 
-def test_cli_merge_with_precomputed_scores_and_standalone_score(tmp_path: Path) -> None:
+def test_cli_merge_with_precomputed_scores_multi_args_and_standalone_score(tmp_path: Path) -> None:
     iso_fa = tmp_path / "iso.fasta"
     iso_fa.write_text(">p1 gene=SF3B1 variant=chr2:197402055:G>A protein_change=p.P718L\nAALAEAATLY\n")
     scores_tsv = tmp_path / "scores.tsv"
@@ -304,7 +323,7 @@ def test_cli_merge_with_precomputed_scores_and_standalone_score(tmp_path: Path) 
         "--isovar", str(iso_fa),
         "--min-peptide-length", "9",
         "--max-peptide-length", "10",
-        "--alleles", "HLA-C*03:04",
+        "--alleles", "HLA-C*03:04", "HLA-A*01:01",
         "--scores-tsv", str(scores_tsv),
         "--filter-proteins-with-peptides",
         "--output-dir", str(out_dir),
@@ -317,7 +336,7 @@ def test_cli_merge_with_precomputed_scores_and_standalone_score(tmp_path: Path) 
     assert "netmhcpan_rank_el_pct=0.085" in pep_fa_text
     assert "mhcflurry_allele=HLA-C*03:04" in pep_fa_text
     assert "mhcflurry_pres_pct=0.0747" in pep_fa_text
-    assert "ALAEAATLY" not in pep_fa_text  # filtered out (> 2%)
+    assert "ALAEAATLY" not in pep_fa_text
 
     prot_fa_text = (out_dir / "COLO829_clean_nonredundant_proteins.fasta").read_text()
     assert "peps=1" in prot_fa_text
@@ -337,6 +356,7 @@ def test_cli_merge_with_precomputed_scores_and_standalone_score(tmp_path: Path) 
     assert rc2 == 0
     rows = list(csv.DictReader(scored_out.open(), delimiter="\t"))
     assert [r["peptide"] for r in rows] == ["AALAEAATL"]
+    assert rows[0]["mhcflurry_presentation_pct"] == "0.074700"
 
 
 def test_export_multi_sample_bundle(tmp_path: Path) -> None:

@@ -78,6 +78,7 @@ def extract_target_peptides(
     max_length: int = 15,
     flank_length: int = 5,
     il_indistinguishable: bool = False,
+    restrict_to_somatic_intervals: bool = True,
     include_flagged: bool = False,
 ) -> list[PeptideRecord]:
     """Extract target peptides of length ``min_length..max_length`` from aligned proteins.
@@ -106,11 +107,20 @@ def extract_target_peptides(
         dels = set(aln.del_before.keys())
         fuses = set(aln.fusion_junctions.keys())
         is_self_cta = aln.mode == "cta_self"
+        use_somatic = (
+            restrict_to_somatic_intervals
+            and not is_self_cta
+            and prot.antigen_class.group.value == "mutant"
+            and bool(prot.somatic_intervals)
+        )
 
         for length in range(min_length, max_length + 1):
             for s0 in range(0, n - length + 1):
                 e0 = s0 + length
-                if not is_self_cta:
+                if use_somatic:
+                    if not any(s0 < iv_e and e0 > iv_s for iv_s, iv_e in prot.somatic_intervals):
+                        continue
+                elif not is_self_cta:
                     has_target = (
                         any(is_mut[s0:e0])
                         or any(s0 < p < e0 for p in dels)

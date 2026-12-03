@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tsamerge — Multi-Pipeline Tumor-Specific Antigen Harmonization</title>
+  <meta name="description" content="Merge, deduplicate, QC-flag, WT-annotate, mhctools-rescore, and export tumor-specific antigen (TSA) predictions across Isovar, Exacto, pVACseq/pVACfuse, LENS, and custom FASTAs." />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-code: #0f172a;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --teal: #0f766e;
+      --indigo: #4338ca;
+      --red: #dc2626;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+      color: #ffffff;
+      padding: 3.5rem 1.5rem 3rem;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2.2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .nav-links {
+      display: flex;
+      gap: 1.25rem;
+      font-size: 0.95rem;
+    }
+    .nav-links a { color: #dbeafe; font-weight: 500; }
+    .nav-links a:hover { color: #ffffff; }
+    .hero h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      margin: 0 0 0.75rem;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+    .hero p {
+      font-size: 1.12rem;
+      max-width: 780px;
+      color: #e2e8f0;
+      margin: 0 0 1.6rem;
+    }
+    .cta-row {
+      display: flex;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-block;
+      padding: 0.65rem 1.2rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .btn-primary { background: #ffffff; color: #0f172a; }
+    .btn-primary:hover { background: #eff6ff; text-decoration: none; }
+    .btn-ghost { border: 1px solid rgba(255, 255, 255, 0.35); color: #ffffff; }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); text-decoration: none; }
+
+    main { padding: 2.5rem 1.5rem 4rem; }
+    section { margin-bottom: 3.5rem; }
+    h2 {
+      font-size: 1.6rem;
+      margin: 0 0 0.75rem;
+      letter-spacing: -0.02em;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+    }
+    h3 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+    .lead { color: var(--text-muted); margin-top: 0; }
+
+    .figure-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    .figure-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 780px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-top: 1.2rem;
+    }
+    .card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.25rem;
+    }
+    .card h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+    .card p { margin: 0; font-size: 0.94rem; color: var(--text-muted); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.94rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: var(--bg-subtle); font-weight: 700; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: #f1f5f9;
+      padding: 0.14em 0.38em;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+    pre {
+      background: var(--bg-code);
+      color: #e2e8f0;
+      padding: 1.15rem 1.3rem;
+      border-radius: var(--radius);
+      overflow-x: auto;
+      font-size: 0.87rem;
+      line-height: 1.55;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .tag-yes { background: #dcfce7; color: #166534; }
+    .tag-no { background: #fef3c7; color: #92400e; }
+    .mut { color: var(--red); font-weight: 700; }
+    .wt { color: #475569; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      padding: 2rem 1.5rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <nav class="nav">
+        <span class="brand">tsamerge</span>
+        <div class="nav-links">
+          <a href="#abstract">Graphical Abstract</a>
+          <a href="#taxonomy">Antigen Classes</a>
+          <a href="#quickstart">Usage Guide</a>
+          <a href="#marking">Residue Marking</a>
+          <a href="#python-api">Python API</a>
+          <a href="https://github.com/pirl-unc/tsamerge">GitHub</a>
+        </div>
+      </nav>
+      <div class="hero">
+        <h1>Harmonize Tumor-Specific Antigens Across Pipelines</h1>
+        <p>
+          <strong>tsamerge</strong> merges, deduplicates, QC-flags, anchor-aligns, uniformly MHC-rescores
+          (via <code>mhctools</code>), and exports auditable MS immunopeptidomics &amp; vaccine delivery
+          bundles from <strong>Isovar</strong>, <strong>Exacto</strong>, <strong>pVACseq / pVACfuse</strong>,
+          <strong>LENS</strong>, and custom antigen FASTAs.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#quickstart">Quick Start</a>
+          <a class="btn btn-ghost" href="https://github.com/pirl-unc/tsamerge">View on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="abstract">
+      <h2>Graphical Abstract</h2>
+      <p class="lead">
+        End-to-end harmonization from heterogeneous multi-pipeline outputs to clean non-redundant protein search
+        databases, 8–15mer MHC target lists, and complete provenance/exclusion audit ledgers.
+      </p>
+      <div class="figure-card">
+        <img src="graphical-abstract.svg" alt="tsamerge 5-stage pipeline graphical abstract" />
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Multi-Pipeline Normalization</h3>
+          <p>Strips Exacto trailing <code>*</code> stop codons, normalizes LENS bracketed alleles (<code>C&gt;[T]</code>), loads paired Isovar <code>.proteins.tsv</code>, filters pVACseq by tumor RNA depth/VAF, and collapses redundant VEP alternate isoforms via greedy set-cover.</p>
+        </div>
+        <div class="card">
+          <h3>Granular TSA Selection</h3>
+          <p>Select coarse groups (<code>mutant</code>, <code>cta</code>, <code>viral</code>, <code>erv</code>) or fine-grained classes (SNV, cis-MNV, indel, frameshift, fusion, splice, mitochondrial, ncORF) with class-aware canonical WT subtraction.</p>
+        </div>
+        <div class="card">
+          <h3>Uniform mhctools Rescoring</h3>
+          <p>Delegates parallel scoring to <code>mhctools</code> (<code>NetMHCpan42</code>, <code>MHCflurry</code>, <code>MixMHCpred</code>, <code>BigMHC_EL</code>, <code>CapHLA_EL</code>) with on-disk caching and allele-consistent union/intersection cutoffs.</p>
+        </div>
+        <div class="card">
+          <h3>Strict Audit Trails</h3>
+          <p>Nothing is silently dropped: MHC/paralog noise, superseded unphased single-SNVs, zero-peptide proteins, filtered classes, and exact/substring/alt-isoform mappings are logged in <code>audit/</code> alongside <code>SHA256SUMS.txt</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="taxonomy">
+      <h2>Antigen Taxonomy &amp; Class-Aware WT Subtraction</h2>
+      <p class="lead">
+        Control exactly which antigen classes enter your search space without accidentally erasing canonical
+        cancer-testis antigens during human proteome subtraction.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Coarse Group</th>
+            <th>Fine-Grained Classes</th>
+            <th>Canonical WT Subtraction</th>
+            <th>Behavior</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>mutant</code></td>
+            <td><code>missense_snv</code>, <code>cis_mnv_phased</code>, <code>inframe_indel</code>, <code>frameshift</code>, <code>gene_fusion</code>, <code>novel_splice</code>, <code>mitochondrial</code>, <code>noncanonical_orf</code></td>
+            <td><span class="tag tag-yes">Yes</span></td>
+            <td>Extracts only peptides spanning &ge; 1 mutated residue, deletion, or fusion junction that are absent from the canonical human WT proteome (optional <code>--il-indistinguishable</code> for MS).</td>
+          </tr>
+          <tr>
+            <td><code>cta</code></td>
+            <td><code>cta</code> (canonical self-restricted), <code>cta_alt_isoform</code></td>
+            <td><code>cta</code>: <span class="tag tag-no">No</span> &middot; <code>cta_alt_isoform</code>: <span class="tag tag-yes">Yes</span></td>
+            <td>Preserves canonical expression-restricted self CTA peptides; aligns novel CTA isoforms to highlight isoform-specific junctions.</td>
+          </tr>
+          <tr>
+            <td><code>viral</code></td>
+            <td><code>viral</code></td>
+            <td><span class="tag tag-yes">Yes</span></td>
+            <td>Marks all foreign residues uppercase while subtracting accidental matches to the human WT proteome.</td>
+          </tr>
+          <tr>
+            <td><code>erv</code></td>
+            <td><code>erv</code></td>
+            <td><span class="tag tag-yes">Yes</span></td>
+            <td>Retains endogenous retroelement ORF peptides absent from canonical human reference proteins.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Built-in presets: <code>all-tsa</code>, <code>mutant-only</code>, <code>canonical-mutant</code>,
+        <code>mutant-plus-viral</code>, <code>mutant-plus-cta-viral</code>, <code>non-mutant-only</code>.
+        Combine freely with <code>--include-group</code>, <code>--include-class</code>,
+        <code>--exclude-group</code>, and <code>--exclude-class</code>.
+      </p>
+    </section>
+
+    <section id="quickstart">
+      <h2>Usage Guide</h2>
+
+      <h3>1. Install</h3>
+      <pre><code>git clone https://github.com/pirl-unc/tsamerge.git
+cd tsamerge
+pip install -e ".[all]"   # includes pyensembl, mhctools, mhcflurry</code></pre>
+
+      <h3>2. End-to-End 4-Way Mutant Merge + mhctools Rescoring</h3>
+      <p>
+        Use a single <code>--ensembl-release 115</code> when all pipelines share one GRCh38 annotation, or pass
+        multiple releases (<code>--ensembl-release 87 107 115</code> or <code>87,107,115</code>) when harmonizing
+        pipelines run on different Ensembl snapshots.
+      </p>
+      <pre><code>tsamerge merge \
+  --sample-id COLO829 \
+  --isovar COLO829.fasta --isovar-tsv COLO829.proteins.tsv \
+  --exacto-tsv COLO829_antigen_prediction_proteoform_list.tsv \
+  --pvacseq COLO829.full_proteins.fasta \
+  --pvacseq-epitopes-tsv COLO829.MHC_I.all_epitopes.tsv \
+  --pvacseq-min-rna-depth 1 --pvacseq-min-rna-vaf 0.0001 \
+  --lens COLO829.lens.base_report.tsv \
+  --preset mutant-only \
+  --ensembl-release 87 107 115 \
+  --min-peptide-length 8 --max-peptide-length 15 \
+  --il-indistinguishable \
+  --alleles HLA-A*01:01 HLA-B*08:01 HLA-B*40:02 HLA-C*03:04 HLA-C*07:06 \
+  --predictor NetMHCpan42 MHCflurry \
+  --score-cache COLO829_scores_cache.tsv \
+  --selection-mode union --netmhcpan-rank-cutoff 2.0 --mhcflurry-pct-cutoff 2.0 \
+  --collapse-alt-isoforms --filter-proteins-with-peptides \
+  --output-dir COLO829_bundle</code></pre>
+
+      <h3>3. Include CTAs &amp; Viral Antigens</h3>
+      <pre><code>tsamerge merge \
+  --sample-id SAMPLE1 \
+  --isovar mutants.fasta --isovar viral.fasta --isovar cta.fasta \
+  --lens lens_report.tsv \
+  --preset mutant-plus-cta-viral \
+  --ensembl-release 115 \
+  --alleles HLA-A*02:01 HLA-B*07:02 \
+  --predictor NetMHCpan42 MHCflurry \
+  --output-dir SAMPLE1_all_tsa</code></pre>
+
+      <h3>4. Standalone Peptide Rescoring</h3>
+      <pre><code>tsamerge score \
+  --peptides candidates.fasta \
+  --alleles HLA-A*01:01 HLA-C*03:04 \
+  --predictor NetMHCpan42 MHCflurry \
+  --output-tsv scored_peptides.tsv</code></pre>
+    </section>
+
+    <section id="marking">
+      <h2>Anchor-Filtered Residue Marking (<code>wt_lower_mut_UPPER</code>)</h2>
+      <p class="lead">
+        Unconstrained edit-distance alignment produces spurious 1–3 aa coincidences and artificial <code>|</code>
+        deletion gaps on frameshift and novel-splice tails. <strong>tsamerge</strong> requires genuine homologous
+        <strong>&ge; 6-aa collinear WT anchor blocks</strong>, cleanly marking unanchored diverged sequence as all-UPPERCASE.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Event Type</th>
+            <th>Unconstrained Edit Alignment</th>
+            <th><code>tsamerge</code> (<code>wt_lower_mut_UPPER</code>)</th>
+            <th>Annotation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Missense SNV (SF3B1)</td>
+            <td><code>aalaeaatL</code></td>
+            <td><code><span class="wt">aalaeaat</span><span class="mut">L</span></code></td>
+            <td><code>mut_pos=9</code>, <code>n_mut=1</code>, <code>wt=AALAEAATP</code></td>
+          </tr>
+          <tr>
+            <td>Novel Splice (ALDOA)</td>
+            <td><code>AAp|nTpGpap|ssG|l</code> (spurious)</td>
+            <td><code><span class="mut">AAPNTPGPAPSSGL</span></code></td>
+            <td><code>mut_pos=1-14</code>, <code>n_mut=14</code>, <code>wt=none_novel_splice</code></td>
+          </tr>
+          <tr>
+            <td>Frameshift (CDKN2A)</td>
+            <td><code>aellllhgG|aQ|l</code> (spurious)</td>
+            <td><code><span class="wt">aellllhg</span><span class="mut">GAQL</span></code></td>
+            <td><code>mut_pos=9-12</code>, <code>n_mut=4</code></td>
+          </tr>
+          <tr>
+            <td>Fusion Tail (EIF3K--CYP39A1)</td>
+            <td><code>rrrDFSVEENFF</code></td>
+            <td><code><span class="wt">rrr</span><span class="mut">DFSVEENFF</span></code></td>
+            <td><code>mut_pos=4-12</code>, <code>n_mut=9</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="python-api">
+      <h2>Python API</h2>
+      <pre><code>from tsamerge import (
+    AntigenFilter,
+    MHCflurryScorer,
+    MHCToolsScorer,
+    NetMHCpanScorer,
+    ReferenceProteome,
+    SelectionCriteria,
+    align_protein_to_wt,
+    collapse_alt_isoforms,
+    export_multi_sample_bundle,
+    extract_target_peptides,
+    flag_artifacts,
+    load_exacto_proteoform_tsv,
+    load_isovar_fasta,
+    load_lens_report,
+    load_pvacseq_fasta,
+    merge_sources,
+    score_and_filter_peptides,
+    summarize_proteins_from_peptides,
+)
+
+# Combine any mhctools scorers (NetMHCpan42, MHCflurry, MixMHCpred, BigMHC_EL, ...)
+kept, excluded, raw = score_and_filter_peptides(
+    peptides,
+    alleles=["HLA-A*01:01", "HLA-B*08:01", "HLA-C*03:04"],
+    scorers=[
+        NetMHCpanScorer(),
+        MHCflurryScorer(use_flanks=False),
+        MHCToolsScorer.from_name("MixMHCpred"),
+    ],
+    criteria=SelectionCriteria(mode="union", max_netmhcpan_rank_el_pct=2.0, max_mhcflurry_presentation_pct=2.0),
+    score_cache="scores_cache.tsv",
+)</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <strong>tsamerge</strong> &middot; Apache-2.0 License &middot;
+      Built by <a href="https://github.com/pirl-unc">PIRL-UNC</a> &middot;
+      Powered by <a href="https://github.com/openvax/mhctools">mhctools</a>,
+      <a href="https://github.com/openvax/isovar">isovar</a>, and
+      <a href="https://github.com/openvax/pyensembl">pyensembl</a>.
+    </div>
+  </footer>
+</body>
+</html>

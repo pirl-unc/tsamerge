@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540" role="img" aria-labelledby="title desc">
+  <title id="title">tsamerge Graphical Abstract</title>
+  <desc id="desc">Five-stage tumor-specific antigen harmonization pipeline: multi-pipeline inputs, granular antigen taxonomy filter, deduplication with QC and anchor-filtered WT alignment, mhctools MHC rescoring, and auditable delivery bundle export.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#eef2ff"/>
+    </linearGradient>
+    <linearGradient id="hdrBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="hdrTeal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="hdrIndigo" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="hdrAmber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="hdrEmerald" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="112%" height="115%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <style>
+      .title { font: 700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+      .card-hdr { font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #ffffff; letter-spacing: 0.2px; }
+      .step-num { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #dbeafe; }
+      .item-b { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #1e293b; }
+      .item { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #334155; }
+      .mono { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #0f172a; }
+      .mono-sm { font: 500 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #334155; }
+      .badge { font: 600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1160" height="540" rx="18" fill="url(#bg)" stroke="#cbd5e1" stroke-width="1.2"/>
+
+  <!-- Header -->
+  <text x="32" y="42" class="title">tsamerge — Multi-Pipeline Tumor-Specific Antigen (TSA) Harmonization</text>
+  <text x="32" y="63" class="subtitle">Deduplicate heterogeneous proteomes, filter by antigen class, anchor-align WT vs. mutant residues, rescore uniformly via mhctools, and export auditable MS / vaccine bundles.</text>
+
+  <!-- STAGE 1: Inputs -->
+  <g transform="translate(26, 88)" filter="url(#shadow)">
+    <rect width="194" height="278" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <path d="M 0 12 Q 0 0 12 0 L 182 0 Q 194 0 194 12 L 194 42 L 0 42 Z" fill="url(#hdrBlue)"/>
+    <text x="14" y="17" class="step-num">STAGE 1</text>
+    <text x="14" y="34" class="card-hdr">Multi-Pipeline Inputs</text>
+
+    <rect x="12" y="54" width="170" height="36" rx="7" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="22" y="70" class="item-b">Isovar</text>
+    <text x="22" y="84" class="item">FASTA + .proteins.tsv (phased)</text>
+
+    <rect x="12" y="98" width="170" height="36" rx="7" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="22" y="114" class="item-b">Exacto</text>
+    <text x="22" y="128" class="item">Proteoform TSV / FASTA (strips *)</text>
+
+    <rect x="12" y="142" width="170" height="36" rx="7" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="22" y="158" class="item-b">pVACseq / pVACfuse</text>
+    <text x="22" y="172" class="item">MT.* FASTA + RNA depth filter</text>
+
+    <rect x="12" y="186" width="170" height="36" rx="7" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="22" y="202" class="item-b">LENS</text>
+    <text x="22" y="216" class="item">Base report (SNV/Splice/CTA/Viral)</text>
+
+    <rect x="12" y="230" width="170" height="36" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4,2"/>
+    <text x="22" y="246" class="item-b">Generic FASTA</text>
+    <text x="22" y="260" class="item">Custom viral, CTA, ERV, ncORF</text>
+  </g>
+
+  <line x1="222" y1="227" x2="246" y2="227" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 2: Taxonomy Filter -->
+  <g transform="translate(252, 88)" filter="url(#shadow)">
+    <rect width="194" height="278" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <path d="M 0 12 Q 0 0 12 0 L 182 0 Q 194 0 194 12 L 194 42 L 0 42 Z" fill="url(#hdrTeal)"/>
+    <text x="14" y="17" class="step-num" fill="#ccfbf1">STAGE 2</text>
+    <text x="14" y="34" class="card-hdr">Antigen Class Filter</text>
+
+    <rect x="12" y="54" width="170" height="74" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="20" y="70" class="item-b">mutant (WT-subtracted)</text>
+    <text x="20" y="85" class="item">SNV · cis-MNV · In-frame indel</text>
+    <text x="20" y="100" class="item">Frameshift · Fusion · Splice</text>
+    <text x="20" y="115" class="item">Mitochondrial · ncORF</text>
+
+    <rect x="12" y="136" width="170" height="44" rx="7" fill="#fef3c7" stroke="#fde68a"/>
+    <text x="20" y="152" class="item-b">cta (self-preserved)</text>
+    <text x="20" y="167" class="item">Canonical CTA keeps self peps;</text>
+    <text x="20" y="177" class="item" font-size="10">cta_alt_isoform subtracts WT</text>
+
+    <rect x="12" y="188" width="170" height="36" rx="7" fill="#f5f3ff" stroke="#ddd6fe"/>
+    <text x="20" y="204" class="item-b">viral &amp; erv (WT-subtracted)</text>
+    <text x="20" y="218" class="item">Blocks human cross-reactivity</text>
+
+    <text x="14" y="246" class="mono-sm">--preset mutant-only</text>
+    <text x="14" y="262" class="mono-sm">--preset mutant-plus-cta-viral</text>
+  </g>
+
+  <line x1="448" y1="227" x2="472" y2="227" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 3: Merge, QC & Anchor Alignment -->
+  <g transform="translate(478, 88)" filter="url(#shadow)">
+    <rect width="210" height="278" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <path d="M 0 12 Q 0 0 12 0 L 198 0 Q 210 0 210 12 L 210 42 L 0 42 Z" fill="url(#hdrIndigo)"/>
+    <text x="14" y="17" class="step-num" fill="#e0e7ff">STAGE 3</text>
+    <text x="14" y="34" class="card-hdr">Dedup, QC &amp; WT Alignment</text>
+
+    <text x="14" y="64" class="item-b">Non-Redundant Collapsing</text>
+    <text x="14" y="80" class="item">• Exact + substring collapse</text>
+    <text x="14" y="96" class="item">• Greedy set-cover alt-isoforms</text>
+    <text x="14" y="112" class="item">• Full per-source provenance</text>
+
+    <line x1="14" y1="124" x2="196" y2="124" stroke="#e2e8f0"/>
+    <text x="14" y="142" class="item-b">Auditable QC Flagging</text>
+    <text x="14" y="158" class="item">• unphased_single_snv</text>
+    <text x="14" y="174" class="item">• mhc_paralog_noise</text>
+
+    <line x1="14" y1="186" x2="196" y2="186" stroke="#e2e8f0"/>
+    <text x="14" y="204" class="item-b">Anchor-Filtered Alignment</text>
+    <text x="14" y="220" class="item">• &gt;= 6-aa WT anchor blocks</text>
+    <text x="14" y="236" class="item">• 8–15mer extraction (+ I/L MS)</text>
+    <text x="14" y="252" class="item">• Clean wt_lower_mut_UPPER</text>
+  </g>
+
+  <line x1="690" y1="227" x2="714" y2="227" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 4: mhctools Rescoring -->
+  <g transform="translate(720, 88)" filter="url(#shadow)">
+    <rect width="194" height="278" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <path d="M 0 12 Q 0 0 12 0 L 182 0 Q 194 0 194 12 L 194 42 L 0 42 Z" fill="url(#hdrAmber)"/>
+    <text x="14" y="17" class="step-num" fill="#fef3c7">STAGE 4</text>
+    <text x="14" y="34" class="card-hdr">mhctools MHC Rescoring</text>
+
+    <rect x="12" y="54" width="170" height="44" rx="7" fill="#fffbeb" stroke="#fde68a"/>
+    <text x="20" y="70" class="item-b">NetMHCpan 4.2 (-BA)</text>
+    <text x="20" y="86" class="item">Multi-core EL %Rank + BA nM</text>
+
+    <rect x="12" y="106" width="170" height="44" rx="7" fill="#fffbeb" stroke="#fde68a"/>
+    <text x="20" y="122" class="item-b">MHCflurry 2.5</text>
+    <text x="20" y="138" class="item">Per-allele pres % + flanks</text>
+
+    <rect x="12" y="158" width="170" height="36" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="20" y="174" class="item-b">Any mhctools Backend</text>
+    <text x="20" y="188" class="item">MixMHCpred · BigMHC · CapHLA</text>
+
+    <text x="14" y="216" class="item-b">Uniform Selection</text>
+    <text x="14" y="232" class="item">• 2.0% union / intersection</text>
+    <text x="14" y="248" class="item">• Same-allele cross-reporting</text>
+    <text x="14" y="264" class="item">• On-disk TSV score cache</text>
+  </g>
+
+  <line x1="916" y1="227" x2="940" y2="227" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 5: Delivery Bundle -->
+  <g transform="translate(946, 88)" filter="url(#shadow)">
+    <rect width="188" height="278" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <path d="M 0 12 Q 0 0 12 0 L 176 0 Q 188 0 188 12 L 188 42 L 0 42 Z" fill="url(#hdrEmerald)"/>
+    <text x="14" y="17" class="step-num" fill="#d1fae5">STAGE 5</text>
+    <text x="14" y="34" class="card-hdr">Auditable Delivery</text>
+
+    <text x="14" y="64" class="item-b">MS / Proteomics Search</text>
+    <text x="14" y="80" class="mono-sm">*_clean_proteins.fasta</text>
+    <text x="14" y="96" class="mono-sm">*_clean_proteins.tsv</text>
+
+    <line x1="14" y1="108" x2="174" y2="108" stroke="#e2e8f0"/>
+    <text x="14" y="126" class="item-b">8–15mer Target Lists</text>
+    <text x="14" y="142" class="mono-sm">*_clean_peptides.fasta</text>
+    <text x="14" y="158" class="mono-sm">*_clean_peptides.tsv</text>
+
+    <line x1="14" y1="170" x2="174" y2="170" stroke="#e2e8f0"/>
+    <text x="14" y="188" class="item-b">Complete Audit Trail</text>
+    <text x="14" y="204" class="mono-sm">audit/*_provenance.tsv</text>
+    <text x="14" y="220" class="mono-sm">audit/*_excluded_*.tsv</text>
+    <text x="14" y="236" class="mono-sm">README.md + SHA256SUMS</text>
+    <text x="14" y="256" class="item-b" fill="#047857">Single or Multi-Sample .zip</text>
+  </g>
+
+  <!-- Bottom Callout Panel: Anchor-Filtered wt_lower_mut_UPPER Example -->
+  <g transform="translate(26, 388)" filter="url(#shadow)">
+    <rect width="1108" height="128" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <rect width="8" height="128" rx="4" fill="#4338ca"/>
+    <text x="24" y="26" class="item-b" font-size="13">Self-Documenting Peptide Residue Marking (wt_lower_mut_UPPER) — Anchor-Filtered (&gt;= 6-aa WT Blocks)</text>
+    <text x="24" y="44" class="subtitle" font-size="11.5">Eliminates spurious single-letter matches &amp; fake deletion bars on frameshift / novel-splice tails while preserving exact SNVs, cis-MNVs, in-frame indels, and fusion junctions.</text>
+
+    <!-- Example 1 -->
+    <rect x="24" y="56" width="254" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="34" y="74" class="item-b">SNV (SF3B1 p.P718L)</text>
+    <text x="34" y="92" class="mono">aalaeaat<tspan fill="#dc2626">L</tspan></text>
+    <text x="34" y="106" class="item" font-size="10.5">mut_pos=9 · n_mut=1 · wt=AALAEAATP</text>
+
+    <!-- Example 2 -->
+    <rect x="292" y="56" width="268" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="302" y="74" class="item-b">Novel Splice (ALDOA 14-mer)</text>
+    <text x="302" y="92" class="mono"><tspan fill="#94a3b8" text-decoration="line-through">AAp|nTpGpap|ssG|l</tspan> → <tspan fill="#dc2626">AAPNTPGPAPSSGL</tspan></text>
+    <text x="302" y="106" class="item" font-size="10.5">mut_pos=1-14 · n_mut=14 · 0 fake | gaps</text>
+
+    <!-- Example 3 -->
+    <rect x="574" y="56" width="250" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="584" y="74" class="item-b">Frameshift / Fusion Tail</text>
+    <text x="584" y="92" class="mono">rrr<tspan fill="#dc2626">DFSVEENFF</tspan></text>
+    <text x="584" y="106" class="item" font-size="10.5">EIF3K--CYP39A1 · mut_pos=4-12 · n_mut=9</text>
+
+    <!-- Example 4 -->
+    <rect x="838" y="56" width="254" height="58" rx="8" fill="#fefce8" stroke="#fde68a"/>
+    <text x="848" y="74" class="item-b">Canonical CTA vs. Viral</text>
+    <text x="848" y="92" class="mono">MAGEA3: <tspan fill="#0f766e">evdpighly</tspan> · HPV16: <tspan fill="#7c3aed">KLPQLCTEL</tspan></text>
+    <text x="848" y="106" class="item" font-size="10.5">CTA keeps self peps · Viral subtracts WT</text>
+  </g>
+</svg>
