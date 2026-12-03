@@ -120,6 +120,32 @@ def load_generic_fasta(
     return records
 
 
+def _diff_window_interval(full_seq: str, wt_window: str, mut_window: str) -> tuple[int, int] | None:
+    """Locate the exact somatic divergence interval of ``mut_window`` vs ``wt_window`` inside ``full_seq``."""
+    wt_w = wt_window.strip().upper()
+    mut_w = mut_window.strip().upper()
+    if not mut_w or wt_w == mut_w:
+        return None
+    off = full_seq.find(mut_w)
+    if off < 0:
+        return None
+    if len(wt_w) == len(mut_w):
+        diffs = [i for i, (a, b) in enumerate(zip(wt_w, mut_w)) if a != b]
+        if diffs:
+            return (off + diffs[0], off + diffs[-1] + 1)
+    # Indel/frameshift window: trim identical prefix/suffix
+    p = 0
+    while p < len(wt_w) and p < len(mut_w) and wt_w[p] == mut_w[p]:
+        p += 1
+    s_wt, s_mut = len(wt_w), len(mut_w)
+    while s_wt > p and s_mut > p and wt_w[s_wt - 1] == mut_w[s_mut - 1]:
+        s_wt -= 1
+        s_mut -= 1
+    if p < s_mut:
+        return (off + p, off + s_mut)
+    return (max(0, off + p - 1), min(len(full_seq), off + p + 1))
+
+
 def load_isovar_fasta(
     path: str | Path,
     *,
@@ -129,19 +155,29 @@ def load_isovar_fasta(
 ) -> list[SourceRecord]:
     """Load an Isovar protein FASTA (small variants, ncORFs, fusions, CTA isoforms, or viral).
 
-    If ``metadata_tsv`` is provided (or a companion ``<stem>.proteins.tsv`` sits
-    next to the FASTA), ``gene``, ``event``, ``effect``, and ``protein_change``
-    are enriched from that table.
+    If ``metadata_tsv`` is provided (or a companion ``<stem>.proteins.tsv`` or
+    ``<stem>.tsv`` sits next to the FASTA), ``gene``, ``event``, ``effect``,
+    ``protein_change``, and exact somatic intervals are enriched from that table.
     """
     fa_path = Path(path)
-    meta_path = Path(metadata_tsv) if metadata_tsv is not None else fa_path.with_suffix(".proteins.tsv")
+    meta_path: Path | None = Path(metadata_tsv) if metadata_tsv is not None else None
+    if meta_path is None:
+        for cand in (fa_path.with_suffix(".proteins.tsv"), fa_path.with_suffix(".tsv")):
+            if cand.is_file():
+                meta_path = cand
+                break
+
     tsv_meta: dict[str, dict[str, str]] = {}
-    if meta_path.is_file():
+    ncorf_by_seq: dict[str, list[dict[str, str]]] = {}
+    if meta_path is not None and meta_path.is_file():
         with meta_path.open() as handle:
             for row in csv.DictReader(handle, delimiter="\t"):
                 pid = (row.get("protein_id") or "").strip()
                 if pid and pid not in tsv_meta:
                     tsv_meta[pid] = row
+                fseq = (row.get("full_mut_orf_seq") or "").strip().upper().rstrip("*")
+                if fseq and (row.get("status") or "").strip() == "amino_acid_divergent":
+                    ncorf_by_seq.setdefault(fseq, []).append(row)
 
     records: list[SourceRecord] = []
     for header, seq in read_fasta(fa_path):
@@ -151,7 +187,7 @@ def load_isovar_fasta(
         sid, kv = _parse_kv_tokens(header)
         m = tsv_meta.get(sid, {})
         gene = (m.get("gene") or "").strip() or kv.get("gene") or kv.get("genes") or kv.get("viral_contigs") or sid
-        gv = (m.get("event") or "").strip() or kv.get("variant") or ""
+        gv = (m.get("event") or "").strip() or kv.get("variant") or kv.get("event") or ""
         pc = (m.get("protein_change") or "").strip() or kv.get("protein_change") or kv.get("mutation") or ""
         effect = (m.get("effect") or "").strip()
         combined_text = f"{header} {effect} {pc}".lower()
@@ -161,7 +197,7 @@ def load_isovar_fasta(
             acls = AntigenClass.VIRAL
         elif sid.startswith("isovar_isoform_") or "cta" in combined_text:
             acls = AntigenClass.CTA_ALT_ISOFORM if "novel" in combined_text else AntigenClass.CTA
-        elif "ncorf" in kv or "uorf" in combined_text or "dorf" in combined_text or "lncorf" in combined_text:
+        elif any(tok in combined_text for tok in ("ncorf", "uorf", "dorf", "lncorf", "intorf", "uoorf")):
             acls = AntigenClass.NONCANONICAL_ORF
         elif "--" in gene or "fusion" in combined_text:
             acls = AntigenClass.GENE_FUSION
@@ -189,6 +225,18 @@ def load_isovar_fasta(
                     somatic_intervals = ((max(0, s0 - 1), min(len(cleaned), s0 + 1)),)
             except ValueError:
                 pass
+        elif cleaned in ncorf_by_seq:
+            nc_ivs: list[tuple[int, int]] = []
+            for nrow in ncorf_by_seq[cleaned]:
+                iv = _diff_window_interval(cleaned, nrow.get("wt_window", ""), nrow.get("mut_window", ""))
+                if iv is not None:
+                    nc_ivs.append(iv)
+            if nc_ivs:
+                somatic_intervals = tuple(sorted(set(nc_ivs)))
+            if not pc:
+                biotype = kv.get("biotype") or ncorf_by_seq[cleaned][0].get("biotype", "ncORF")
+                orf_id = ncorf_by_seq[cleaned][0].get("orf_id", "")
+                pc = f"{biotype}:{orf_id}" if orf_id else biotype
         records.append(
             SourceRecord(
                 pipeline="Isovar",
@@ -278,16 +326,27 @@ def _parse_exacto_somatic_segments(
     mut_segs: str,
     seq_len: int,
 ) -> tuple[tuple[tuple[int, int], ...], str]:
-    """Extract non-germline somatic intervals ``(start0, end0)`` & somatic HGVS text from Exacto ``mutant_amino_acid_segments``.
+    """Extract somatic DNA-supported intervals ``(start0, end0)`` & HGVS text from Exacto ``mutant_amino_acid_segments``.
 
-    Exacto encodes each altered segment as ``start0:end0_incl:rna_vars:dna_vars:ENSP:p.Change``,
-    where germline SNPs carry ``G<id>/...`` in ``dna_vars`` and somatic variants carry ``S<id>/...``
-    (or empty ``dna_vars`` for RNA-only novel splices / fusions / non-canonical ORFs).
+    Exacto encodes each altered segment as ``start0:end0_incl:rna_vars:dna_vars:ENSP:p.Change``:
+    - Somatic DNA-supported segments carry ``S<id>/...`` in ``dna_vars`` (alone or alongside
+      proximal germline tokens).
+    - Germline-only SNPs carry strictly ``G<id>/...`` in ``dna_vars``.
+    - Unmutated RNA-only intron-retention / cryptic-exon flanks carry empty ``dna_vars``.
+
+    When a proteoform has >= 1 somatic DNA-supported ``S*`` segment, only those
+    segments are returned (preventing both germline SNPs and unmutated RNA-only
+    flanking exons from leaking into target peptide extraction). If a proteoform
+    has zero ``S*`` segments anywhere (e.g. a pure RNA-only fusion), falls back
+    to non-germline segments.
     """
     if not mut_segs:
         return (), ""
-    intervals: list[tuple[int, int]] = []
-    somatic_chunks: list[str] = []
+    somatic_dna_intervals: list[tuple[int, int]] = []
+    somatic_dna_chunks: list[str] = []
+    fallback_intervals: list[tuple[int, int]] = []
+    fallback_chunks: list[str] = []
+
     for seg in mut_segs.split(";"):
         seg = seg.strip()
         if not seg:
@@ -300,20 +359,26 @@ def _parse_exacto_somatic_segments(
             e0_incl = int(parts[1])
         except ValueError:
             continue
-        dna_field = parts[3].strip()
-        # Exclude segments whose DNA evidence is strictly germline (G\d+ without S\d+)
-        if dna_field:
-            dna_toks = [t.strip() for t in dna_field.split(",") if t.strip()]
-            has_somatic_dna = any(t.startswith("S") for t in dna_toks)
-            all_germline_dna = all(t.startswith("G") for t in dna_toks)
-            if all_germline_dna and not has_somatic_dna:
-                continue
         s_clamped = max(0, min(s0, seq_len))
         e_clamped = max(s_clamped + 1, min(e0_incl + 1, seq_len))
-        if s_clamped < e_clamped:
-            intervals.append((s_clamped, e_clamped))
-        somatic_chunks.append(seg)
-    return tuple(sorted(set(intervals))), ";".join(somatic_chunks)
+        if s_clamped >= e_clamped:
+            continue
+
+        dna_field = parts[3].strip()
+        dna_toks = [t.strip() for t in dna_field.split(",") if t.strip()]
+        has_somatic_dna = any(t.startswith("S") for t in dna_toks)
+        all_germline_dna = bool(dna_toks) and all(t.startswith("G") for t in dna_toks)
+
+        if has_somatic_dna:
+            somatic_dna_intervals.append((s_clamped, e_clamped))
+            somatic_dna_chunks.append(seg)
+        if not all_germline_dna:
+            fallback_intervals.append((s_clamped, e_clamped))
+            fallback_chunks.append(seg)
+
+    if somatic_dna_intervals:
+        return tuple(sorted(set(somatic_dna_intervals))), ";".join(somatic_dna_chunks)
+    return tuple(sorted(set(fallback_intervals))), ";".join(fallback_chunks)
 
 
 def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
@@ -321,6 +386,8 @@ def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list
     records: list[SourceRecord] = []
     with Path(path).open() as handle:
         for idx, row in enumerate(csv.DictReader(handle, delimiter="\t"), 1):
+            if (row.get("is_mutant_proteoform") or "").strip().lower() == "false":
+                continue
             seq = _first_non_na(
                 row.get("amino_acid_sequence"),
                 row.get("protein_sequence"),

@@ -241,13 +241,13 @@ def test_collapse_alt_isoforms_pvacseq() -> None:
 
 
 def test_new_adapters_exacto_tsv_isovar_tsv_pvacseq_rna_and_pvacfuse(tmp_path: Path) -> None:
-    # Real Exacto column names (reference_gene_name, protein_changes, dna_variants) + >128KB field
-    # Includes BOTH a somatic segment (S5158) and a germline SNP segment (G673066)
+    # Includes somatic DNA (S5158), germline SNP (G673066), and unmutated RNA-only IRT flank (empty dna_vars)
     ex_tsv = tmp_path / "COLO829_antigen_prediction_proteoform_list.tsv"
     huge_reads = ",".join(f"read_{i}" for i in range(20000))
     ex_tsv.write_text(
         "proteoform_id\treference_gene_name\tprotein_changes\tdna_variants\tmutant_amino_acid_segments\tamino_acid_sequence\tassembled_transcript_read_names\n"
         f"337\tSMYD5\t369:416:ENSP00000374152.4:p.Glu370CysfsTer48:34235\tchr2:73225782:G>A\t"
+        f"0:1:R0/IRT/unknown::ENSP00000374152.4:p.Met1_Arg2insX;"
         f"2:2:R1/SNV/inframe:S5158/SNV/identical:ENSP00000374152.4:p.Asp3GlyfsTer48;"
         f"8:8:R2/SNV/inframe:G673066/SNV/identical:ENSP00000374152.4:p.Ala9Val\t"
         f"MRDPGAAAPL*\t{huge_reads}\n"
@@ -258,7 +258,7 @@ def test_new_adapters_exacto_tsv_isovar_tsv_pvacseq_rna_and_pvacfuse(tmp_path: P
     assert ex_recs[0].sequence == "MRDPGAAAPL"
     assert ex_recs[0].protein_change == "p.D3GfsTer48"
     assert ex_recs[0].antigen_class == AntigenClass.FRAMESHIFT
-    # Only the somatic segment (2..3) is retained; germline G673066 (8..9) is excluded!
+    # Only the S* somatic DNA segment (2..3) is retained; both IRT flank (0..2) and germline G673066 (8..9) are excluded!
     assert ex_recs[0].somatic_intervals == ((2, 3),)
 
     iso_fa = tmp_path / "COLO829.fasta"
