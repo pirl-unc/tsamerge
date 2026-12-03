@@ -1,8 +1,8 @@
 # tsamerge
 
-Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore (via `mhctools`), and export tumor-specific antigen (TSA) protein and peptide predictions across multiple pipelines (`Isovar`, `Exacto`, `pVACseq` / `pVACfuse`, `LENS`, and generic FASTAs).
+Combine tumor-specific antigen (TSA) predictions from multiple pipelines into one non-redundant, WT-annotated, MHC-scored protein and peptide target set for mass-spectrometry immunopeptidomics and vaccine design.
 
-**Documentation & Usage Guide:** https://pirl-unc.github.io/tsamerge/
+**Documentation & Usage Guide:** https://pirl.unc.edu/tsamerge/
 
 ![tsamerge Graphical Abstract](docs/graphical-abstract.svg)
 
