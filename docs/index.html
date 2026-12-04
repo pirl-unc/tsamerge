@@ -214,15 +214,15 @@
         <h1>One Clean Antigen List From Multiple Pipelines</h1>
         <p>
           <strong>tsamerge</strong> combines tumor-specific antigen predictions across
-          <a href="https://github.com/openvax/isovar">Isovar</a> /
-          <a href="https://github.com/openvax/topiary">Topiary</a> /
-          <a href="https://github.com/openvax/vaxrank">Vaxrank</a>,
-          <a href="https://github.com/pirl-unc/exacto">Exacto</a>,
-          <a href="https://github.com/griffithlab/pVACtools">pVACseq / pVACfuse / pVACsplice</a>,
-          <a href="https://github.com/pirl-unc/lens">LENS</a>,
+          <a href="https://openvax.github.io/isovar/">Isovar</a> /
+          <a href="https://openvax.github.io/topiary/">Topiary</a> /
+          <a href="https://openvax.github.io/vaxrank/">Vaxrank</a>,
+          <a href="https://pirl.unc.edu/exacto/">Exacto</a>,
+          <a href="https://pvactools.readthedocs.io/en/latest/">pVACseq / pVACfuse / pVACsplice</a>,
+          <a href="https://uselens.io/">LENS</a>,
           <a href="https://nf-co.re/epitopeprediction">nf-core/epitopeprediction</a>,
-          <a href="https://github.com/icbi-lab/nextNEOpi">nextNEOpi</a>,
-          <a href="https://github.com/frankligy/SNAF">SNAF</a>,
+          <a href="https://github.com/icbi-lab/nextNEOpi#readme">nextNEOpi</a>,
+          <a href="https://snaf.readthedocs.io/en/latest/">SNAF</a>,
           and custom FASTAs into a single non-redundant protein search database and MHC-scored 8–15mer peptide
           target list — with patient-personalized germline marking, exact mutant-residue marking, and full
           provenance audit trails.
@@ -249,15 +249,15 @@
       <div class="grid">
         <div class="card">
           <h3>Multi-Pipeline Normalization</h3>
-          <p>Native adapters for <a href="https://github.com/openvax/isovar">Isovar</a>, <a href="https://github.com/openvax/topiary">Topiary</a>, <a href="https://github.com/openvax/vaxrank">Vaxrank</a>, <a href="https://github.com/pirl-unc/exacto">Exacto</a>, <a href="https://github.com/griffithlab/pVACtools">pVACtools</a>, <a href="https://github.com/pirl-unc/lens">LENS</a>, <a href="https://nf-co.re/epitopeprediction">nf-core/epitopeprediction</a>, <a href="https://github.com/icbi-lab/nextNEOpi">nextNEOpi</a>, and <a href="https://github.com/frankligy/SNAF">SNAF</a> — plus RNA depth/VAF filtering and VEP alt-isoform collapsing.</p>
+          <p>Native adapters for <a href="https://openvax.github.io/isovar/">Isovar</a>, <a href="https://openvax.github.io/topiary/">Topiary</a>, <a href="https://openvax.github.io/vaxrank/">Vaxrank</a>, <a href="https://pirl.unc.edu/exacto/">Exacto</a>, <a href="https://pvactools.readthedocs.io/en/latest/">pVACtools</a>, <a href="https://uselens.io/">LENS</a>, <a href="https://nf-co.re/epitopeprediction">nf-core/epitopeprediction</a>, <a href="https://github.com/icbi-lab/nextNEOpi#readme">nextNEOpi</a>, and <a href="https://snaf.readthedocs.io/en/latest/">SNAF</a> — plus RNA depth/VAF filtering and VEP alt-isoform collapsing.</p>
         </div>
         <div class="card">
           <h3>Patient Germline &amp; WT Marking</h3>
-          <p>Checks canonical GRCh38 WT proteomes and patient-specific germline VCFs, germline SVs (Manta/Severus), and normal FASTAs via <a href="https://github.com/openvax/varcode"><code>varcode</code></a>. Marks matches by default (<code>--germline-action mark</code>, <code>--wt-action mark</code>) so germline leakage is visible rather than silently hidden.</p>
+          <p>Checks canonical GRCh38 WT proteomes and patient-specific germline VCFs, germline SVs (Manta/Severus), and normal FASTAs via <a href="https://openvax.github.io/varcode/"><code>varcode</code></a>. Marks matches by default (<code>--germline-action mark</code>, <code>--wt-action mark</code>) so germline leakage is visible rather than silently hidden.</p>
         </div>
         <div class="card">
           <h3>Uniform mhctools Rescoring</h3>
-          <p>Delegates parallel scoring to <a href="https://github.com/openvax/mhctools"><code>mhctools</code></a> (<a href="https://services.healthtech.dtu.dk/services/NetMHCpan-4.2/"><code>NetMHCpan42</code></a>, <a href="https://github.com/openvax/mhcflurry"><code>MHCflurry</code></a>, <code>MixMHCpred</code>, <code>BigMHC_EL</code>, <code>CapHLA_EL</code>) with on-disk caching and allele-consistent union/intersection cutoffs.</p>
+          <p>Delegates parallel scoring to <a href="https://openvax.github.io/mhctools/"><code>mhctools</code></a> (<a href="https://services.healthtech.dtu.dk/services/NetMHCpan-4.2/"><code>NetMHCpan42</code></a>, <a href="https://openvax.github.io/mhcflurry/"><code>MHCflurry</code></a>, <code>MixMHCpred</code>, <code>BigMHC_EL</code>, <code>CapHLA_EL</code>) with on-disk caching and allele-consistent union/intersection cutoffs.</p>
         </div>
         <div class="card">
           <h3>Strict Audit Trails</h3>
@@ -267,53 +267,81 @@
     </section>
 
     <section id="pipelines">
-      <h2>Supported Pipelines &amp; Native Adapters</h2>
+      <h2>Supported Pipelines &amp; What Each One Does</h2>
       <p class="lead">
-        Drop in native outputs directly — no custom pre-formatting scripts required.
+        Each neoantigen pipeline starts from different inputs, makes different phasing and RNA-expression assumptions,
+        and covers different antigen classes. <strong>tsamerge</strong> ingests their native outputs directly so you can
+        combine complementary strengths and audit every difference.
       </p>
       <table>
         <thead>
           <tr>
-            <th>Pipeline / Ecosystem</th>
-            <th>CLI Flags</th>
-            <th>Native Input Formats</th>
+            <th>Pipeline</th>
+            <th>Inputs</th>
+            <th>Core Engine &amp; Antigen Scope</th>
+            <th>Native Outputs &amp; CLI Flags</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><a href="https://github.com/openvax/isovar"><strong>Isovar</strong></a></td>
-            <td><code>--isovar</code>, <code>--isovar-tsv</code>, <code>--isovar-csv</code>, <code>--isovar-hypotheses</code></td>
-            <td>Protein FASTA + optional <code>.proteins.tsv</code>, native CSV, <code>isovar-protein-hypotheses</code> JSON(<code>.gz</code>)/TSV</td>
+            <td><a href="https://openvax.github.io/isovar/"><strong>Isovar</strong></a></td>
+            <td>Somatic VCF + tumor RNA BAM (+ optional <code>orfdata</code> ncORF catalog)</td>
+            <td><strong>RNA read-backed assembly &amp; phasing:</strong> phases cis co-somatic &amp; germline edits directly from RNA reads; translates expressed SNVs, cis-MNVs, indels, frameshifts, mitochondrial (Table 2), and ncORFs.</td>
+            <td>FASTA + <code>.proteins.tsv</code>, native CSV, <code>isovar-protein-hypotheses</code> JSON/TSV<br /><code>--isovar</code>, <code>--isovar-tsv</code>, <code>--isovar-csv</code>, <code>--isovar-hypotheses</code></td>
           </tr>
           <tr>
-            <td><a href="https://github.com/openvax/topiary"><strong>Topiary</strong></a> &amp; <a href="https://github.com/openvax/vaxrank"><strong>Vaxrank</strong></a></td>
-            <td><code>--topiary-fragments</code>, <code>--vaxrank-csv</code></td>
-            <td>Topiary <code>ProteinFragment</code> TSV (preserving <code>target_intervals</code>), Vaxrank <code>vaccine_peptides.csv</code></td>
+            <td><a href="https://openvax.github.io/topiary/"><strong>Topiary</strong></a></td>
+            <td>Somatic VCF (+ optional expression table) + HLA alleles</td>
+            <td><strong>DNA-only <a href="https://openvax.github.io/varcode/">varcode</a> translation + <a href="https://openvax.github.io/mhctools/">mhctools</a>:</strong> translates coding SNVs, indels, and frameshifts directly from reference Ensembl transcripts (plus optional CTA/tissue/FASTA sources).</td>
+            <td><code>ProteinFragment</code> TSV (preserving exact <code>target_intervals</code>)<br /><code>--topiary-fragments</code></td>
           </tr>
           <tr>
-            <td><a href="https://github.com/pirl-unc/exacto"><strong>Exacto</strong></a></td>
-            <td><code>--exacto</code>, <code>--exacto-tsv</code></td>
-            <td>Exacto FASTA &amp; proteoform TSV (with <code>S*</code>-DNA somatic segment filtering)</td>
+            <td><a href="https://openvax.github.io/vaxrank/"><strong>Vaxrank</strong></a></td>
+            <td>Somatic VCF + tumor RNA BAM + HLA alleles</td>
+            <td><strong>Personalized vaccine ranking built on Isovar + mhctools:</strong> assembles RNA-expressed mutant proteins, filters reference self-hits, ranks 25-aa vaccine windows by expression &times; MHC binding &amp; manufacturability.</td>
+            <td>Ranked <code>vaccine_peptides.csv</code><br /><code>--vaxrank-csv</code></td>
           </tr>
           <tr>
-            <td><a href="https://github.com/griffithlab/pVACtools"><strong>pVACtools</strong></a> (pVACseq / pVACfuse / pVACsplice)</td>
-            <td><code>--pvacseq</code>, <code>--pvacseq-epitopes-tsv</code>, <code>--pvacfuse</code>, <code>--pvacsplice</code></td>
-            <td><code>MT.*</code> protein FASTAs + optional RNA depth/VAF filtering &amp; VEP alt-isoform collapsing</td>
+            <td><a href="https://pirl.unc.edu/exacto/"><strong>Exacto</strong></a></td>
+            <td>Tumor/normal WGS + long/short-read RNA-seq (end-to-end)</td>
+            <td><strong>Proteoform-first reconstruction:</strong> integrates somatic DNA (<code>S*</code>) and full-length RNA transcripts across SNVs, cis-MNVs, indels, frameshifts, gene fusions, novel splices, and novel ORFs.</td>
+            <td><code>*_proteoform_list.tsv</code> &amp; FASTA (with <code>S*</code>-DNA somatic segment filtering)<br /><code>--exacto</code>, <code>--exacto-tsv</code></td>
           </tr>
           <tr>
-            <td><a href="https://github.com/pirl-unc/lens"><strong>LENS</strong></a></td>
-            <td><code>--lens</code></td>
-            <td><code>*.lens.base_report.tsv</code> (SNV, INDEL, FUSION, SPLICE, CTA, VIRAL, ERV)</td>
+            <td><a href="https://pvactools.readthedocs.io/en/latest/"><strong>pVACtools</strong></a><br />(pVACseq / pVACfuse / pVACsplice)</td>
+            <td>VEP-annotated somatic VCF (<code>Wildtype</code>/<code>Frameshift</code> plugins), fusion calls, or splice junctions + HLA alleles</td>
+            <td><strong>VEP-driven isoform translation &amp; multi-predictor scoring:</strong> covers SNVs, indels, frameshifts, proximal-phased variants (pVACseq), fusions (pVACfuse), and aberrant splicing (pVACsplice); optional RNA depth/VAF filter.</td>
+            <td><code>MT.*</code> FASTAs + <code>*.all_epitopes.tsv</code> (with VEP alt-isoform collapsing)<br /><code>--pvacseq</code>, <code>--pvacseq-epitopes-tsv</code>, <code>--pvacfuse</code>, <code>--pvacsplice</code></td>
           </tr>
           <tr>
-            <td><a href="https://nf-co.re/epitopeprediction"><strong>nf-core/epitopeprediction</strong></a>, <a href="https://github.com/icbi-lab/nextNEOpi"><strong>nextNEOpi</strong></a>, <a href="https://github.com/frankligy/SNAF"><strong>SNAF</strong></a></td>
-            <td><code>--nfcore-epitopeprediction</code>, <code>--nextneopi</code>, <code>--snaf</code></td>
-            <td><code>nf-core/epitopeprediction</code> TSV, <code>nextNEOpi</code> TSV/CSV, <code>SNAF</code> <code>T_candidates.txt</code></td>
+            <td><a href="https://uselens.io/"><strong>LENS</strong></a></td>
+            <td>Tumor/normal WGS + tumor RNA-seq (end-to-end RAFT/Nextflow workflow)</td>
+            <td><strong>Broad multi-source TSA discovery:</strong> runs integrated calling across SNVs, indels/frameshifts, STAR-Fusion chimeras, novel splice junctions, CTAs, viral antigens, and ERVs.</td>
+            <td><code>*.lens.base_report.tsv</code><br /><code>--lens</code></td>
+          </tr>
+          <tr>
+            <td><a href="https://nf-co.re/epitopeprediction"><strong>nf-core/epitopeprediction</strong></a></td>
+            <td>Somatic VCF (or protein FASTA / peptide TSV) + HLA alleles</td>
+            <td><strong>Nextflow DNA-variant epitope workflow:</strong> predicts MHC binders from coding SNVs, indels, and frameshifts via <code>epytope</code> (v3.1) or offline VEP + pVACtools with optional germline context (v3.2+).</td>
+            <td>Per-sample epitope prediction TSV<br /><code>--nfcore-epitopeprediction</code></td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/icbi-lab/nextNEOpi#readme"><strong>nextNEOpi</strong></a></td>
+            <td>Raw tumor/normal DNA + tumor RNA FASTQs/BAMs (end-to-end Nextflow)</td>
+            <td><strong>Full end-to-end neoantigen &amp; immunogenicity workflow:</strong> performs alignment, consensus variant calling, HLA typing, clonality, phasing, and MHC Class I/II epitope prediction.</td>
+            <td>Candidate epitope TSV/CSV<br /><code>--nextneopi</code></td>
+          </tr>
+          <tr>
+            <td><a href="https://snaf.readthedocs.io/en/latest/"><strong>SNAF</strong></a></td>
+            <td>Tumor RNA-seq splice junctions + normal tissue reference (GTEx)</td>
+            <td><strong>Splicing neoantigen framework:</strong> identifies tumor-specific aberrant splicing junctions and translates T-cell neoepitopes absent from normal tissues.</td>
+            <td><code>T_candidates.txt</code> / TSV<br /><code>--snaf</code></td>
           </tr>
           <tr>
             <td><strong>Any Custom Pipeline</strong></td>
-            <td><code>--fasta PIPELINE:PATH[:CLASS]</code></td>
-            <td>Any protein or peptide FASTA</td>
+            <td>Any mutant protein or peptide FASTA</td>
+            <td><strong>Generic adapter:</strong> brings in custom proteogenomics, Ribo-seq, or in-house pipelines under any chosen pipeline name and antigen class.</td>
+            <td>FASTA<br /><code>--fasta PIPELINE:PATH[:CLASS]</code></td>
           </tr>
         </tbody>
       </table>
@@ -509,11 +537,11 @@ kept, excluded, raw = score_and_filter_peptides(
   <footer>
     <div class="container">
       <strong>tsamerge</strong> &middot; Apache-2.0 License &middot;
-      Built by <a href="https://github.com/pirl-unc">PIRL-UNC</a> &middot;
-      Powered by <a href="https://github.com/openvax/mhctools">mhctools</a>,
-      <a href="https://github.com/openvax/varcode">varcode</a>,
-      <a href="https://github.com/openvax/isovar">isovar</a>, and
-      <a href="https://github.com/openvax/pyensembl">pyensembl</a>.
+      Built by <a href="https://pirl.unc.edu/">PIRL-UNC</a> &middot;
+      Powered by <a href="https://openvax.github.io/mhctools/">mhctools</a>,
+      <a href="https://openvax.github.io/varcode/">varcode</a>,
+      <a href="https://openvax.github.io/isovar/">isovar</a>, and
+      <a href="https://openvax.github.io/pyensembl/">pyensembl</a>.
     </div>
   </footer>
 </body>

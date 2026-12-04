@@ -762,15 +762,35 @@ def load_isovar_csv(
         if not gv and chrom and pos and ref and alt:
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
             gv = f"{c_norm}:{pos}:{ref}>{alt}"
-        gene = _first_non_na(row.get("gene"), row.get("gene_name"), gv, f"isovar_{idx}")
-        pc = _first_non_na(row.get("protein_change"), row.get("effect"), row.get("short_description"))
-        is_fs = (row.get("frameshift") or "").strip().lower() == "true"
-        acls = AntigenClass.FRAMESHIFT if is_fs else _infer_class_from_effect(gene, pc, gv)
-        somatic_ivs = _parse_int_pair_interval(
-            row.get("mutation_start_idx") if row.get("mutation_start_idx") not in (None, "") else row.get("mutation_start"),
-            row.get("mutation_end_idx") if row.get("mutation_end_idx") not in (None, "") else row.get("mutation_end"),
-            len(seq),
+        gene = _first_non_na(
+            row.get("gene"),
+            row.get("gene_name"),
+            row.get("protein_sequence_gene_names"),
+            row.get("predicted_effect_gene_name"),
+            row.get("overlapping_coding_gene_names"),
+            gv,
+            f"isovar_{idx}",
+        ).strip(";").split(";")[0]
+        pc = _first_non_na(
+            row.get("protein_change"),
+            row.get("predicted_effect"),
+            row.get("effect"),
+            row.get("short_description"),
         )
+        eff_cls = _first_non_na(row.get("predicted_effect_class"))
+        is_fs = (row.get("frameshift") or "").strip().lower() == "true" or "frameshift" in eff_cls.lower()
+        acls = AntigenClass.FRAMESHIFT if is_fs else _infer_class_from_effect(gene, f"{eff_cls} {pc}", gv)
+        s_start = _first_non_na(
+            row.get("protein_sequence_mutation_start_idx"),
+            row.get("mutation_start_idx"),
+            row.get("mutation_start"),
+        )
+        s_end = _first_non_na(
+            row.get("protein_sequence_mutation_end_idx"),
+            row.get("mutation_end_idx"),
+            row.get("mutation_end"),
+        )
+        somatic_ivs = _parse_int_pair_interval(s_start, s_end, len(seq))
         sid = _first_non_na(row.get("protein_id"), row.get("isovar_protein_sequence_id"), f"isovar_csv:{idx}")
         records.append(
             SourceRecord(
@@ -945,15 +965,28 @@ def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRec
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
             gv = f"{c_norm}:{pos}:{ref}>{alt}"
         gene = _first_non_na(row.get("gene_name"), row.get("gene"), gv, f"vaxrank_{idx}")
-        effect = _first_non_na(row.get("effect"), row.get("predicted_effect"), row.get("protein_change"))
+        effect = _first_non_na(row.get("effect"), row.get("predicted_effect"), row.get("protein_change"), row.get("variant_types"))
+        src_kind = _first_non_na(row.get("source_kind"), row.get("coding_context"))
         s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
+        if not s_iv and (row.get("targetable_intervals") or "").strip():
+            try:
+                parsed = json.loads(row["targetable_intervals"])
+                ivs = [
+                    (int(pair[0]), int(pair[1]))
+                    for pair in parsed
+                    if isinstance(pair, (list, tuple)) and len(pair) == 2 and 0 <= int(pair[0]) < int(pair[1]) <= len(seq)
+                ]
+                if ivs:
+                    s_iv = tuple(sorted(set(ivs)))
+            except (ValueError, TypeError):
+                pass
         records.append(
             SourceRecord(
                 pipeline="Vaxrank",
                 source_id=f"vaxrank:{idx}:{gene}",
                 sequence=seq,
                 gene=gene,
-                antigen_class=_infer_class_from_effect(gene, effect, gv),
+                antigen_class=_infer_class_from_effect(gene, effect, gv, src_kind),
                 event=f"{gv} ({effect})".strip() if (gv or effect) else gene,
                 genomic_variant=gv,
                 protein_change=shorten_hgvsp(effect) if effect else "",

@@ -18,14 +18,18 @@ Harmonizing candidate neoantigens and tumor-specific antigens across heterogeneo
 
 ## Native Pipeline Adapters
 
-| Ecosystem | CLI Flags | Native Formats |
-|---|---|---|
-| **OpenVax** ([Isovar](https://github.com/openvax/isovar), [Topiary](https://github.com/openvax/topiary), [Vaxrank](https://github.com/openvax/vaxrank)) | `--isovar` / `--isovar-tsv`, `--isovar-csv`, `--isovar-hypotheses`, `--topiary-fragments`, `--vaxrank-csv` | Isovar FASTA/CSV & `isovar-protein-hypotheses` JSON(`.gz`)/TSV, Topiary `ProteinFragment` TSV, Vaxrank `vaccine_peptides.csv` |
-| [**Exacto**](https://github.com/pirl-unc/exacto) | `--exacto`, `--exacto-tsv` | Exacto FASTA & proteoform TSV (with `S*`-DNA somatic segment filtering) |
-| [**pVACtools**](https://github.com/griffithlab/pVACtools) | `--pvacseq` / `--pvacseq-epitopes-tsv`, `--pvacfuse`, `--pvacsplice` | `MT.*` FASTAs + optional RNA depth/VAF filtering & VEP alt-isoform collapsing |
-| [**LENS**](https://github.com/pirl-unc/lens) | `--lens` | `*.lens.base_report.tsv` (SNV, INDEL, FUSION, SPLICE, CTA, VIRAL, ERV) |
-| **Nextflow / Splicing** ([nf-core/epitopeprediction](https://nf-co.re/epitopeprediction), [nextNEOpi](https://github.com/icbi-lab/nextNEOpi), [SNAF](https://github.com/frankligy/SNAF)) | `--nfcore-epitopeprediction`, `--nextneopi`, `--snaf` | `nf-core/epitopeprediction` TSV, `nextNEOpi` TSV/CSV, `SNAF` `T_candidates.txt` |
-| **Any custom pipeline** | `--fasta PIPELINE:PATH[:CLASS]` | Any protein/peptide FASTA |
+| Pipeline | Inputs | Core Engine & Scope | Native Formats & CLI Flags |
+|---|---|---|---|
+| [**Isovar**](https://openvax.github.io/isovar/) | Somatic VCF + tumor RNA BAM | RNA read-backed assembly & phasing (SNV, cis-MNV, indel, frameshift, mitochondrial, ncORF) | FASTA/CSV & `isovar-protein-hypotheses` JSON(`.gz`)/TSV (`--isovar`, `--isovar-tsv`, `--isovar-csv`, `--isovar-hypotheses`) |
+| [**Topiary**](https://openvax.github.io/topiary/) | Somatic VCF + HLA alleles | DNA-only [`varcode`](https://openvax.github.io/varcode/) translation + [`mhctools`](https://openvax.github.io/mhctools/) (SNV, indel, frameshift, CTA/FASTA) | `ProteinFragment` TSV (`--topiary-fragments`) |
+| [**Vaxrank**](https://openvax.github.io/vaxrank/) | Somatic VCF + tumor RNA BAM + HLA alleles | Vaccine window ranking built on Isovar + `mhctools` | `vaccine_peptides.csv` (`--vaxrank-csv`) |
+| [**Exacto**](https://pirl.unc.edu/exacto/) | Tumor/normal WGS + RNA-seq | Proteoform reconstruction integrating somatic DNA (`S*`) & RNA (SNV, cis-MNV, indel, frameshift, fusion, splice, novel ORF) | Proteoform TSV & FASTA (`--exacto`, `--exacto-tsv`) |
+| [**pVACtools**](https://pvactools.readthedocs.io/en/latest/) | VEP VCF / fusions / splice junctions + HLA alleles | VEP isoform translation + multi-predictor scoring (`pVACseq`, `pVACfuse`, `pVACsplice`) | `MT.*` FASTAs + `*.all_epitopes.tsv` (`--pvacseq`, `--pvacseq-epitopes-tsv`, `--pvacfuse`, `--pvacsplice`) |
+| [**LENS**](https://uselens.io/) | Tumor/normal WGS + tumor RNA-seq | End-to-end RAFT/Nextflow TSA discovery (SNV, indel, fusion, splice, CTA, viral, ERV) | `*.lens.base_report.tsv` (`--lens`) |
+| [**nf-core/epitopeprediction**](https://nf-co.re/epitopeprediction) | Somatic VCF / FASTA / TSV + HLA alleles | Nextflow DNA-variant epitope workflow (`epytope` v3.1 or offline VEP+pVACtools v3.2+) | Prediction TSV (`--nfcore-epitopeprediction`) |
+| [**nextNEOpi**](https://github.com/icbi-lab/nextNEOpi#readme) | Raw tumor/normal DNA + tumor RNA FASTQs/BAMs | End-to-end Nextflow alignment, consensus calling, phasing, and MHC I/II prediction | Epitope TSV/CSV (`--nextneopi`) |
+| [**SNAF**](https://snaf.readthedocs.io/en/latest/) | Tumor RNA splice junctions + normal reference | Tumor-specific splicing neoantigen discovery | `T_candidates.txt` / TSV (`--snaf`) |
+| **Any custom pipeline** | Any mutant protein/peptide FASTA | Generic FASTA adapter | `--fasta PIPELINE:PATH[:CLASS]` |
 
 ## Patient-Personalized Germline & WT Checks (Mark by Default)
 
