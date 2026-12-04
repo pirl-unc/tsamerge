@@ -423,9 +423,9 @@ def generate_sample_pdf_report(
         [
             _p("Clean Proteins", hdr_cell),
             _p("Passing Peptides", hdr_cell),
-            _p("8–11mers / 12–15mers", hdr_cell),
-            _p("Pipelines Merged", hdr_cell),
-            _p("Germline-Marked", hdr_cell),
+            _p("8–11 / 12–15mers", hdr_cell),
+            _p("Pipelines", hdr_cell),
+            _p("Germline Marked", hdr_cell),
             _p("Audit Exclusions", hdr_cell),
         ],
         [
@@ -440,7 +440,7 @@ def generate_sample_pdf_report(
             ),
         ],
     ]
-    story.append(_styled_table(kpi_rows, col_widths=[68, 72, 92, 70, 68, 134]))
+    story.append(_styled_table(kpi_rows, col_widths=[68, 72, 86, 54, 78, 146]))
     story.append(Spacer(1, 8))
 
     # 2. Data Used, Tools Used & Configuration
