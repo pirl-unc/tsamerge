@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tsamerge"
-version = "0.6.0"
+version = "0.6.1"
 description = "Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export tumor-specific antigen (TSA) predictions across pipelines"
 readme = "README.md"
 license = {text = "Apache-2.0"}

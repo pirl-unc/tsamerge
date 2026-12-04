@@ -74,6 +74,7 @@ def test_generate_sample_pdf_report_full_and_protein_only(tmp_path: Path) -> Non
         "il_indistinguishable": True,
         "germline_inputs": ["colo829bl_germline.coding.vcf.gz"],
         "germline_action": "mark",
+        "dna_only_rna_breakdown": {"dna_only_zero_rna_coverage": 12, "dna_only_ref_only_rna": 4},
         "input_files": {"Exacto": ["COLO829_proteoforms.tsv"], "Vaxrank": ["COLO829_vaxrank.csv"]},
     }
 

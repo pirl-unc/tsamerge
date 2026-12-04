@@ -23,6 +23,16 @@ from xml.sax.saxutils import escape
 
 from .models import MergeResult, PeptideRecord
 
+DEFAULT_DNA_ONLY_PIPELINES: frozenset[str] = frozenset({"Topiary", "nf-core/epitopeprediction"})
+
+
+def _short_pipe_label(name: str, max_len: int = 10) -> str:
+    if name == "nf-core/epitopeprediction":
+        return "nf-core"
+    if len(name) <= max_len:
+        return name
+    return name[: max_len - 1] + "."
+
 
 def _import_reportlab() -> tuple[Any, ...]:
     try:
@@ -381,7 +391,9 @@ def generate_sample_pdf_report(
             prots_by_pipe[pl] += 1
 
     peps_by_pipe: Counter[str] = Counter()
+    pep_sets_by_pipe: dict[str, set[str]] = defaultdict(set)
     uniq_peps_by_pipe: Counter[str] = Counter()
+    uniq_records_by_pipe: dict[str, list[PeptideRecord]] = defaultdict(list)
     germ_by_pipe: Counter[str] = Counter()
     combo_counts: Counter[str] = Counter()
     for pr in peptides:
@@ -389,10 +401,12 @@ def generate_sample_pdf_report(
         combo_counts[", ".join(pset)] += 1
         for pl in pset:
             peps_by_pipe[pl] += 1
+            pep_sets_by_pipe[pl].add(pr.peptide)
             if pr.in_germline_self:
                 germ_by_pipe[pl] += 1
         if len(pset) == 1:
             uniq_peps_by_pipe[pset[0]] += 1
+            uniq_records_by_pipe[pset[0]].append(pr)
 
     all_pipelines = sorted(
         set(raw_by_pipe) | set(prots_by_pipe) | set(peps_by_pipe),
@@ -565,17 +579,129 @@ def generate_sample_pdf_report(
         )
     story.append(Spacer(1, 6))
 
-    # 5. Cross-Pipeline Intersection Buckets
+    # 5. Cross-Pipeline Overlap Matrix, DNA-vs-RNA Breakdown & Intersection Buckets
+    sec_num = 4
     if combo_counts and len(all_pipelines) > 1:
-        story.append(Paragraph("4. Top Cross-Pipeline Intersection Buckets", h2_style))
+        story.append(
+            Paragraph(f"{sec_num}. Cross-Pipeline Overlap, DNA-Only vs RNA &amp; Unique Findings", h2_style)
+        )
+
+        # 5a. DNA-only vs RNA-supported summary (when both categories are present)
+        dna_only_pipes = set(meta.get("dna_only_pipelines") or DEFAULT_DNA_ONLY_PIPELINES)
+        present_dna = [p for p in all_pipelines if p in dna_only_pipes]
+        present_rna = [p for p in all_pipelines if p not in dna_only_pipes]
+        if present_dna and present_rna and peptides:
+            rna_supported_n = sum(1 for pr in peptides if set(pr.pipelines) - dna_only_pipes)
+            dna_only_n = len(peptides) - rna_supported_n
+            rna_breakdown_rows: list[list[Any]] = [
+                [_p("Evidence Category", hdr_cell), _p("Peptides", hdr_cell), _p("Details", hdr_cell)],
+                [
+                    _p("RNA-supported pipelines union"),
+                    _p(f"{rna_supported_n:,}"),
+                    _p(", ".join(present_rna)),
+                ],
+                [
+                    _p("DNA-only additions (not in any RNA pipeline)"),
+                    _p(f"{dna_only_n:,}"),
+                    _p(", ".join(present_dna)),
+                ],
+            ]
+            dna_rna_map = meta.get("dna_only_rna_breakdown")
+            if isinstance(dna_rna_map, dict) and dna_rna_map:
+                for label, cnt in sorted(dna_rna_map.items(), key=lambda x: (-int(x[1]), str(x[0]))):
+                    rna_breakdown_rows.append([
+                        _p(f"  - {label}"),
+                        _p(f"{int(cnt):,}"),
+                        _p("Tumor RNA BAM pileup status for DNA-only additions"),
+                    ])
+            story.append(_styled_table(rna_breakdown_rows, col_widths=[200, 68, 236], align_right_cols={1}))
+            story.append(Spacer(1, 6))
+
+        # 5b. Pairwise Overlap Matrix (N x N shaded shared-peptide grid)
+        matrix_pipes = [p for p in all_pipelines if peps_by_pipe[p] > 0][:10]
+        if len(matrix_pipes) >= 2:
+            n_m = len(matrix_pipes)
+            label_w = 104.0
+            cell_w = (504.0 - label_w) / n_m
+            m_rows: list[list[Any]] = [
+                [_p("Pipeline", hdr_cell)] + [_p(_short_pipe_label(p, 9), hdr_cell) for p in matrix_pipes]
+            ]
+            m_cmds: list[Any] = [
+                ("BACKGROUND", (0, 0), (-1, 0), header_bg),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 6.8),
+                ("GRID", (0, 0), (-1, -1), 0.35, border_col),
+                ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+            ]
+            for r_idx, p_row in enumerate(matrix_pipes, start=1):
+                row_set = pep_sets_by_pipe[p_row]
+                row_cells: list[Any] = [_p(p_row)]
+                for c_idx, p_col in enumerate(matrix_pipes, start=1):
+                    shared = len(row_set & pep_sets_by_pipe[p_col])
+                    row_cells.append(_p(f"{shared:,}"))
+                    if r_idx == c_idx:
+                        m_cmds.append(("BACKGROUND", (c_idx, r_idx), (c_idx, r_idx), colors.HexColor("#e2e8f0")))
+                    elif shared > 0 and row_set:
+                        frac = shared / max(1, min(len(row_set), len(pep_sets_by_pipe[p_col])))
+                        if frac >= 0.7:
+                            m_cmds.append(("BACKGROUND", (c_idx, r_idx), (c_idx, r_idx), colors.HexColor("#ccfbf1")))
+                        elif frac >= 0.35:
+                            m_cmds.append(("BACKGROUND", (c_idx, r_idx), (c_idx, r_idx), colors.HexColor("#f0fdfa")))
+                m_rows.append(row_cells)
+            m_tbl = Table(m_rows, colWidths=[label_w] + [cell_w] * n_m, repeatRows=1)
+            m_tbl.setStyle(TableStyle(m_cmds))
+            story.append(
+                KeepTogether([
+                    Paragraph("Pairwise shared passing peptides (diagonal = pipeline total):", body_style),
+                    m_tbl,
+                ])
+            )
+            story.append(Spacer(1, 6))
+
+        # 5c. Single-Pipeline Unique Findings Breakdown
+        uniq_pipes = [p for p in all_pipelines if uniq_peps_by_pipe[p] > 0]
+        if uniq_pipes:
+            story.append(Paragraph("Single-pipeline unique peptides (antigen classes &amp; top genes):", body_style))
+            u_rows: list[list[Any]] = [[
+                _p("Pipeline", hdr_cell),
+                _p("Unique", hdr_cell),
+                _p("Antigen Classes", hdr_cell),
+                _p("Top Unique Genes", hdr_cell),
+            ]]
+            for pl in sorted(uniq_pipes, key=lambda x: (-uniq_peps_by_pipe[x], x)):
+                urecs = uniq_records_by_pipe[pl]
+                cls_top = ", ".join(
+                    f"{c} ({n})" for c, n in Counter(r.antigen_class.display_name for r in urecs).most_common(3)
+                )
+                gene_top = ", ".join(
+                    f"{g} ({n})"
+                    for g, n in Counter(";".join(r.genes[:2]) for r in urecs).most_common(5)
+                )
+                u_rows.append([
+                    _p(pl),
+                    _p(f"{len(urecs):,}"),
+                    _p(cls_top),
+                    _p(gene_top),
+                ])
+            story.append(_styled_table(u_rows, col_widths=[112, 46, 174, 172], align_right_cols={1}))
+            story.append(Spacer(1, 6))
+
+        # 5d. Top Multi-Pipeline Intersection Buckets
+        story.append(Paragraph("Top multi-pipeline intersection buckets:", body_style))
         combo_rows: list[list[Any]] = [[_p("Pipeline Combination", hdr_cell), _p("Peptides", hdr_cell)]]
-        for combo, cnt in combo_counts.most_common(12):
+        for combo, cnt in combo_counts.most_common(10):
             combo_rows.append([_p(combo), _p(f"{cnt:,}")])
         story.append(_styled_table(combo_rows, col_widths=[414, 90], align_right_cols={1}))
         story.append(Spacer(1, 6))
+        sec_num += 1
 
     # 6. Audit, QC & Germline Self-Proteome Summary
-    sec_num = 5 if (combo_counts and len(all_pipelines) > 1) else 4
     story.append(Paragraph(f"{sec_num}. Audit, QC Flags &amp; Germline Self-Proteome Summary", h2_style))
     audit_rows: list[list[Any]] = [[_p("Audit Category", hdr_cell), _p("Count", hdr_cell), _p("Notes", hdr_cell)]]
     flag_breakdown = Counter(f for p in flagged_prots for f in p.flags)
@@ -623,7 +749,6 @@ def generate_sample_pdf_report(
                 src = pr.germline_self_sources[0] if pr.germline_self_sources else "germline_self"
                 germ_by_gene[(g, pls, src)] += 1
         story.append(Spacer(1, 5))
-        story.append(Paragraph("Germline self-proteome marked peptides by gene &amp; source:", body_style))
         g_rows: list[list[Any]] = [[
             _p("Gene", hdr_cell),
             _p("Pipelines", hdr_cell),
@@ -632,7 +757,12 @@ def generate_sample_pdf_report(
         ]]
         for (g, pls, src), cnt in sorted(germ_by_gene.items(), key=lambda x: (-x[1], x[0]))[:10]:
             g_rows.append([_p(g), _p(pls), _p(src), _p(f"{cnt:,}")])
-        story.append(_styled_table(g_rows, col_widths=[90, 140, 214, 60], align_right_cols={3}))
+        story.append(
+            KeepTogether([
+                Paragraph("Germline self-proteome marked peptides by gene &amp; source:", body_style),
+                _styled_table(g_rows, col_widths=[90, 140, 214, 60], align_right_cols={3}),
+            ])
+        )
 
     # 7. Top Ranked Candidate Peptides Preview
     if peptides and top_peptides > 0:
