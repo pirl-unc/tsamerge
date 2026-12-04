@@ -13,6 +13,8 @@ Supported formats:
 from __future__ import annotations
 
 import csv
+import gzip
+import json
 import re
 import sys
 from pathlib import Path
@@ -674,4 +676,438 @@ def load_lens_report(path: str | Path, *, sample_id: str = "") -> list[SourceRec
                     metadata={"antigen_source": asrc, "reported_peptide": (row.get("peptide") or "").strip()},
                 )
             )
+    return records
+
+
+def _infer_class_from_effect(gene: str, effect: str = "", variant: str = "", source_type: str = "") -> AntigenClass:
+    combined = f"{source_type} {effect} {variant}".lower()
+    if "viral" in combined:
+        return AntigenClass.VIRAL
+    if "erv" in combined or "herv" in combined:
+        return AntigenClass.ERV
+    if "cta" in combined or "cancer_testis" in combined:
+        return AntigenClass.CTA_ALT_ISOFORM if "isoform" in combined or "novel" in combined else AntigenClass.CTA
+    if "--" in gene or "fusion" in combined:
+        return AntigenClass.GENE_FUSION
+    if "splice" in combined or "intron" in combined or "alt_exon" in combined:
+        return AntigenClass.NOVEL_SPLICE
+    if any(tok in combined for tok in ("ncorf", "uorf", "dorf", "lncorf", "intorf", "uoorf", "noncanonical")):
+        return AntigenClass.NONCANONICAL_ORF
+    if gene.upper().startswith("MT-") or variant.lower().startswith(("chrm:", "mt:")):
+        return AntigenClass.MITOCHONDRIAL
+    if re.search(r"(?:frameshift|\bfs\b|\d+fs)", combined):
+        return AntigenClass.FRAMESHIFT
+    if any(tok in combined for tok in ("inframe", "insertion", "deletion", "indel", "dup")):
+        return AntigenClass.INFRAME_INDEL
+    if any(tok in combined for tok in ("mnv", "phased", "haplotype")) or "+" in variant:
+        return AntigenClass.CIS_MNV_PHASED
+    return AntigenClass.MISSENSE_SNV
+
+
+def _parse_int_pair_interval(start_val: str | int | None, end_val: str | int | None, seq_len: int) -> tuple[tuple[int, int], ...]:
+    if start_val is None or end_val is None or str(start_val).strip() == "" or str(end_val).strip() == "":
+        return ()
+    try:
+        s0, e0 = int(start_val), int(end_val)
+    except (TypeError, ValueError):
+        return ()
+    if 0 <= s0 < e0 <= seq_len:
+        return ((s0, e0),)
+    if 0 <= s0 == e0 <= seq_len:
+        return ((max(0, s0 - 1), min(seq_len, s0 + 1)),)
+    return ()
+
+
+def _open_table_lines(path: Path) -> tuple[list[str], str]:
+    """Read a CSV/TSV (plain or ``.gz``) stripping ``#key=value`` comment headers (e.g. Topiary)."""
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8", errors="replace") as handle:
+        lines = [ln for ln in handle if ln.strip() and not ln.startswith("#")]
+    delim = "," if path.name.lower().endswith((".csv", ".csv.gz")) else "\t"
+    if lines and "\t" in lines[0]:
+        delim = "\t"
+    elif lines and "," in lines[0] and "\t" not in lines[0]:
+        delim = ","
+    return lines, delim
+
+
+def load_isovar_csv(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    only_passing: bool = True,
+) -> list[SourceRecord]:
+    """Load native ``isovar`` / ``isovar-protein-sequences`` CSV/TSV output."""
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        if only_passing:
+            pf = (row.get("passes_all_filters") or "").strip().lower()
+            if pf == "false":
+                continue
+        seq = _first_non_na(
+            row.get("amino_acids"),
+            row.get("protein_sequence"),
+            row.get("mutant_protein_sequence"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq:
+            continue
+        chrom = _first_non_na(row.get("chr"), row.get("contig"), row.get("chrom"))
+        pos = _first_non_na(row.get("pos"), row.get("start"))
+        ref = _first_non_na(row.get("ref"))
+        alt = _first_non_na(row.get("alt"))
+        gv = _first_non_na(row.get("variant"), row.get("event"))
+        if not gv and chrom and pos and ref and alt:
+            c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
+            gv = f"{c_norm}:{pos}:{ref}>{alt}"
+        gene = _first_non_na(row.get("gene"), row.get("gene_name"), gv, f"isovar_{idx}")
+        pc = _first_non_na(row.get("protein_change"), row.get("effect"), row.get("short_description"))
+        is_fs = (row.get("frameshift") or "").strip().lower() == "true"
+        acls = AntigenClass.FRAMESHIFT if is_fs else _infer_class_from_effect(gene, pc, gv)
+        somatic_ivs = _parse_int_pair_interval(
+            row.get("mutation_start_idx") if row.get("mutation_start_idx") not in (None, "") else row.get("mutation_start"),
+            row.get("mutation_end_idx") if row.get("mutation_end_idx") not in (None, "") else row.get("mutation_end"),
+            len(seq),
+        )
+        sid = _first_non_na(row.get("protein_id"), row.get("isovar_protein_sequence_id"), f"isovar_csv:{idx}")
+        records.append(
+            SourceRecord(
+                pipeline="Isovar",
+                source_id=sid,
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=f"{gv} ({pc})".strip() if (gv or pc) else sid,
+                genomic_variant=gv,
+                protein_change=shorten_hgvsp(pc) if pc else "",
+                sample_id=sample_id,
+                somatic_intervals=somatic_ivs,
+            )
+        )
+    return records
+
+
+def load_isovar_hypotheses(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    only_passing: bool = True,
+    representative_only: bool = False,
+) -> list[SourceRecord]:
+    """Load native ``isovar-protein-hypotheses`` JSON (``.json``/``.json.gz``) or TSV."""
+    p = Path(path)
+    records: list[SourceRecord] = []
+
+    if p.name.lower().endswith((".json", ".json.gz")):
+        opener = gzip.open if p.suffix == ".gz" else open
+        with opener(p, "rt", encoding="utf-8") as handle:
+            data = json.load(handle)
+        events = data.get("events") or data.get("variants") or []
+        for ev in events:
+            ev_id = str(ev.get("event_id") or ev.get("variant") or "")
+            gene = str(ev.get("gene") or ev.get("gene_name") or ev_id or "UNKNOWN")
+            for idx, hyp in enumerate(ev.get("hypotheses") or ev.get("protein_hypotheses") or [], 1):
+                if only_passing and hyp.get("passes_all_filters") is False:
+                    continue
+                if representative_only and hyp.get("representative") is False:
+                    continue
+                seq = str(
+                    hyp.get("protein_hypothesis_sequence") or hyp.get("protein_sequence") or ""
+                ).strip().upper().rstrip("*")
+                if not seq or "*" in seq:
+                    continue
+                s_iv = _parse_int_pair_interval(hyp.get("mutation_start"), hyp.get("mutation_end"), len(seq))
+                hid = str(hyp.get("hypothesis_id") or f"{ev_id}:h{idx}")
+                pc = str(hyp.get("protein_change") or hyp.get("effect") or "")
+                acls = _infer_class_from_effect(gene, pc, ev_id)
+                records.append(
+                    SourceRecord(
+                        pipeline="Isovar",
+                        source_id=f"isovar_hyp:{hid}",
+                        sequence=seq,
+                        gene=gene,
+                        antigen_class=acls,
+                        event=ev_id or hid,
+                        genomic_variant=ev_id,
+                        protein_change=shorten_hgvsp(pc) if pc else "",
+                        sample_id=sample_id or str(data.get("sample_name") or ""),
+                        somatic_intervals=s_iv,
+                    )
+                )
+        return records
+
+    # TSV form of isovar-protein-hypotheses
+    lines, delim = _open_table_lines(p)
+    seen_hids: set[str] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        if only_passing and (row.get("passes_all_filters") or "").strip().lower() == "false":
+            continue
+        if representative_only and (row.get("representative") or "").strip().lower() == "false":
+            continue
+        hid = _first_non_na(row.get("hypothesis_id"), row.get("isovar_protein_sequence_id"), str(idx))
+        if hid in seen_hids:
+            continue
+        seq = _first_non_na(
+            row.get("protein_hypothesis_sequence"),
+            row.get("protein_sequence"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq:
+            continue
+        seen_hids.add(hid)
+        ev_id = _first_non_na(row.get("event_id"), row.get("isovar_variant"))
+        gene = _first_non_na(row.get("gene"), row.get("gene_name"), ev_id, hid)
+        s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
+        records.append(
+            SourceRecord(
+                pipeline="Isovar",
+                source_id=f"isovar_hyp:{hid}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=_infer_class_from_effect(gene, "", ev_id),
+                event=ev_id or hid,
+                genomic_variant=ev_id,
+                protein_change="",
+                sample_id=sample_id or _first_non_na(row.get("sample_name")),
+                somatic_intervals=s_iv,
+            )
+        )
+    return records
+
+
+def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load native Topiary ``ProteinFragment`` TSV (``topiary.io_protein_fragment``)."""
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        seq = _first_non_na(row.get("sequence"), row.get("amino_acids")).upper().rstrip("*")
+        if not seq or "*" in seq:
+            continue
+        fid = _first_non_na(row.get("fragment_id"), f"topiary:{idx}")
+        gene = _first_non_na(row.get("gene"), row.get("gene_name"), fid)
+        variant = _first_non_na(row.get("variant"))
+        effect = _first_non_na(row.get("effect"))
+        effect_type = _first_non_na(row.get("effect_type"))
+        src_type = _first_non_na(row.get("source_type"))
+        somatic_ivs: list[tuple[int, int]] = []
+        raw_ivs = (row.get("target_intervals") or "").strip()
+        if raw_ivs:
+            try:
+                parsed = json.loads(raw_ivs)
+                for pair in parsed:
+                    if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                        s0, e0 = int(pair[0]), int(pair[1])
+                        if 0 <= s0 < e0 <= len(seq):
+                            somatic_ivs.append((s0, e0))
+            except (ValueError, TypeError):
+                pass
+        acls = _infer_class_from_effect(gene, f"{effect_type} {effect}", variant, src_type)
+        records.append(
+            SourceRecord(
+                pipeline="Topiary",
+                source_id=fid,
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=f"{variant} ({effect})".strip() if (variant or effect) else fid,
+                genomic_variant=variant,
+                protein_change=shorten_hgvsp(effect) if effect else "",
+                sample_id=sample_id or _first_non_na(row.get("sample_name")),
+                somatic_intervals=tuple(sorted(set(somatic_ivs))),
+            )
+        )
+    return records
+
+
+def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load native Vaxrank ranked vaccine peptide CSV (``--output-csv``)."""
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        seq = _first_non_na(
+            row.get("amino_acids"),
+            row.get("mutant_amino_acids"),
+            row.get("sequence"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq:
+            continue
+        chrom = _first_non_na(row.get("chr"), row.get("contig"))
+        pos = _first_non_na(row.get("pos"), row.get("start"))
+        ref = _first_non_na(row.get("ref"))
+        alt = _first_non_na(row.get("alt"))
+        gv = _first_non_na(row.get("variant"))
+        if not gv and chrom and pos and ref and alt:
+            c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
+            gv = f"{c_norm}:{pos}:{ref}>{alt}"
+        gene = _first_non_na(row.get("gene_name"), row.get("gene"), gv, f"vaxrank_{idx}")
+        effect = _first_non_na(row.get("effect"), row.get("predicted_effect"), row.get("protein_change"))
+        s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
+        records.append(
+            SourceRecord(
+                pipeline="Vaxrank",
+                source_id=f"vaxrank:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=_infer_class_from_effect(gene, effect, gv),
+                event=f"{gv} ({effect})".strip() if (gv or effect) else gene,
+                genomic_variant=gv,
+                protein_change=shorten_hgvsp(effect) if effect else "",
+                sample_id=sample_id,
+                somatic_intervals=s_iv,
+            )
+        )
+    return records
+
+
+def load_pvacsplice_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load mutant splicing protein sequences from a ``pVACsplice`` FASTA."""
+    records: list[SourceRecord] = []
+    for header, seq in read_fasta(path):
+        sid = header.split()[0]
+        if sid.startswith("WT."):
+            continue
+        cleaned = seq.strip().upper().rstrip("*")
+        if not cleaned or "*" in cleaned:
+            continue
+        tokens = sid.split(".")
+        _, kv = _parse_kv_tokens(header)
+        gene = kv.get("gene") or (tokens[2] if len(tokens) >= 3 else sid)
+        records.append(
+            SourceRecord(
+                pipeline="pVACsplice",
+                source_id=sid if sid.startswith("pvacsplice:") else f"pvacsplice:{sid}",
+                sequence=cleaned,
+                gene=gene,
+                antigen_class=AntigenClass.NOVEL_SPLICE,
+                event=header,
+                genomic_variant=kv.get("variant", ""),
+                protein_change=kv.get("mutation") or f"splice:{gene}",
+                sample_id=sample_id,
+            )
+        )
+    return records
+
+
+def load_nfcore_epitopeprediction(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load candidate peptides/sequences from an ``nf-core/epitopeprediction`` output TSV."""
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    seen_seqs: set[str] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        seq = _first_non_na(row.get("sequence"), row.get("peptide"), row.get("Peptide")).upper().rstrip("*")
+        if not seq or "*" in seq or seq in seen_seqs:
+            continue
+        seen_seqs.add(seq)
+        gene = _first_non_na(row.get("gene"), row.get("genes"), row.get("gene_name"), f"nfcore_{idx}")
+        mut = _first_non_na(row.get("mutation"), row.get("protein_change"), row.get("variants"))
+        chrom = _first_non_na(row.get("chr"), row.get("chrom"))
+        pos = _first_non_na(row.get("pos"), row.get("start"))
+        ref = _first_non_na(row.get("ref"))
+        alt = _first_non_na(row.get("alt"))
+        if chrom and pos and ref and alt:
+            c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
+            gv = f"{c_norm}:{pos}:{ref}>{alt}"
+        else:
+            gv = _first_non_na(row.get("variant"))
+        records.append(
+            SourceRecord(
+                pipeline="nf-core/epitopeprediction",
+                source_id=f"nfcore:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=_infer_class_from_effect(gene, mut, gv),
+                event=mut or gv or gene,
+                genomic_variant=gv,
+                protein_change=shorten_hgvsp(mut) if mut.startswith("p.") else mut,
+                sample_id=sample_id,
+            )
+        )
+    return records
+
+
+def load_nextneopi(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load candidate epitopes from a ``nextNEOpi`` output TSV/CSV."""
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    seen_seqs: set[str] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        seq = _first_non_na(
+            row.get("MT Epitope Seq"),
+            row.get("MT_Epitope_Seq"),
+            row.get("mut_peptide"),
+            row.get("peptide"),
+            row.get("Peptide"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq or seq in seen_seqs:
+            continue
+        seen_seqs.add(seq)
+        gene = _first_non_na(row.get("Gene Name"), row.get("Gene_Name"), row.get("gene"), f"nextneopi_{idx}")
+        vtype = _first_non_na(row.get("Variant Type"), row.get("Variant_Type"), row.get("variant_type"))
+        mut = _first_non_na(row.get("HGVSp"), row.get("Mutation"), row.get("protein_change"))
+        chrom = _first_non_na(row.get("Chromosome"), row.get("chr"))
+        pos = _first_non_na(row.get("Start"), row.get("pos"))
+        ref = _first_non_na(row.get("Reference"), row.get("ref"))
+        alt = _first_non_na(row.get("Variant"), row.get("alt"))
+        if chrom and pos and ref and alt:
+            c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
+            gv = f"{c_norm}:{pos}:{ref}>{alt}"
+        else:
+            gv = ""
+        records.append(
+            SourceRecord(
+                pipeline="nextNEOpi",
+                source_id=f"nextneopi:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=_infer_class_from_effect(gene, f"{vtype} {mut}", gv),
+                event=f"{gene}:{vtype}:{mut}".strip(":"),
+                genomic_variant=gv,
+                protein_change=shorten_hgvsp(mut) if mut.startswith("p.") else mut,
+                sample_id=sample_id,
+            )
+        )
+    return records
+
+
+def load_snaf(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load splicing neoantigens from a ``SNAF`` T-antigen table (``T_candidates.txt`` / TSV)."""
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    seen_seqs: set[str] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        seq = _first_non_na(
+            row.get("peptide"),
+            row.get("neoantigen"),
+            row.get("Peptide"),
+            row.get("seq"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq or seq in seen_seqs:
+            continue
+        seen_seqs.add(seq)
+        uid = _first_non_na(row.get("uid"), row.get("event"), row.get("junction"))
+        gene = _first_non_na(row.get("symbol"), row.get("gene"), row.get("gene_name"), uid.split(":")[0] if uid else f"snaf_{idx}")
+        records.append(
+            SourceRecord(
+                pipeline="SNAF",
+                source_id=f"snaf:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=AntigenClass.NOVEL_SPLICE,
+                event=uid or gene,
+                genomic_variant="",
+                protein_change=f"splice:{uid}" if uid else f"splice:{gene}",
+                sample_id=sample_id,
+            )
+        )
     return records

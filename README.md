@@ -16,6 +16,26 @@ Harmonizing candidate neoantigens and tumor-specific antigens across heterogeneo
 4. **Explicit QC / artifact audit trails:** Unphased single-SNV calls superseded by a cis-phased MNV/haplotype (`unphased_single_snv`), polymorphic MHC/paralog noise (`mhc_paralog_noise`), zero-peptide proteins, and filtered-out antigen classes are logged cleanly in `audit/` rather than silently dropped.
 5. **Clean WT-vs-mutant peptide marking (`wt_lower_mut_UPPER`):** Unconstrained edit-distance alignment produces spurious single-letter matches and fake `|` gaps on frameshift/novel-splice tails (e.g. `AAp|nTpGpap|ssG|l`). `tsamerge` requires genuine homologous **>= 6-aa collinear WT anchor blocks**, preserving SNVs, cis-MNVs, short in-frame indels, and fusion junctions while marking unanchored diverged tails cleanly as all-`UPPERCASE`.
 
+## Native Pipeline Adapters
+
+| Ecosystem | CLI Flags | Native Formats |
+|---|---|---|
+| **OpenVax** | `--isovar` / `--isovar-tsv`, `--isovar-csv`, `--isovar-hypotheses`, `--topiary-fragments`, `--vaxrank-csv` | Isovar FASTA/CSV & `isovar-protein-hypotheses` JSON(`.gz`)/TSV, Topiary `ProteinFragment` TSV, Vaxrank `vaccine_peptides.csv` |
+| **Exacto** | `--exacto`, `--exacto-tsv` | Exacto FASTA & proteoform TSV (with `S*`-DNA somatic segment filtering) |
+| **pVACtools** | `--pvacseq` / `--pvacseq-epitopes-tsv`, `--pvacfuse`, `--pvacsplice` | `MT.*` FASTAs + optional RNA depth/VAF filtering & VEP alt-isoform collapsing |
+| **LENS** | `--lens` | `*.lens.base_report.tsv` (SNV, INDEL, FUSION, SPLICE, CTA, VIRAL, ERV) |
+| **Nextflow / Splicing** | `--nfcore-epitopeprediction`, `--nextneopi`, `--snaf` | `nf-core/epitopeprediction` TSV, `nextNEOpi` TSV/CSV, `SNAF` `T_candidates.txt` |
+| **Any custom pipeline** | `--fasta PIPELINE:PATH[:CLASS]` | Any protein/peptide FASTA |
+
+## Patient-Personalized Germline & WT Checks (Mark by Default)
+
+Both reference GRCh38 WT (`--wt-action`) and patient-personalized germline self-proteome (`--germline-action`) checks default to **`mark`** rather than silently dropping candidates — letting you audit germline leakage across pipelines before opting into **`filter`**:
+
+- `--germline-vcf`: germline SNV/indel VCF (`.vcf`/`.vcf.gz`; multi-million-variant WGS VCFs are automatically CDS-prefiltered before `varcode` translation)
+- `--germline-sv-vcf`: germline structural variant VCF (e.g. Manta `diploidSV.vcf.gz`, Severus, Sniffles) — translates germline-SV proteins via `varcode` and marks breakpoint/fusion overlaps
+- `--self-proteome-fasta`: pre-translated patient-normal / germline protein FASTA (zero extra dependencies)
+- `--germline-cache-fasta`: cache translated germline self proteins across runs
+
 ## Antigen Taxonomy & Filtering
 
 `tsamerge` tracks both **coarse groups** and **fine-grained classes**:
@@ -48,7 +68,9 @@ tsamerge merge \
   --pvacseq-min-rna-depth 1 --pvacseq-min-rna-vaf 0.0001 \
   --lens COLO829.lens.base_report.tsv \
   --preset mutant-only \
-  --ensembl-release 87 107 115 \
+  --ensembl-release 87 107 115 --wt-action filter \
+  --germline-vcf patient_germline.vcf.gz --germline-sv-vcf diploidSV.vcf.gz \
+  --germline-action mark --germline-cache-fasta germline_self_cache.fasta \
   --min-peptide-length 8 --max-peptide-length 15 \
   --il-indistinguishable \
   --alleles HLA-A*01:01 HLA-B*08:01 HLA-B*40:02 HLA-C*03:04 HLA-C*07:06 \
