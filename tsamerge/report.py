@@ -610,7 +610,7 @@ def generate_sample_pdf_report(
             if isinstance(dna_rna_map, dict) and dna_rna_map:
                 for label, cnt in sorted(dna_rna_map.items(), key=lambda x: (-int(x[1]), str(x[0]))):
                     rna_breakdown_rows.append([
-                        _p(f"  ↳ {label}"),
+                        _p(f"  - {label}"),
                         _p(f"{int(cnt):,}"),
                         _p("Tumor RNA BAM pileup status for DNA-only additions"),
                     ])
@@ -620,7 +620,6 @@ def generate_sample_pdf_report(
         # 5b. Pairwise Overlap Matrix (N x N shaded shared-peptide grid)
         matrix_pipes = [p for p in all_pipelines if peps_by_pipe[p] > 0][:10]
         if len(matrix_pipes) >= 2:
-            story.append(Paragraph("Pairwise shared passing peptides (diagonal = pipeline total):", body_style))
             n_m = len(matrix_pipes)
             label_w = 104.0
             cell_w = (504.0 - label_w) / n_m
@@ -657,7 +656,12 @@ def generate_sample_pdf_report(
                 m_rows.append(row_cells)
             m_tbl = Table(m_rows, colWidths=[label_w] + [cell_w] * n_m, repeatRows=1)
             m_tbl.setStyle(TableStyle(m_cmds))
-            story.append(KeepTogether([m_tbl]))
+            story.append(
+                KeepTogether([
+                    Paragraph("Pairwise shared passing peptides (diagonal = pipeline total):", body_style),
+                    m_tbl,
+                ])
+            )
             story.append(Spacer(1, 6))
 
         # 5c. Single-Pipeline Unique Findings Breakdown
@@ -745,7 +749,6 @@ def generate_sample_pdf_report(
                 src = pr.germline_self_sources[0] if pr.germline_self_sources else "germline_self"
                 germ_by_gene[(g, pls, src)] += 1
         story.append(Spacer(1, 5))
-        story.append(Paragraph("Germline self-proteome marked peptides by gene &amp; source:", body_style))
         g_rows: list[list[Any]] = [[
             _p("Gene", hdr_cell),
             _p("Pipelines", hdr_cell),
@@ -754,7 +757,12 @@ def generate_sample_pdf_report(
         ]]
         for (g, pls, src), cnt in sorted(germ_by_gene.items(), key=lambda x: (-x[1], x[0]))[:10]:
             g_rows.append([_p(g), _p(pls), _p(src), _p(f"{cnt:,}")])
-        story.append(_styled_table(g_rows, col_widths=[90, 140, 214, 60], align_right_cols={3}))
+        story.append(
+            KeepTogether([
+                Paragraph("Germline self-proteome marked peptides by gene &amp; source:", body_style),
+                _styled_table(g_rows, col_widths=[90, 140, 214, 60], align_right_cols={3}),
+            ])
+        )
 
     # 7. Top Ranked Candidate Peptides Preview
     if peptides and top_peptides > 0:
