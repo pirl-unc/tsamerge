@@ -2,13 +2,148 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 
 from .models import CanonicalProtein, MergeResult, PeptideRecord, ProvenanceEntry, SourceRecord
-from .taxonomy import AntigenFilter, pick_primary_class
+from .taxonomy import AntigenClass, AntigenFilter, pick_primary_class
 
 PIPELINE_ORDER = {"Exacto": 0, "Isovar": 1, "pVACseq": 2, "LENS": 3}
+
+DEFAULT_MIN_SEQUENCE_LENGTH = 8
+DEFAULT_MIN_SUBSTRING_LENGTH = 15
+
+_LOCUS_RE = re.compile(r"(?:chr)?([0-9XYM][0-9A-Za-z_]*)(?::|\s+g\.)(\d+)", re.IGNORECASE)
+_PREMATURE_STOP_PC_RE = re.compile(r"p\.[A-Za-z*]+\d+(?:\*|Ter)(?:\b|$)")
+_PREMATURE_STOP_EV_RE = re.compile(r"\b(?:stop_gained|prematurestop|nonsense)\b", re.IGNORECASE)
+_PLACEHOLDER_GENE_RE = re.compile(
+    r"^(?:$|UNKNOWN|UNMAPPED|NONE|CAND_\d+|ENS[GTP]\d+.*|(?:AC|AL|AP|AF|AJ|BX|CR|CT|CU|FP|KB|KI|GL)\d+\.\d+|RP\d+-[0-9A-Za-z.]+)$",
+    re.IGNORECASE,
+)
+
+
+def _extract_loci(records: Iterable[SourceRecord]) -> set[tuple[str, int]]:
+    loci: set[tuple[str, int]] = set()
+    for rec in records:
+        for text in (rec.genomic_variant, rec.event):
+            if not text:
+                continue
+            for m in _LOCUS_RE.finditer(text):
+                contig = m.group(1).upper()
+                if contig == "MT":
+                    contig = "M"
+                loci.add((contig, int(m.group(2))))
+    return loci
+
+
+def _loci_overlap(a: set[tuple[str, int]], b: set[tuple[str, int]], *, max_dist_bp: int = 3) -> bool:
+    if not a or not b:
+        return False
+    for c1, p1 in a:
+        for c2, p2 in b:
+            if c1 == c2 and abs(p1 - p2) <= max_dist_bp:
+                return True
+    return False
+
+
+def _is_placeholder_gene(gene: str) -> bool:
+    return bool(_PLACEHOLDER_GENE_RE.match(gene.strip()))
+
+
+def _extract_real_genes(records: Iterable[SourceRecord]) -> set[str]:
+    genes: set[str] = set()
+    for rec in records:
+        for part in rec.gene.split(";"):
+            for tok in part.split("--"):
+                g = tok.strip().upper()
+                if g and not _is_placeholder_gene(g):
+                    genes.add(g)
+    return genes
+
+
+def _is_premature_stop_only(rec: SourceRecord) -> bool:
+    if rec.antigen_class is AntigenClass.FRAMESHIFT:
+        return False
+    pc = (rec.protein_change or "").strip()
+    ev = (rec.event or "").strip()
+    if "fs" in pc.lower() or "frameshift" in ev.lower():
+        return False
+    return bool(_PREMATURE_STOP_PC_RE.search(pc) or _PREMATURE_STOP_EV_RE.search(ev))
+
+
+def _compatible_substring_containers(
+    seq: str,
+    sub_recs: Sequence[SourceRecord],
+    canonical_seqs: Sequence[str],
+    by_seq: dict[str, list[SourceRecord]],
+    *,
+    min_substring_length: int,
+) -> list[str]:
+    """Return canonical containers that ``seq`` may safely collapse into.
+
+    Guards against three major failure modes of naive ``seq in container`` merging:
+    1. Short-sequence / accidental cross-gene collisions (requires positive
+       genomic-locus or gene identity; placeholder-gene matching requires
+       ``len(seq) >= max(min_substring_length, 20)`` and a single target gene).
+    2. Conflicting somatic genomic coordinates (refuses collapse when both
+       sides report coordinates that do not overlap within +/-3 bp).
+    3. Premature-stop WT truncations (e.g., ``stop_gained`` / ``p.W175*``)
+       collapsing into non-stop-gained mutant proteins of the same gene.
+    """
+    raw_containers = [c for c in canonical_seqs if len(c) > len(seq) and seq in c]
+    if not raw_containers:
+        return []
+
+    sub_is_stop_only = all(_is_premature_stop_only(r) for r in sub_recs)
+    sub_loci = _extract_loci(sub_recs)
+    sub_genes = _extract_real_genes(sub_recs)
+    sub_pcs = {r.protein_change.strip().lower() for r in sub_recs if r.protein_change and r.protein_change.strip()}
+
+    strong_matches: list[str] = []
+    placeholder_matches: list[str] = []
+
+    for c in raw_containers:
+        c_recs = by_seq[c]
+        c_is_stop_only = all(_is_premature_stop_only(r) for r in c_recs)
+        if sub_is_stop_only and not c_is_stop_only:
+            continue
+
+        c_loci = _extract_loci(c_recs)
+        if sub_loci and c_loci and not _loci_overlap(sub_loci, c_loci):
+            continue
+
+        if _loci_overlap(sub_loci, c_loci):
+            strong_matches.append(c)
+            continue
+
+        c_genes = _extract_real_genes(c_recs)
+        if sub_genes and c_genes:
+            if sub_genes & c_genes:
+                c_pcs = {
+                    r.protein_change.strip().lower()
+                    for r in c_recs
+                    if r.protein_change and r.protein_change.strip()
+                }
+                if (sub_pcs and c_pcs and (sub_pcs & c_pcs)) or len(seq) >= min_substring_length:
+                    strong_matches.append(c)
+            continue
+
+        # One or both sides have only placeholder/unmapped gene identifiers
+        if len(seq) >= max(min_substring_length, 20):
+            placeholder_matches.append(c)
+
+    if strong_matches:
+        return strong_matches
+
+    if placeholder_matches:
+        # Never spray a placeholder-gene sequence across multiple unrelated real genes
+        target_gene_sets = [_extract_real_genes(by_seq[c]) for c in placeholder_matches]
+        non_empty_sets = [gs for gs in target_gene_sets if gs]
+        if not non_empty_sets or set.intersection(*non_empty_sets):
+            return placeholder_matches
+
+    return []
 
 
 def _sort_pipelines(names: Iterable[str]) -> tuple[str, ...]:
@@ -41,9 +176,11 @@ def merge_sources(
     sample_id: str,
     antigen_filter: AntigenFilter | None = None,
     collapse_substrings: bool = True,
+    min_sequence_length: int = DEFAULT_MIN_SEQUENCE_LENGTH,
+    min_substring_length: int = DEFAULT_MIN_SUBSTRING_LENGTH,
     id_prefix: str | None = None,
 ) -> MergeResult:
-    """Filter by antigen class, deduplicate exact & substring sequences, and emit provenance.
+    """Filter by antigen class & minimum length, deduplicate sequences, and emit provenance.
 
     Parameters
     ----------
@@ -57,19 +194,36 @@ def merge_sources(
     collapse_substrings : bool
         When True (default), shorter sequences that are exact substrings of a
         longer canonical protein (e.g. 71-aa LENS windows inside a full-length
-        Exacto/Isovar protein) are collapsed into the longest container(s) while
-        retaining full provenance.
+        Exacto/Isovar protein) are collapsed into compatible container(s) while
+        retaining full provenance. Substring collapse enforces strict identity
+        and mutation-compatibility guards to prevent short-sequence or
+        cross-gene/WT-truncation pollution.
+    min_sequence_length : int
+        Minimum protein/fragment length in amino acids (default: ``8``, the
+        minimum MHC Class I epitope length). Sequences shorter than this
+        threshold cannot yield any target epitope and are routed to
+        ``MergeResult.excluded_too_short`` (and recorded in provenance as
+        ``excluded_too_short``) rather than merged or predicted.
+    min_substring_length : int
+        Minimum sequence length in amino acids required for gene-matched
+        substring collapse when no shared genomic coordinate is present
+        (default: ``15``).
     id_prefix : str, optional
         Prefix for canonical protein IDs (default: ``f"{sample_id}_TSA"``).
     """
+    if min_sequence_length < 1:
+        raise ValueError("min_sequence_length must be >= 1")
     prefix = id_prefix or f"{sample_id}_TSA"
     kept: list[SourceRecord] = []
     excluded: list[SourceRecord] = []
+    excluded_too_short: list[SourceRecord] = []
     for rec in records:
-        if antigen_filter is None or antigen_filter.accepts(rec.antigen_class):
-            kept.append(rec)
-        else:
+        if antigen_filter is not None and not antigen_filter.accepts(rec.antigen_class):
             excluded.append(rec)
+        elif len(rec.sequence) < min_sequence_length:
+            excluded_too_short.append(rec)
+        else:
+            kept.append(rec)
 
     # 1. Exact sequence grouping
     by_seq: dict[str, list[SourceRecord]] = defaultdict(list)
@@ -82,15 +236,20 @@ def merge_sources(
         key=lambda s: (-len(s), -len({r.pipeline for r in by_seq[s]}), s),
     )
 
-    # 2. Substring collapsing: any shorter sequence contained inside >=1 longer canonical sequence
+    # 2. Safe substring collapsing: only collapse into identity-compatible longer containers
     canonical_seqs: list[str] = []
     substrings_by_container: dict[str, list[SourceRecord]] = defaultdict(list)
 
     for seq in unique_seqs:
         if collapse_substrings:
-            containers = [c for c in canonical_seqs if len(c) > len(seq) and seq in c]
+            containers = _compatible_substring_containers(
+                seq,
+                by_seq[seq],
+                canonical_seqs,
+                by_seq,
+                min_substring_length=min_substring_length,
+            )
             if containers:
-                # Attach provenance to every containing canonical sequence (typically 1)
                 for container in containers:
                     substrings_by_container[container].extend(by_seq[seq])
                 continue
@@ -124,16 +283,22 @@ def merge_sources(
         pipelines = _sort_pipelines(r.pipeline for r in all_members)
         mut_sum, gv_str, pc_str, raw_events = _summarize_mutations(all_members)
 
-        # Lift explicit somatic intervals from exact and collapsed substring members
+        # Lift explicit targetable/somatic intervals from exact and collapsed substring members.
+        # For non-mutant classes (CTA / viral / ERV), do not let a shorter substring window
+        # restrict a full-length canonical protein whose exact members have no sub-interval.
         lifted_intervals: list[tuple[int, int]] = []
         for rec in exact_members:
             lifted_intervals.extend(rec.somatic_intervals)
-        for rec in sub_members:
-            if rec.somatic_intervals:
-                off = seq.find(rec.sequence)
-                if off >= 0:
-                    for s0, e0 in rec.somatic_intervals:
-                        lifted_intervals.append((off + s0, off + e0))
+        lift_sub_intervals = acls.is_mutant or (
+            bool(exact_members) and all(bool(rec.somatic_intervals) for rec in exact_members)
+        )
+        if lift_sub_intervals:
+            for rec in sub_members:
+                if rec.somatic_intervals:
+                    off = seq.find(rec.sequence)
+                    if off >= 0:
+                        for s0, e0 in rec.somatic_intervals:
+                            lifted_intervals.append((off + s0, off + e0))
         somatic_intervals = tuple(sorted(set(lifted_intervals)))
 
         proteins.append(
@@ -181,11 +346,29 @@ def merge_sources(
                 )
             )
 
+    for rec in sorted(
+        excluded_too_short,
+        key=lambda r: (PIPELINE_ORDER.get(r.pipeline, 99), r.pipeline, r.source_id),
+    ):
+        provenance.append(
+            ProvenanceEntry(
+                canonical_seq_id="",
+                resolution="excluded_too_short",
+                pipeline=rec.pipeline,
+                source_id=rec.source_id,
+                gene=rec.gene,
+                antigen_class=rec.antigen_class,
+                length_aa=len(rec.sequence),
+                event=rec.event,
+            )
+        )
+
     return MergeResult(
         sample_id=sample_id,
         proteins=proteins,
         excluded_by_filter=excluded,
         provenance=provenance,
+        excluded_too_short=excluded_too_short,
     )
 
 
@@ -328,12 +511,21 @@ def collapse_alt_isoforms(
             updated_prov.append(entry)
     result.provenance = updated_prov
 
-    # Rewrite peptide canonical_protein_ids and pipeline support
+    # Rewrite peptide canonical_protein_ids and pipeline support (strictly
+    # verifying that each attributed member sequence contains pr.peptide)
     for pr in peptides:
         new_cids = tuple(dict.fromkeys(reassigned.get(cid, cid) for cid in pr.canonical_protein_ids))
         pr.canonical_protein_ids = new_cids
-        pr.pipelines = _sort_pipelines(
-            list(pr.pipelines) + [pipe for cid in new_cids if cid in by_id for pipe in by_id[cid].pipelines]
-        )
+        extra_pipes: list[str] = []
+        for cid in new_cids:
+            prot = by_id.get(cid)
+            if prot is None:
+                continue
+            members = prot.exact_members + prot.collapsed_substrings + prot.collapsed_alt_isoforms
+            if members:
+                extra_pipes.extend(m.pipeline for m in members if pr.peptide in m.sequence)
+            else:
+                extra_pipes.extend(prot.pipelines)
+        pr.pipelines = _sort_pipelines(list(pr.pipelines) + extra_pipes)
 
     return result

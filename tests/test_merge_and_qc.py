@@ -52,3 +52,149 @@ def test_qc_flags_unphased_single_snv_and_mhc_paralog_noise_without_touching_vir
     assert katna_flagged[0].flags == ["unphased_single_snv"]
     assert by_gene["HLA-DRB1"].flags == ["mhc_paralog_noise"]
     assert by_gene["HPV16"].is_clean
+
+
+def test_too_short_sequences_excluded_and_never_pollute_substring_merge(tmp_path):
+    """Regression: 1-aa premature stop 'M' (TCF23 p.S2*) and 6-aa fragments must
+    never collapse into unrelated proteins via substring matching."""
+    from tsamerge.export import export_bundle
+
+    aco2_seq = "MRDPGAAAPLSSLGLCALVLVDMRRFSYSERPIIFLSGCYFMVAVAHVAGFLLEDRAVCVERFS"
+    recs = [
+        SourceRecord("Exacto", "exacto|1", aco2_seq, "ACO2", AntigenClass.MISSENSE_SNV, genomic_variant="chr22:41524891:G>C", protein_change="p.E510Q"),
+        SourceRecord("Topiary", "top_tcf23", "M", "TCF23", AntigenClass.MISSENSE_SNV, genomic_variant="chr2 g.27149138C>G", protein_change="p.S2*", event="chr2 g.27149138C>G (p.S2*)"),
+        SourceRecord("nf-core/epitopeprediction", "nf_tcf23", "M", "ENST00000296096_mut_1", AntigenClass.MISSENSE_SNV, event="ENST00000296096:stop_gained:p.S2Ter", protein_change="p.S2Ter"),
+        SourceRecord("pVACseq", "pvacfuse:short", "MKLPVQ", "E2F3--PKD2", AntigenClass.GENE_FUSION),
+    ]
+    res = merge_sources(recs, sample_id="HCC1395")
+    assert len(res.proteins) == 1
+    assert res.proteins[0].genes == ("ACO2",)
+    assert res.proteins[0].pipelines == ("Exacto",)
+    assert len(res.excluded_too_short) == 3
+    short_prov = [e for e in res.provenance if e.resolution == "excluded_too_short"]
+    assert len(short_prov) == 3
+    assert all(e.canonical_seq_id == "" for e in short_prov)
+
+    export_bundle(res, tmp_path / "bundle", create_zip=False)
+    too_short_tsv = tmp_path / "bundle" / "audit" / "HCC1395_excluded_too_short.tsv"
+    assert too_short_tsv.is_file()
+    content = too_short_tsv.read_text()
+    assert "TCF23" in content
+    assert "MKLPVQ" in content
+
+
+def test_substring_collapse_guards_cross_gene_stop_gained_and_conflicting_loci():
+    """Verify substring collapse refuses cross-gene collisions, premature-stop WT
+    truncations, and conflicting genomic loci, while allowing HGNC renames sharing
+    the exact same genomic locus."""
+    full_seq = "MAAAAAPPPPEFFKGIRRLWKARFYGGGGQQQQRRRRSSSSTTTTLLLLWWWWYYYYCCCCDDDD"
+    sub_20 = "PEFFKGIRRLWKARFYGGGG"  # 20 aa substring of full_seq
+
+    # 1. Cross-gene collision (no shared locus) -> MUST NOT collapse
+    r_cross = merge_sources(
+        [
+            SourceRecord("Exacto", "ex1", full_seq, "GENE_A", AntigenClass.MISSENSE_SNV),
+            SourceRecord("Topiary", "top1", sub_20, "GENE_B", AntigenClass.MISSENSE_SNV),
+        ],
+        sample_id="S1",
+    )
+    assert len(r_cross.proteins) == 2
+
+    # 2. Premature-stop WT truncation in SAME gene -> MUST NOT collapse into missense
+    r_stop = merge_sources(
+        [
+            SourceRecord("Exacto", "ex1", full_seq, "STK19", AntigenClass.MISSENSE_SNV, protein_change="p.D50N"),
+            SourceRecord(
+                "nf-core/epitopeprediction",
+                "nf1",
+                sub_20,
+                "STK19",
+                AntigenClass.MISSENSE_SNV,
+                event="ENST00000685781:stop_gained:p.W175Ter",
+                protein_change="p.W175Ter",
+            ),
+        ],
+        sample_id="S1",
+    )
+    assert len(r_stop.proteins) == 2
+
+    # 3. Conflicting genomic loci in SAME gene -> MUST NOT collapse
+    r_conflict = merge_sources(
+        [
+            SourceRecord("Exacto", "ex1", full_seq, "APBB1", AntigenClass.MISSENSE_SNV, genomic_variant="chr11:6410864:C>T"),
+            SourceRecord("Topiary", "top1", sub_20, "APBB1", AntigenClass.MISSENSE_SNV, genomic_variant="chr11 g.6401001C>T"),
+        ],
+        sample_id="S1",
+    )
+    assert len(r_conflict.proteins) == 2
+
+    # 4. HGNC gene rename (BMT2 vs SAMTOR) sharing exact genomic locus -> DOES collapse
+    r_rename = merge_sources(
+        [
+            SourceRecord("Exacto", "ex1", full_seq, "BMT2", AntigenClass.MISSENSE_SNV, genomic_variant="chr7:112821985:G>T"),
+            SourceRecord("Topiary", "top1", sub_20, "SAMTOR", AntigenClass.MISSENSE_SNV, genomic_variant="chr7 g.112821985G>T"),
+        ],
+        sample_id="S1",
+    )
+    assert len(r_rename.proteins) == 1
+    assert r_rename.proteins[0].pipelines == ("Exacto", "Topiary")
+
+
+def test_peptide_level_provenance_strictly_matches_member_sequences():
+    """If a full-length protein carries two distant mutations (A and B) and Vaxrank
+    only emitted a 25-aa window around A, Vaxrank must ONLY be credited on peptides
+    spanning A — never on peptides spanning B."""
+    from tsamerge.alignment import ReferenceProteome, align_protein_to_wt
+    from tsamerge.peptides import extract_target_peptides
+
+    wt = "AAAAAAAAAA" + "CCCCPCCCC" + "GGGGGGGGGGGGGGGGGG" + "DDDDADDDD" + "TTTTTTTTTT"
+    mut = "AAAAAAAAAA" + "CCCCKCCCC" + "GGGGGGGGGGGGGGGGGG" + "DDDDVDDDD" + "TTTTTTTTTT"
+    vax_window_mut_a = "AAAAACCCCKCCCCGGGGGG"  # covers only P->K, NOT A->V
+
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"APBB1": [("ENSP1", wt)]})
+    res = merge_sources(
+        [
+            SourceRecord("Exacto", "ex1", mut, "APBB1", AntigenClass.MISSENSE_SNV, protein_change="p.P15K;p.A42V"),
+            SourceRecord("Vaxrank", "vx1", vax_window_mut_a, "APBB1", AntigenClass.MISSENSE_SNV, protein_change="p.P15K"),
+        ],
+        sample_id="HCC1395",
+    )
+    assert len(res.proteins) == 1
+    res.proteins[0].alignment = align_protein_to_wt(res.proteins[0], proteome)
+    peps = extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=9)
+    by_seq = {p.peptide: p for p in peps}
+    assert "CCCCKCCCC" in by_seq
+    assert "DDDDVDDDD" in by_seq
+    assert by_seq["CCCCKCCCC"].pipelines == ("Exacto", "Vaxrank")
+    assert by_seq["DDDDVDDDD"].pipelines == ("Exacto",)
+
+
+def test_zero_width_junction_and_cta_targetable_intervals():
+    """Zero-width boundary (10, 10) extracts only peptides strictly crossing the
+    junction; explicit targetable_intervals on CTA/viral/ERV are honored."""
+    from tsamerge.alignment import align_protein_to_wt
+    from tsamerge.peptides import extract_target_peptides
+
+    # Fusion junction between pos 9 ('A') and pos 10 ('C')
+    fus = SourceRecord(
+        "Vaxrank", "vx_fus", "AAAAAAAAAACCCCCCCCCC", "GENE1--GENE2",
+        AntigenClass.GENE_FUSION, somatic_intervals=((10, 10),),
+    )
+    res_f = merge_sources([fus], sample_id="S1")
+    res_f.proteins[0].alignment = align_protein_to_wt(res_f.proteins[0], None)
+    f_peps = {p.peptide for p in extract_target_peptides(res_f.proteins, min_length=9, max_length=9)}
+    # Must NOT include pure-left 'AAAAAAAAA' or pure-right 'CCCCCCCCC'
+    assert "AAAAAAAAA" not in f_peps
+    assert "CCCCCCCCC" not in f_peps
+    assert "AAAAAAAAC" in f_peps
+    assert "ACCCCCCCC" in f_peps
+
+    # CTA with explicit full-sequence targetable interval
+    cta = SourceRecord(
+        "Vaxrank", "vx_cta", "MPRAPKRQRCMPEEDLQSQSETQGLE", "MAGEA3",
+        AntigenClass.CTA, somatic_intervals=((0, 26),),
+    )
+    res_c = merge_sources([cta], sample_id="S1")
+    res_c.proteins[0].alignment = align_protein_to_wt(res_c.proteins[0], None)
+    c_peps = {p.peptide for p in extract_target_peptides(res_c.proteins, min_length=9, max_length=9)}
+    assert len(c_peps) == 26 - 9 + 1

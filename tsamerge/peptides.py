@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from .alignment import ReferenceProteome, annotate_peptide
-from .merge import _sort_pipelines
+from .merge import _sort_pipelines, _summarize_mutations
 from .models import CanonicalProtein, PeptideRecord
 from .taxonomy import pick_primary_class
 
@@ -117,14 +117,14 @@ def extract_target_peptides(
             raise ValueError(f"Protein {prot.seq_id} must be aligned via align_protein_to_wt before peptide extraction")
         seq = prot.sequence
         n = len(seq)
+        if n < min_length:
+            continue
         is_mut = aln.is_mut
         dels = set(aln.del_before.keys())
         fuses = set(aln.fusion_junctions.keys())
         is_self_cta = aln.mode == "cta_self"
         use_somatic = (
             restrict_to_somatic_intervals
-            and not is_self_cta
-            and prot.antigen_class.group.value == "mutant"
             and bool(prot.somatic_intervals)
         )
 
@@ -179,12 +179,35 @@ def extract_target_peptides(
         n_flank = primary.sequence[max(0, idx - flank_length):idx] if idx >= 0 and flank_length > 0 else ""
         c_flank = primary.sequence[idx + len(pep):idx + len(pep) + flank_length] if idx >= 0 and flank_length > 0 else ""
 
-        genes = tuple(dict.fromkeys(g for o in owners for g in o.genes))
-        acls = pick_primary_class(o.antigen_class for o in owners)
-        pipes = _sort_pipelines(p for o in owners for p in o.pipelines)
-        mut_sums = list(dict.fromkeys(o.mutation_summary for o in owners))
-        gvs = list(dict.fromkeys(o.genomic_variant for o in owners if o.genomic_variant != "not_reported"))
-        pcs = list(dict.fromkeys(o.protein_change for o in owners if o.protein_change != "not_reported"))
+        # Attribute peptide-level pipelines and mutation metadata strictly to
+        # SourceRecord members whose sequence actually contains `pep` (preventing
+        # a short window covering mutation A from being credited on mutation B).
+        supporting_members = [
+            m
+            for o in owners
+            for m in (o.exact_members + o.collapsed_substrings + o.collapsed_alt_isoforms)
+            if pep in m.sequence
+        ]
+        if supporting_members:
+            genes = tuple(dict.fromkeys(g for m in supporting_members for g in m.gene.split(";") if g))
+            if not genes:
+                genes = tuple(dict.fromkeys(g for o in owners for g in o.genes))
+            acls = pick_primary_class(m.antigen_class for m in supporting_members)
+            pipes = _sort_pipelines(m.pipeline for m in supporting_members)
+            mut_sum, gv_str, pc_str, raw_events = _summarize_mutations(supporting_members)
+            if not raw_events:
+                raw_events = primary.raw_pipeline_events
+        else:
+            genes = tuple(dict.fromkeys(g for o in owners for g in o.genes))
+            acls = pick_primary_class(o.antigen_class for o in owners)
+            pipes = _sort_pipelines(p for o in owners for p in o.pipelines)
+            mut_sums = list(dict.fromkeys(o.mutation_summary for o in owners))
+            gvs = list(dict.fromkeys(o.genomic_variant for o in owners if o.genomic_variant != "not_reported"))
+            pcs = list(dict.fromkeys(o.protein_change for o in owners if o.protein_change != "not_reported"))
+            mut_sum = ";".join(mut_sums[:2]) + (f";(+{len(mut_sums)-2})" if len(mut_sums) > 2 else "")
+            gv_str = ";".join(gvs[:2]) if gvs else "not_reported"
+            pc_str = ";".join(pcs[:2]) if pcs else "not_reported"
+            raw_events = primary.raw_pipeline_events
         flags = list(dict.fromkeys(f for o in owners for f in o.flags))
 
         rec = PeptideRecord(
@@ -194,10 +217,10 @@ def extract_target_peptides(
             pipelines=pipes,
             canonical_protein_ids=tuple(o.seq_id for o in owners),
             annotation=ann,
-            mutation_summary=";".join(mut_sums[:2]) + (f";(+{len(mut_sums)-2})" if len(mut_sums) > 2 else ""),
-            genomic_variant=";".join(gvs[:2]) if gvs else "not_reported",
-            protein_change=";".join(pcs[:2]) if pcs else "not_reported",
-            raw_pipeline_events=primary.raw_pipeline_events,
+            mutation_summary=mut_sum,
+            genomic_variant=gv_str,
+            protein_change=pc_str,
+            raw_pipeline_events=raw_events,
             n_flank=n_flank,
             c_flank=c_flank,
             in_canonical_wt=is_wt_hit,
