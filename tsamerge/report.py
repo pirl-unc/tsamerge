@@ -1,0 +1,680 @@
+"""Optional per-sample PDF summary report generator (powered by ReportLab).
+
+Produces a compact, self-contained vector PDF summarizing:
+- Data & tools used (input pipelines, input files, reference Ensembl releases,
+  germline inputs, HLA alleles, MHC predictors, and selection rules)
+- Per-pipeline record accounting (raw loaded, exact/substring/alt-isoform
+  resolutions, excluded too-short / class-filtered, final clean proteins &
+  passing peptides, and pipeline-unique peptides)
+- Antigen class breakdown and peptide length distribution (native vector charts)
+- Cross-pipeline intersection buckets
+- Audit & QC ledger summary (flagged artifacts, too-short sequences, canonical
+  WT subtractions, and personalized germline self-proteome hits)
+- Top-ranked candidate peptides preview with ``wt_lower_mut_UPPER`` marking
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from xml.sax.saxutils import escape
+
+from .models import MergeResult, PeptideRecord
+
+
+def _import_reportlab() -> tuple[Any, ...]:
+    try:
+        from reportlab.graphics.charts.barcharts import HorizontalBarChart, VerticalBarChart
+        from reportlab.graphics.shapes import Drawing, String
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import inch
+        from reportlab.platypus import (
+            KeepTogether,
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            Table,
+            TableStyle,
+        )
+    except ImportError as exc:
+        raise ImportError(
+            "reportlab is required for PDF report generation. "
+            "Install with `pip install 'tsamerge[report]'`."
+        ) from exc
+    return (
+        HorizontalBarChart,
+        VerticalBarChart,
+        Drawing,
+        String,
+        colors,
+        letter,
+        ParagraphStyle,
+        getSampleStyleSheet,
+        inch,
+        KeepTogether,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+
+def _best_peptide_rank_key(pr: PeptideRecord) -> tuple[float, float, int, str]:
+    """Deterministic ranking key for top-peptide preview (best MHC rank first)."""
+    best_rank = float("inf")
+    best_secondary = float("inf")
+    for k, v in pr.scores.items():
+        if v is None or isinstance(v, bool):
+            continue
+        kl = k.lower()
+        try:
+            fv = float(v)
+        except (TypeError, ValueError):
+            continue
+        if kl.endswith("_rank_el_pct") or kl.endswith("_presentation_pct"):
+            if fv < best_rank:
+                best_secondary = best_rank
+                best_rank = fv
+            elif fv < best_secondary:
+                best_secondary = fv
+    return (best_rank, best_secondary, -len(pr.pipelines), pr.peptide)
+
+
+def _format_best_score_summary(pr: PeptideRecord) -> str:
+    parts: list[str] = []
+    for k in sorted(pr.scores.keys()):
+        if k.endswith("_best_allele") and pr.scores[k]:
+            prefix = k[: -len("_best_allele")]
+            allele = str(pr.scores[k])
+            rank = pr.scores.get(f"{prefix}_rank_el_pct")
+            pres = pr.scores.get(f"{prefix}_presentation_pct")
+            if rank is not None:
+                parts.append(f"{prefix}: {float(rank):.2f}% ({allele})")
+            elif pres is not None:
+                parts.append(f"{prefix}: {float(pres):.2f}% ({allele})")
+    return "; ".join(parts) if parts else "unscored"
+
+
+def _make_horizontal_bar_chart(
+    title: str,
+    labels: list[str],
+    values: list[int],
+    *,
+    Drawing: Any,
+    HorizontalBarChart: Any,
+    String: Any,
+    colors: Any,
+    width: float = 490,
+    bar_color: Any = None,
+) -> Any:
+    """Create a crisp native vector horizontal bar chart Drawing."""
+    n = max(1, len(labels))
+    chart_h = max(72, min(210, 18 * n + 20))
+    drawing = Drawing(width, chart_h + 24)
+    drawing.add(
+        String(
+            0,
+            chart_h + 10,
+            title,
+            fontName="Helvetica-Bold",
+            fontSize=9,
+            fillColor=colors.HexColor("#1e293b"),
+        )
+    )
+    chart = HorizontalBarChart()
+    chart.x = 135
+    chart.y = 14
+    chart.height = chart_h - 18
+    chart.width = width - 165
+    # Reverse so largest/first item appears at the top
+    chart.data = [list(reversed(values))]
+    chart.categoryAxis.categoryNames = list(reversed(labels))
+    chart.categoryAxis.labels.fontName = "Helvetica"
+    chart.categoryAxis.labels.fontSize = 7.5
+    chart.categoryAxis.labels.dx = -4
+    chart.valueAxis.valueMin = 0
+    max_val = max(values) if values else 1
+    chart.valueAxis.valueMax = max(1, int(max_val * 1.15) + 1)
+    chart.valueAxis.labels.fontName = "Helvetica"
+    chart.valueAxis.labels.fontSize = 7
+    chart.bars[0].fillColor = bar_color or colors.HexColor("#0f766e")
+    chart.bars[0].strokeColor = None
+    chart.barLabelFormat = "%d"
+    chart.barLabels.nudge = 8
+    chart.barLabels.fontName = "Helvetica"
+    chart.barLabels.fontSize = 7
+    drawing.add(chart)
+    return drawing
+
+
+def _make_length_bar_chart(
+    len_counts: dict[int, int],
+    *,
+    Drawing: Any,
+    VerticalBarChart: Any,
+    String: Any,
+    colors: Any,
+    width: float = 490,
+) -> Any:
+    lengths = sorted(len_counts.keys())
+    values = [len_counts[k] for k in lengths]
+    drawing = Drawing(width, 130)
+    drawing.add(
+        String(
+            0,
+            116,
+            "Passing Peptide Length Distribution (aa)",
+            fontName="Helvetica-Bold",
+            fontSize=9,
+            fillColor=colors.HexColor("#1e293b"),
+        )
+    )
+    chart = VerticalBarChart()
+    chart.x = 34
+    chart.y = 20
+    chart.height = 86
+    chart.width = width - 54
+    chart.data = [values]
+    chart.categoryAxis.categoryNames = [f"{k}-mer" for k in lengths]
+    chart.categoryAxis.labels.fontName = "Helvetica"
+    chart.categoryAxis.labels.fontSize = 7.5
+    chart.valueAxis.valueMin = 0
+    max_val = max(values) if values else 1
+    chart.valueAxis.valueMax = max(1, int(max_val * 1.18) + 1)
+    chart.valueAxis.labels.fontName = "Helvetica"
+    chart.valueAxis.labels.fontSize = 7
+    chart.bars[0].fillColor = colors.HexColor("#2563eb")
+    chart.bars[0].strokeColor = None
+    chart.barLabelFormat = "%d"
+    chart.barLabels.nudge = 6
+    chart.barLabels.fontName = "Helvetica"
+    chart.barLabels.fontSize = 7
+    drawing.add(chart)
+    return drawing
+
+
+def generate_sample_pdf_report(
+    result: MergeResult,
+    output_path: str | Path,
+    *,
+    title: str | None = None,
+    top_peptides: int = 20,
+) -> Path:
+    """Generate a per-sample PDF summary report for a ``MergeResult``.
+
+    Parameters
+    ----------
+    result : MergeResult
+        Completed merge/alignment/scoring result for one sample.
+    output_path : str or Path
+        Destination ``.pdf`` path (parent directories created automatically).
+    title : str, optional
+        Custom report heading (defaults to ``"<sample> TSA Harmonization Report"``).
+    top_peptides : int
+        Maximum number of top-ranked candidate peptides shown in the preview
+        table (default: ``20``).
+    """
+    from . import __version__
+
+    (
+        HorizontalBarChart,
+        VerticalBarChart,
+        Drawing,
+        String,
+        colors,
+        letter,
+        ParagraphStyle,
+        getSampleStyleSheet,
+        inch,
+        KeepTogether,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    ) = _import_reportlab()
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    sample = result.sample_id
+    clean_prots = result.clean_proteins
+    flagged_prots = result.flagged_proteins
+    peptides = result.peptides
+    meta = result.metadata or {}
+
+    # Styles
+    base_styles = getSampleStyleSheet()
+    navy = colors.HexColor("#0f172a")
+    slate = colors.HexColor("#475569")
+    teal = colors.HexColor("#0f766e")
+    light_bg = colors.HexColor("#f8fafc")
+    header_bg = colors.HexColor("#1e293b")
+    border_col = colors.HexColor("#cbd5e1")
+
+    title_style = ParagraphStyle(
+        "TSATitle",
+        parent=base_styles["Heading1"],
+        fontName="Helvetica-Bold",
+        fontSize=16,
+        leading=20,
+        textColor=navy,
+        spaceAfter=2,
+    )
+    subtitle_style = ParagraphStyle(
+        "TSASubtitle",
+        parent=base_styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=11,
+        textColor=slate,
+        spaceAfter=10,
+    )
+    h2_style = ParagraphStyle(
+        "TSAH2",
+        parent=base_styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=11,
+        leading=14,
+        textColor=teal,
+        spaceBefore=10,
+        spaceAfter=5,
+    )
+    body_style = ParagraphStyle(
+        "TSABody",
+        parent=base_styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.2,
+        leading=11,
+        textColor=navy,
+        spaceAfter=4,
+    )
+    cell_style = ParagraphStyle(
+        "TSACell",
+        parent=base_styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.4,
+        leading=9.2,
+        textColor=navy,
+    )
+    mono_cell = ParagraphStyle(
+        "TSAMonoCell",
+        parent=cell_style,
+        fontName="Courier",
+        fontSize=7.0,
+        leading=8.8,
+    )
+    hdr_cell = ParagraphStyle(
+        "TSAHdrCell",
+        parent=cell_style,
+        fontName="Helvetica-Bold",
+        fontSize=7.4,
+        textColor=colors.white,
+    )
+
+    def _p(text: str, style: Any = cell_style) -> Any:
+        return Paragraph(escape(str(text)), style)
+
+    def _styled_table(
+        rows: list[list[Any]],
+        col_widths: list[float] | None = None,
+        *,
+        align_right_cols: set[int] | None = None,
+    ) -> Any:
+        tbl = Table(rows, colWidths=col_widths, repeatRows=1)
+        cmds: list[Any] = [
+            ("BACKGROUND", (0, 0), (-1, 0), header_bg),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 7.4),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, light_bg]),
+            ("GRID", (0, 0), (-1, -1), 0.35, border_col),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]
+        for col_idx in align_right_cols or set():
+            cmds.append(("ALIGN", (col_idx, 0), (col_idx, -1), "RIGHT"))
+        tbl.setStyle(TableStyle(cmds))
+        return tbl
+
+    # Collect per-pipeline statistics across provenance, exclusions, proteins, and peptides
+    raw_by_pipe: Counter[str] = Counter()
+    canon_by_pipe: Counter[str] = Counter()
+    sub_by_pipe: Counter[str] = Counter()
+    iso_by_pipe: Counter[str] = Counter()
+    short_by_pipe: Counter[str] = Counter()
+    filt_by_pipe: Counter[str] = Counter()
+    seen_prov_source: set[tuple[str, str, str]] = set()
+    for e in result.provenance:
+        key = (e.pipeline, e.source_id, e.resolution)
+        if e.resolution == "excluded_too_short":
+            short_by_pipe[e.pipeline] += 1
+            raw_by_pipe[e.pipeline] += 1
+        elif e.resolution in ("canonical", "exact_duplicate_of"):
+            canon_by_pipe[e.pipeline] += 1
+            raw_by_pipe[e.pipeline] += 1
+        elif e.resolution == "substring_of":
+            if key not in seen_prov_source:
+                sub_by_pipe[e.pipeline] += 1
+                raw_by_pipe[e.pipeline] += 1
+                seen_prov_source.add(key)
+        elif e.resolution == "alt_isoform_same_peptides":
+            if key not in seen_prov_source:
+                iso_by_pipe[e.pipeline] += 1
+                raw_by_pipe[e.pipeline] += 1
+                seen_prov_source.add(key)
+    for r in result.excluded_by_filter:
+        filt_by_pipe[r.pipeline] += 1
+        raw_by_pipe[r.pipeline] += 1
+
+    prots_by_pipe: Counter[str] = Counter()
+    for prot in clean_prots:
+        for pl in prot.pipelines:
+            prots_by_pipe[pl] += 1
+
+    peps_by_pipe: Counter[str] = Counter()
+    uniq_peps_by_pipe: Counter[str] = Counter()
+    germ_by_pipe: Counter[str] = Counter()
+    combo_counts: Counter[str] = Counter()
+    for pr in peptides:
+        pset = sorted(set(pr.pipelines))
+        combo_counts[", ".join(pset)] += 1
+        for pl in pset:
+            peps_by_pipe[pl] += 1
+            if pr.in_germline_self:
+                germ_by_pipe[pl] += 1
+        if len(pset) == 1:
+            uniq_peps_by_pipe[pset[0]] += 1
+
+    all_pipelines = sorted(
+        set(raw_by_pipe) | set(prots_by_pipe) | set(peps_by_pipe),
+        key=lambda p: (-peps_by_pipe[p], -prots_by_pipe[p], p),
+    )
+
+    n_8_11 = sum(1 for p in peptides if p.length <= 11)
+    n_12_15 = sum(1 for p in peptides if p.length >= 12)
+    n_germ = sum(1 for p in peptides if p.in_germline_self)
+    n_wt_marked = sum(1 for p in peptides if p.in_canonical_wt)
+
+    # Build Platypus story
+    story: list[Any] = []
+    heading = title or f"{sample} — Multi-Pipeline TSA Harmonization Report"
+    ts_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    story.append(Paragraph(escape(heading), title_style))
+    story.append(
+        Paragraph(
+            escape(
+                f"Sample: {sample}  |  Generated by tsamerge v{__version__}  |  {ts_str}"
+            ),
+            subtitle_style,
+        )
+    )
+
+    # 1. Executive Summary KPI Table
+    kpi_rows = [
+        [
+            _p("Clean Proteins", hdr_cell),
+            _p("Passing Peptides", hdr_cell),
+            _p("8–11 / 12–15mers", hdr_cell),
+            _p("Pipelines", hdr_cell),
+            _p("Germline Marked", hdr_cell),
+            _p("Audit Exclusions", hdr_cell),
+        ],
+        [
+            _p(f"{len(clean_prots):,}"),
+            _p(f"{len(peptides):,}"),
+            _p(f"{n_8_11:,} / {n_12_15:,}"),
+            _p(f"{len(all_pipelines)}"),
+            _p(f"{n_germ:,}"),
+            _p(
+                f"{len(flagged_prots)} flagged, {len(result.excluded_too_short)} too-short, "
+                f"{len(result.excluded_by_filter)} class-filt"
+            ),
+        ],
+    ]
+    story.append(_styled_table(kpi_rows, col_widths=[68, 72, 86, 54, 78, 146]))
+    story.append(Spacer(1, 8))
+
+    # 2. Data Used, Tools Used & Configuration
+    story.append(Paragraph("1. Data, Tools &amp; Filtering Configuration", h2_style))
+    cfg_rows: list[list[Any]] = [[_p("Parameter", hdr_cell), _p("Value", hdr_cell)]]
+    cfg_rows.append([_p("Sample ID"), _p(sample)])
+    cfg_rows.append([_p("Pipelines Included"), _p(", ".join(all_pipelines) if all_pipelines else "none")])
+
+    if meta.get("alleles"):
+        cfg_rows.append([_p("HLA Alleles"), _p(", ".join(str(a) for a in meta["alleles"]))])
+    if meta.get("predictors"):
+        cfg_rows.append([_p("MHC Predictors"), _p(", ".join(str(p) for p in meta["predictors"]))])
+    if meta.get("selection_summary"):
+        cfg_rows.append([_p("Selection Rule"), _p(str(meta["selection_summary"]))])
+    if meta.get("antigen_filter"):
+        cfg_rows.append([_p("Antigen Class Filter"), _p(str(meta["antigen_filter"]))])
+    if meta.get("ensembl_releases"):
+        rels = meta["ensembl_releases"]
+        rel_str = ", ".join(str(r) for r in rels) if isinstance(rels, (list, tuple)) else str(rels)
+        cfg_rows.append([_p("Reference Ensembl Releases"), _p(f"GRCh38 [{rel_str}]")])
+    if "wt_action" in meta or "il_indistinguishable" in meta:
+        wt_desc = f"wt_action={meta.get('wt_action', 'filter')}"
+        if meta.get("il_indistinguishable") is not None:
+            wt_desc += f"; I/L-indistinguishable={meta['il_indistinguishable']}"
+        cfg_rows.append([_p("Canonical WT Handling"), _p(wt_desc)])
+    if meta.get("germline_inputs"):
+        g_in = meta["germline_inputs"]
+        g_str = "; ".join(str(x) for x in g_in) if isinstance(g_in, (list, tuple)) else str(g_in)
+        g_act = meta.get("germline_action", "mark")
+        cfg_rows.append([_p("Personalized Germline"), _p(f"action={g_act}; sources={g_str}")])
+    if meta.get("min_peptide_length") or meta.get("max_peptide_length"):
+        cfg_rows.append([
+            _p("Peptide Length Range"),
+            _p(f"{meta.get('min_peptide_length', 8)}–{meta.get('max_peptide_length', 15)} aa"),
+        ])
+    if meta.get("input_files"):
+        in_files = meta["input_files"]
+        if isinstance(in_files, dict):
+            lines = [f"{k}: {', '.join(str(p) for p in (v if isinstance(v, (list, tuple)) else [v]))}" for k, v in in_files.items()]
+            cfg_rows.append([_p("Input Files"), _p(" | ".join(lines))])
+        elif isinstance(in_files, (list, tuple)):
+            cfg_rows.append([_p("Input Files"), _p("; ".join(str(x) for x in in_files))])
+        else:
+            cfg_rows.append([_p("Input Files"), _p(str(in_files))])
+    story.append(_styled_table(cfg_rows, col_widths=[134, 370]))
+    story.append(Spacer(1, 8))
+
+    # 3. Per-Pipeline Accounting Table + Bar Chart
+    story.append(Paragraph("2. Per-Pipeline Record &amp; Epitope Accounting", h2_style))
+    pipe_rows: list[list[Any]] = [[
+        _p("Pipeline", hdr_cell),
+        _p("Raw", hdr_cell),
+        _p("Class Filt", hdr_cell),
+        _p("Too Short", hdr_cell),
+        _p("Clean Prots", hdr_cell),
+        _p("Passing Peps", hdr_cell),
+        _p("Unique Peps", hdr_cell),
+        _p("Germline", hdr_cell),
+    ]]
+    for pl in all_pipelines:
+        pipe_rows.append([
+            _p(pl),
+            _p(f"{raw_by_pipe[pl]:,}"),
+            _p(f"{filt_by_pipe[pl]:,}"),
+            _p(f"{short_by_pipe[pl]:,}"),
+            _p(f"{prots_by_pipe[pl]:,}"),
+            _p(f"{peps_by_pipe[pl]:,}"),
+            _p(f"{uniq_peps_by_pipe[pl]:,}"),
+            _p(f"{germ_by_pipe[pl]:,}"),
+        ])
+    story.append(
+        _styled_table(
+            pipe_rows,
+            col_widths=[124, 48, 52, 52, 58, 62, 58, 50],
+            align_right_cols={1, 2, 3, 4, 5, 6, 7},
+        )
+    )
+    if all_pipelines and any(peps_by_pipe[p] > 0 for p in all_pipelines):
+        story.append(Spacer(1, 6))
+        story.append(
+            KeepTogether([
+                _make_horizontal_bar_chart(
+                    "Passing Target Peptides per Pipeline",
+                    all_pipelines,
+                    [peps_by_pipe[p] for p in all_pipelines],
+                    Drawing=Drawing,
+                    HorizontalBarChart=HorizontalBarChart,
+                    String=String,
+                    colors=colors,
+                )
+            ])
+        )
+    story.append(Spacer(1, 6))
+
+    # 4. Antigen Class Breakdown & Peptide Length Distribution
+    story.append(Paragraph("3. Antigen Class Breakdown &amp; Peptide Length Distribution", h2_style))
+    prot_cls = Counter(p.antigen_class.display_name for p in clean_prots)
+    pep_cls = Counter(p.antigen_class.display_name for p in peptides)
+    all_classes = sorted(set(prot_cls) | set(pep_cls), key=lambda c: (-pep_cls[c], -prot_cls[c], c))
+    cls_rows: list[list[Any]] = [[
+        _p("Antigen Class", hdr_cell),
+        _p("Clean Proteins", hdr_cell),
+        _p("Passing Peptides", hdr_cell),
+    ]]
+    for c in all_classes:
+        cls_rows.append([_p(c), _p(f"{prot_cls[c]:,}"), _p(f"{pep_cls[c]:,}")])
+    story.append(_styled_table(cls_rows, col_widths=[284, 110, 110], align_right_cols={1, 2}))
+
+    if peptides:
+        len_counts = dict(sorted(Counter(p.length for p in peptides).items()))
+        story.append(Spacer(1, 6))
+        story.append(
+            KeepTogether([
+                _make_length_bar_chart(
+                    len_counts,
+                    Drawing=Drawing,
+                    VerticalBarChart=VerticalBarChart,
+                    String=String,
+                    colors=colors,
+                )
+            ])
+        )
+    story.append(Spacer(1, 6))
+
+    # 5. Cross-Pipeline Intersection Buckets
+    if combo_counts and len(all_pipelines) > 1:
+        story.append(Paragraph("4. Top Cross-Pipeline Intersection Buckets", h2_style))
+        combo_rows: list[list[Any]] = [[_p("Pipeline Combination", hdr_cell), _p("Peptides", hdr_cell)]]
+        for combo, cnt in combo_counts.most_common(12):
+            combo_rows.append([_p(combo), _p(f"{cnt:,}")])
+        story.append(_styled_table(combo_rows, col_widths=[414, 90], align_right_cols={1}))
+        story.append(Spacer(1, 6))
+
+    # 6. Audit, QC & Germline Self-Proteome Summary
+    sec_num = 5 if (combo_counts and len(all_pipelines) > 1) else 4
+    story.append(Paragraph(f"{sec_num}. Audit, QC Flags &amp; Germline Self-Proteome Summary", h2_style))
+    audit_rows: list[list[Any]] = [[_p("Audit Category", hdr_cell), _p("Count", hdr_cell), _p("Notes", hdr_cell)]]
+    flag_breakdown = Counter(f for p in flagged_prots for f in p.flags)
+    audit_rows.append([
+        _p("QC-flagged artifact proteins"),
+        _p(f"{len(flagged_prots):,}"),
+        _p(", ".join(f"{k}={v}" for k, v in sorted(flag_breakdown.items())) or "none"),
+    ])
+    short_examples = ", ".join(
+        f"{r.gene}:{len(r.sequence)}aa({r.pipeline})" for r in result.excluded_too_short[:4]
+    )
+    audit_rows.append([
+        _p("Excluded too-short sequences (<min epitope len)"),
+        _p(f"{len(result.excluded_too_short):,}"),
+        _p(short_examples or "none"),
+    ])
+    audit_rows.append([
+        _p("Excluded by antigen class filter"),
+        _p(f"{len(result.excluded_by_filter):,}"),
+        _p("Recorded in audit/<sample>_excluded_by_antigen_filter.tsv"),
+    ])
+    audit_rows.append([
+        _p("Excluded zero-passing-peptide proteins"),
+        _p(f"{len(result.excluded_no_passing_peptides):,}"),
+        _p("Clean proteins yielding 0 selected peptides"),
+    ])
+    audit_rows.append([
+        _p("Canonical GRCh38 WT peptides"),
+        _p(f"{len(result.excluded_wt_peptides):,} excl / {n_wt_marked:,} marked"),
+        _p("Matched against canonical human reference proteome"),
+    ])
+    audit_rows.append([
+        _p("Personalized germline self-proteome peptides"),
+        _p(f"{len(result.excluded_germline_peptides):,} excl / {n_germ:,} marked"),
+        _p("Matched against patient germline VCF/SV or self-proteome"),
+    ])
+    story.append(_styled_table(audit_rows, col_widths=[174, 96, 234], align_right_cols={1}))
+
+    if n_germ > 0:
+        germ_by_gene: dict[tuple[str, str, str], int] = defaultdict(int)
+        for pr in peptides:
+            if pr.in_germline_self:
+                g = ";".join(pr.genes)
+                pls = ",".join(pr.pipelines)
+                src = pr.germline_self_sources[0] if pr.germline_self_sources else "germline_self"
+                germ_by_gene[(g, pls, src)] += 1
+        story.append(Spacer(1, 5))
+        story.append(Paragraph("Germline self-proteome marked peptides by gene &amp; source:", body_style))
+        g_rows: list[list[Any]] = [[
+            _p("Gene", hdr_cell),
+            _p("Pipelines", hdr_cell),
+            _p("Germline Self Source", hdr_cell),
+            _p("Peptides", hdr_cell),
+        ]]
+        for (g, pls, src), cnt in sorted(germ_by_gene.items(), key=lambda x: (-x[1], x[0]))[:10]:
+            g_rows.append([_p(g), _p(pls), _p(src), _p(f"{cnt:,}")])
+        story.append(_styled_table(g_rows, col_widths=[90, 140, 214, 60], align_right_cols={3}))
+
+    # 7. Top Ranked Candidate Peptides Preview
+    if peptides and top_peptides > 0:
+        sec_num += 1
+        story.append(Spacer(1, 6))
+        story.append(
+            Paragraph(
+                f"{sec_num}. Top {min(top_peptides, len(peptides))} Candidate Peptides Preview "
+                "(wt_lower_mut_UPPER)",
+                h2_style,
+            )
+        )
+        ranked = sorted(peptides, key=_best_peptide_rank_key)[:top_peptides]
+        pep_rows: list[list[Any]] = [[
+            _p("Peptide (wt_mut)", hdr_cell),
+            _p("Gene", hdr_cell),
+            _p("Class", hdr_cell),
+            _p("Best MHC Scores", hdr_cell),
+            _p("Pipelines", hdr_cell),
+        ]]
+        for pr in ranked:
+            marked = pr.annotation.peptide_wt_lower_mut_UPPER
+            if pr.in_germline_self:
+                marked += " [GERM]"
+            pep_rows.append([
+                _p(marked, mono_cell),
+                _p(";".join(pr.genes[:2])),
+                _p(pr.antigen_class.display_name),
+                _p(_format_best_score_summary(pr)),
+                _p(f"({len(pr.pipelines)}) " + ", ".join(pr.pipelines)),
+            ])
+        story.append(_styled_table(pep_rows, col_widths=[102, 66, 86, 140, 110]))
+
+    doc = SimpleDocTemplate(
+        str(out),
+        pagesize=letter,
+        leftMargin=0.72 * inch,
+        rightMargin=0.72 * inch,
+        topMargin=0.65 * inch,
+        bottomMargin=0.65 * inch,
+        title=heading,
+        author=f"tsamerge {__version__}",
+    )
+    doc.build(story)
+    return out

@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.5.3"
+__version__ = "0.6.0"
 
 from .adapters import (
     load_exacto_fasta,
@@ -33,6 +33,7 @@ from .models import (
 )
 from .peptides import extract_target_peptides
 from .qc import flag_artifacts
+from .report import generate_sample_pdf_report
 from .scoring import (
     AlleleScore,
     MHCflurryScorer,
@@ -80,6 +81,7 @@ __all__ = [
     "export_multi_sample_bundle",
     "extract_target_peptides",
     "flag_artifacts",
+    "generate_sample_pdf_report",
     "load_exacto_fasta",
     "load_exacto_proteoform_tsv",
     "load_generic_fasta",
