@@ -38,7 +38,7 @@ class ProvenanceEntry:
     """Maps one raw pipeline record to its canonical non-redundant protein."""
 
     canonical_seq_id: str
-    resolution: str  # "canonical" | "exact_duplicate_of" | "substring_of" | "alt_isoform_of"
+    resolution: str  # "canonical" | "exact_duplicate_of" | "substring_of" | "alt_isoform_same_peptides" | "excluded_too_short"
     pipeline: str
     source_id: str
     gene: str
@@ -140,6 +140,7 @@ class MergeResult:
     proteins: list[CanonicalProtein]
     excluded_by_filter: list[SourceRecord]
     provenance: list[ProvenanceEntry]
+    excluded_too_short: list[SourceRecord] = field(default_factory=list)
     peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_wt_peptides: list[PeptideRecord] = field(default_factory=list)

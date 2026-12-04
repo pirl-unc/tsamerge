@@ -308,6 +308,26 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
                     "event": r.event,
                 })
 
+    if result.excluded_too_short:
+        short_fields = [
+            "pipeline", "source_id", "gene", "antigen_group", "antigen_class",
+            "length_aa", "sequence", "event",
+        ]
+        with (out / "audit" / f"{sample}_excluded_too_short.tsv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=short_fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            for r in result.excluded_too_short:
+                w.writerow({
+                    "pipeline": r.pipeline,
+                    "source_id": r.source_id,
+                    "gene": r.gene,
+                    "antigen_group": r.antigen_class.group.value,
+                    "antigen_class": r.antigen_class.display_name,
+                    "length_aa": str(len(r.sequence)),
+                    "sequence": r.sequence,
+                    "event": r.event,
+                })
+
     if result.excluded_wt_peptides:
         wt_fields = ["peptide", "length", "genes", "antigen_class", "pipelines", "mutation_summary", "genomic_variant"]
         with (out / "audit" / f"{sample}_excluded_canonical_wt.tsv").open("w", newline="") as f:
@@ -374,6 +394,7 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
         "flagged_proteins": len(flagged_prots),
         "excluded_no_passing_peptides": len(result.excluded_no_passing_peptides),
         "excluded_by_filter": len(result.excluded_by_filter),
+        "excluded_too_short": len(result.excluded_too_short),
         "peptides_total": len(result.peptides),
         "peptides_8_11": sum(1 for p in result.peptides if p.length <= 11),
         "peptides_12_15": sum(1 for p in result.peptides if p.length >= 12),

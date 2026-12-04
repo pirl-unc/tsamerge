@@ -123,14 +123,32 @@ def test_load_topiary_fragments_and_vaxrank_csv(tmp_path: Path) -> None:
 
     vax_path = tmp_path / "vaccine_peptides.csv"
     vax_path.write_text(
-        "chr,pos,ref,alt,gene_name,effect,amino_acids,mutation_start,mutation_end\n"
-        "7,140753336,A,T,BRAF,p.V600E,IGDFGLATEKSRWSGSHQFEQLSGS,9,10\n"
+        "chr,pos,ref,alt,gene_name,effect,source_kind,amino_acids,targetable_intervals,mutation_start,mutation_end\n"
+        '7,140753336,A,T,BRAF,p.V600E,mutation,IGDFGLATEKSRWSGSHQFEQLSGS,"[[2, 3], [18, 19]]",9,10\n'
+        '1,200,C,T,FUSGENE,fusion,fusion,AAAAAAAAAACCCCCCCCCC,"[[10, 10]]",10,10\n'
+        ',,,,MAGEA3,cta,cta,MPRAPKRQRCMPEEDLQSQSETQGLE,"[[0, 26]]",,\n'
     )
     vrecs = load_vaxrank_csv(vax_path, sample_id="COLO829")
-    assert len(vrecs) == 1
+    assert len(vrecs) == 3
     assert vrecs[0].pipeline == "Vaxrank"
     assert vrecs[0].genomic_variant == "chr7:140753336:A>T"
-    assert vrecs[0].somatic_intervals == ((9, 10),)
+    # Prefers multi-interval targetable_intervals over single mutation_start/end
+    assert vrecs[0].somatic_intervals == ((2, 3), (18, 19))
+    # Preserves zero-width fusion/deletion junction boundary
+    assert vrecs[1].somatic_intervals == ((10, 10),)
+    # Preserves whole-sequence CTA targetable interval
+    assert vrecs[2].antigen_class == AntigenClass.CTA
+    assert vrecs[2].somatic_intervals == ((0, 26),)
+
+    # Float-formatted pandas integer indices in Isovar CSV ('5.0', '6.0')
+    iso_float = tmp_path / "isovar_float.csv"
+    iso_float.write_text(
+        "chr,pos,ref,alt,gene,protein_sequence,protein_sequence_mutation_start_idx,protein_sequence_mutation_end_idx,passes_all_filters,effect\n"
+        "7,140753336,A,T,BRAF,GLATEKSRWSG,5.0,6.0,True,p.V600E\n"
+    )
+    f_recs = load_isovar_csv(iso_float, sample_id="COLO829")
+    assert len(f_recs) == 1
+    assert f_recs[0].somatic_intervals == ((5, 6),)
 
 
 def test_load_pvacsplice_nfcore_nextneopi_snaf(tmp_path: Path) -> None:

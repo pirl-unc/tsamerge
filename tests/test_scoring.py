@@ -375,3 +375,55 @@ def test_export_multi_sample_bundle(tmp_path: Path) -> None:
     assert "**HCC1395**" in readme
     assert (out_dir / "COLO829_clean_nonredundant_proteins.fasta").exists()
     assert (out_dir / "HCC1395_clean_nonredundant_proteins.fasta").exists()
+
+
+def test_short_peptides_below_min_length_are_never_predicted_or_passed() -> None:
+    """Sequences shorter than min_length (e.g., 1-aa 'M' or 5-mer) must never be
+    sent to MHC predictors and must never pass selection."""
+    from tsamerge.models import PeptideAnnotation, PeptideRecord
+
+    def _mk_pep(seq: str) -> PeptideRecord:
+        return PeptideRecord(
+            peptide=seq,
+            genes=("TCF23",),
+            antigen_class=AntigenClass.MISSENSE_SNV,
+            pipelines=("Topiary",),
+            canonical_protein_ids=("S1_TSA_0001",),
+            annotation=PeptideAnnotation(seq, f"1-{len(seq)}", len(seq), f"1-{len(seq)}", "not_aligned", seq),
+            mutation_summary="p.S2*",
+            genomic_variant="chr2:27149138:C>G",
+            protein_change="p.S2*",
+            raw_pipeline_events="",
+        )
+
+    fake_nm = _FakeMHCToolsPredictor([
+        _FakePeptideResult(
+            "AALAEAATL",
+            [_FakePred("pMHC_presentation", "HLA-C*03:04", value=None, score=0.75, percentile_rank=0.085)],
+        )
+    ])
+    scorer = MHCToolsScorer(fake_nm, name="netmhcpan", min_length=8, max_length=15)
+
+    # 1. Mixed valid 9-mer + too-short 1-mer & 5-mer
+    kept, excl, _ = score_and_filter_peptides(
+        [_mk_pep("M"), _mk_pep("MKLPQ"), _mk_pep("AALAEAATL")],
+        alleles=["HLA-C*03:04"],
+        scorers=[scorer],
+    )
+    assert fake_nm.last_peptides == ["AALAEAATL"]
+    assert [p.peptide for p in kept] == ["AALAEAATL"]
+    assert [p.peptide for p in excl] == ["M", "MKLPQ"]
+    assert all(p.scores["pass_selection"] is False for p in excl)
+    assert all("too_short_for_prediction" in p.flags for p in excl)
+
+    # 2. ONLY too-short peptides -> predictor must not even be called, and none may pass
+    fake_nm.last_peptides = []
+    kept2, excl2, rows2 = score_and_filter_peptides(
+        [_mk_pep("M"), _mk_pep("MKLPQ")],
+        alleles=["HLA-C*03:04"],
+        scorers=[scorer],
+    )
+    assert fake_nm.last_peptides == []
+    assert kept2 == []
+    assert [p.peptide for p in excl2] == ["M", "MKLPQ"]
+    assert rows2 == []

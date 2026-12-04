@@ -708,14 +708,38 @@ def _parse_int_pair_interval(start_val: str | int | None, end_val: str | int | N
     if start_val is None or end_val is None or str(start_val).strip() == "" or str(end_val).strip() == "":
         return ()
     try:
-        s0, e0 = int(start_val), int(end_val)
+        f_s, f_e = float(start_val), float(end_val)
+        if not (f_s.is_integer() and f_e.is_integer()):
+            return ()
+        s0, e0 = int(f_s), int(f_e)
     except (TypeError, ValueError):
         return ()
     if 0 <= s0 < e0 <= seq_len:
         return ((s0, e0),)
-    if 0 <= s0 == e0 <= seq_len:
-        return ((max(0, s0 - 1), min(seq_len, s0 + 1)),)
+    if 0 < s0 == e0 < seq_len:
+        return ((s0, e0),)
     return ()
+
+
+def _parse_json_intervals(raw: str | None, seq_len: int) -> tuple[tuple[int, int], ...]:
+    text = (raw or "").strip()
+    if not text:
+        return ()
+    try:
+        parsed = json.loads(text)
+    except (ValueError, TypeError):
+        return ()
+    ivs: list[tuple[int, int]] = []
+    if isinstance(parsed, list):
+        for pair in parsed:
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                try:
+                    s0, e0 = int(pair[0]), int(pair[1])
+                except (TypeError, ValueError):
+                    continue
+                if (0 <= s0 < e0 <= seq_len) or (0 < s0 == e0 < seq_len):
+                    ivs.append((s0, e0))
+    return tuple(sorted(set(ivs)))
 
 
 def _open_table_lines(path: Path) -> tuple[list[str], str]:
@@ -912,18 +936,7 @@ def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[Sou
         effect = _first_non_na(row.get("effect"))
         effect_type = _first_non_na(row.get("effect_type"))
         src_type = _first_non_na(row.get("source_type"))
-        somatic_ivs: list[tuple[int, int]] = []
-        raw_ivs = (row.get("target_intervals") or "").strip()
-        if raw_ivs:
-            try:
-                parsed = json.loads(raw_ivs)
-                for pair in parsed:
-                    if isinstance(pair, (list, tuple)) and len(pair) == 2:
-                        s0, e0 = int(pair[0]), int(pair[1])
-                        if 0 <= s0 < e0 <= len(seq):
-                            somatic_ivs.append((s0, e0))
-            except (ValueError, TypeError):
-                pass
+        somatic_ivs = _parse_json_intervals(row.get("target_intervals"), len(seq))
         acls = _infer_class_from_effect(gene, f"{effect_type} {effect}", variant, src_type)
         records.append(
             SourceRecord(
@@ -936,7 +949,7 @@ def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[Sou
                 genomic_variant=variant,
                 protein_change=shorten_hgvsp(effect) if effect else "",
                 sample_id=sample_id or _first_non_na(row.get("sample_name")),
-                somatic_intervals=tuple(sorted(set(somatic_ivs))),
+                somatic_intervals=somatic_ivs,
             )
         )
     return records
@@ -967,19 +980,9 @@ def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRec
         gene = _first_non_na(row.get("gene_name"), row.get("gene"), gv, f"vaxrank_{idx}")
         effect = _first_non_na(row.get("effect"), row.get("predicted_effect"), row.get("protein_change"), row.get("variant_types"))
         src_kind = _first_non_na(row.get("source_kind"), row.get("coding_context"))
-        s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
-        if not s_iv and (row.get("targetable_intervals") or "").strip():
-            try:
-                parsed = json.loads(row["targetable_intervals"])
-                ivs = [
-                    (int(pair[0]), int(pair[1]))
-                    for pair in parsed
-                    if isinstance(pair, (list, tuple)) and len(pair) == 2 and 0 <= int(pair[0]) < int(pair[1]) <= len(seq)
-                ]
-                if ivs:
-                    s_iv = tuple(sorted(set(ivs)))
-            except (ValueError, TypeError):
-                pass
+        s_iv = _parse_json_intervals(row.get("targetable_intervals"), len(seq))
+        if not s_iv:
+            s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
         records.append(
             SourceRecord(
                 pipeline="Vaxrank",

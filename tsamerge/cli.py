@@ -104,30 +104,46 @@ def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
 def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
     scorers: list[PeptideScorer] = []
     seen_names: set[str] = set()
+    min_len = getattr(args, "min_peptide_length", 8)
+    max_len = getattr(args, "max_peptide_length", 15)
 
     for pred_name in _split_csv_arg(args.predictor) or []:
         pl = pred_name.lower()
         if "netmhcpan" in pl:
-            sc = NetMHCpanScorer(binary=args.netmhcpan_bin, predictor_class=pred_name)
+            sc = NetMHCpanScorer(
+                binary=args.netmhcpan_bin,
+                predictor_class=pred_name,
+                min_length=min_len,
+                max_length=max_len,
+            )
         elif pl == "mhcflurry":
             sc = MHCflurryScorer(
                 use_flanks=args.mhcflurry_use_flanks,
                 models_path=args.mhcflurry_models_path,
+                min_length=min_len,
+                max_length=max_len,
             )
         else:
-            sc = MHCToolsScorer.from_name(pred_name, use_flanks=args.mhcflurry_use_flanks)
+            sc = MHCToolsScorer.from_name(
+                pred_name,
+                use_flanks=args.mhcflurry_use_flanks,
+                min_length=min_len,
+                max_length=max_len,
+            )
         if sc.name not in seen_names:
             scorers.append(sc)
             seen_names.add(sc.name)
 
     if (args.score_netmhcpan or args.netmhcpan_bin) and "netmhcpan" not in seen_names:
-        scorers.append(NetMHCpanScorer(binary=args.netmhcpan_bin))
+        scorers.append(NetMHCpanScorer(binary=args.netmhcpan_bin, min_length=min_len, max_length=max_len))
         seen_names.add("netmhcpan")
     if (args.score_mhcflurry or args.mhcflurry_models_path) and "mhcflurry" not in seen_names:
         scorers.append(
             MHCflurryScorer(
                 use_flanks=args.mhcflurry_use_flanks,
                 models_path=args.mhcflurry_models_path,
+                min_length=min_len,
+                max_length=max_len,
             )
         )
         seen_names.add("mhcflurry")
@@ -238,6 +254,8 @@ def make_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("score", help="Rescore a standalone peptide FASTA/TSV/list with NetMHCpan and/or MHCflurry")
     s.add_argument("--peptides", required=True, help="Input peptides file (.fasta/.fa, .tsv with 'peptide' column, or 1 peptide/line)")
     s.add_argument("--output-tsv", required=True, help="Output scored peptides TSV")
+    s.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length to predict (default: 8)")
+    s.add_argument("--max-peptide-length", type=int, default=15, help="Maximum peptide length to predict (default: 15)")
     _add_scoring_args(s)
     return parser
 
@@ -315,6 +333,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         sample_id=args.sample_id,
         antigen_filter=antigen_filter,
         collapse_substrings=not args.no_collapse_substrings,
+        min_sequence_length=args.min_peptide_length,
     )
     if not args.no_qc_flags:
         flag_artifacts(result.proteins)
@@ -385,6 +404,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
                 score_cache=args.score_cache,
                 netmhcpan_prefix=args.netmhcpan_prefix,
                 mhcflurry_prefix=args.mhcflurry_prefix,
+                min_length=args.min_peptide_length,
+                max_length=args.max_peptide_length,
             )
             result.peptides = kept_peps
             result.excluded_peptides = excl_peps
@@ -428,6 +449,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     print(
         f"Exported {len(result.clean_proteins)} clean proteins "
         f"({len(result.flagged_proteins)} flagged, {len(result.excluded_by_filter)} filtered by class, "
+        f"{len(result.excluded_too_short)} too-short, "
         f"{len(result.excluded_no_passing_peptides)} zero-peptide, "
         f"{len(result.peptides)} peptides) -> {out}"
     )
@@ -512,6 +534,8 @@ def _cmd_score(args: argparse.Namespace) -> int:
         score_cache=args.score_cache,
         netmhcpan_prefix=args.netmhcpan_prefix,
         mhcflurry_prefix=args.mhcflurry_prefix,
+        min_length=args.min_peptide_length,
+        max_length=args.max_peptide_length,
     )
 
     out_path = Path(args.output_tsv)

@@ -508,8 +508,15 @@ def score_and_filter_peptides(
     score_cache: str | Path | None = None,
     netmhcpan_prefix: str = "netmhcpan",
     mhcflurry_prefix: str = "mhcflurry",
+    min_length: int | None = None,
+    max_length: int | None = None,
 ) -> tuple[list[PeptideRecord], list[PeptideRecord], list[AlleleScore]]:
     """Score peptides across ``alleles`` with one or more scorers and apply selection criteria.
+
+    Peptides shorter than ``min_length`` (or longer than ``max_length``) are
+    never passed to MHC predictors; they are flagged
+    (``too_short_for_prediction`` / ``too_long_for_prediction``) with
+    ``pass_selection=False`` and excluded when ``criteria.filter_passing=True``.
 
     Attaches allele-consistent summary fields directly onto each ``PeptideRecord.scores``:
     - NetMHCpan: ``{netmhcpan_prefix}_best_allele``, ``{netmhcpan_prefix}_rank_el_pct``,
@@ -526,9 +533,20 @@ def score_and_filter_peptides(
         return list(peptides), [], []
 
     crit = criteria or SelectionCriteria()
+    eff_min_length = (
+        min_length
+        if min_length is not None
+        else min((getattr(s, "min_length", 8) for s in scorers), default=8)
+    )
+    eff_max_length = (
+        max_length
+        if max_length is not None
+        else max((getattr(s, "max_length", 15) for s in scorers), default=15)
+    )
     norm_alleles = [normalize_hla_allele(a) for a in alleles]
-    unique_peps = sorted({p.peptide for p in peptides})
-    flanks = {p.peptide: (p.n_flank, p.c_flank) for p in peptides if p.n_flank or p.c_flank}
+    scorable = [p for p in peptides if eff_min_length <= p.length <= eff_max_length]
+    unique_peps = sorted({p.peptide for p in scorable})
+    flanks = {p.peptide: (p.n_flank, p.c_flank) for p in scorable if p.n_flank or p.c_flank}
 
     # Load optional score cache keyed by (predictor, peptide, allele)
     cache_map: dict[tuple[str, str, str], AlleleScore] = {}
@@ -589,6 +607,18 @@ def score_and_filter_peptides(
     for pr in peptides:
         pep = pr.peptide
         scores: dict[str, Any] = dict(pr.scores)
+
+        if pr.length < eff_min_length or pr.length > eff_max_length:
+            len_flag = "too_short_for_prediction" if pr.length < eff_min_length else "too_long_for_prediction"
+            if len_flag not in pr.flags:
+                pr.flags.append(len_flag)
+            scores["pass_selection"] = False
+            pr.scores = scores
+            if not crit.filter_passing:
+                kept.append(pr)
+            else:
+                excluded.append(pr)
+            continue
 
         nm_best = _best_netmhcpan_row(by_predictor_pep[nm_key].get(pep, [])) if nm_key else None
         mf_best = _best_mhcflurry_row(by_predictor_pep[mf_key].get(pep, [])) if mf_key else None
