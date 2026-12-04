@@ -141,13 +141,16 @@ class GermlineSelfContext:
         only_passing: bool = True,
         translate_vcf_effects: bool = True,
         genome_fasta: str | Path | None = None,
+        cache_fasta: str | Path | None = None,
     ) -> "GermlineSelfContext":
         """Build a ``GermlineSelfContext`` from germline VCFs, germline SV VCFs, and normal FASTAs.
 
         Delegates coding variant & structural variant protein translation to ``varcode``
         when ``translate_vcf_effects=True`` and ``ensembl_release`` is provided. Always
         parses exact germline variant coordinates, germline SV intervals/breakpoints, and
-        ``self_proteome_fastas`` cleanly even without ``varcode``.
+        ``self_proteome_fastas`` cleanly even without ``varcode``. If ``cache_fasta``
+        is provided and exists, translated VCF self sequences are loaded from it instead
+        of re-running ``varcode``; otherwise newly translated sequences are written there.
         """
         ctx = cls()
 
@@ -167,8 +170,15 @@ class GermlineSelfContext:
             ctx.sources.append(f"{'germline_sv_vcf' if is_sv_file else 'germline_vcf'}:{vpath.name}")
             _parse_vcf_keys_and_svs(vpath, ctx, only_passing=only_passing, treat_as_sv=is_sv_file)
 
-        # 3. Translate coding germline small variants & germline SVs via varcode (if requested)
-        if translate_vcf_effects and all_vcfs and ensembl_release is not None:
+        # 3. Translate coding germline small variants & germline SVs via varcode (with optional FASTA cache)
+        cache_path = Path(cache_fasta) if cache_fasta is not None else None
+        if cache_path is not None and cache_path.is_file():
+            for hdr, seq in read_fasta(cache_path):
+                cleaned = seq.strip().upper().rstrip("*")
+                if cleaned:
+                    ctx.self_sequences.append((hdr.split()[0], cleaned))
+        elif translate_vcf_effects and all_vcfs and ensembl_release is not None:
+            n_before = len(ctx.self_sequences)
             _translate_vcfs_with_varcode(
                 all_vcfs,
                 ctx,
@@ -176,6 +186,11 @@ class GermlineSelfContext:
                 only_passing=only_passing,
                 genome_fasta=genome_fasta,
             )
+            if cache_path is not None:
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                with cache_path.open("w") as handle:
+                    for lbl, seq in ctx.self_sequences[n_before:]:
+                        handle.write(f">{lbl}\n{seq}\n")
 
         return ctx
 
@@ -280,12 +295,15 @@ def _translate_vcfs_with_varcode(
             load_kwargs["genome_fasta"] = str(genome_fasta)
         vc = varcode.load_vcf(str(vpath), **load_kwargs)
 
-        # Populate overlapping gene names onto parsed GermlineSV records
+        # Populate overlapping gene names onto parsed GermlineSV records (skip decoy/unplaced contigs)
         for v in vc:
             if type(v).__name__ == "StructuralVariant":
-                c = _norm_contig(str(v.contig))
-                gnames = [g for g in (getattr(v, "gene_names", None) or []) if g]
+                try:
+                    gnames = [g for g in (getattr(v, "gene_names", None) or []) if g]
+                except Exception:
+                    continue
                 if gnames:
+                    c = _norm_contig(str(v.contig))
                     sv_genes_by_key[(c, int(v.start))].update(gnames)
 
         effs = vc.effects().drop_silent_and_noncoding()

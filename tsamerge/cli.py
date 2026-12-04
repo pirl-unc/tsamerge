@@ -201,6 +201,7 @@ def make_parser() -> argparse.ArgumentParser:
         help="How to handle germline/self-proteome matches: 'mark' (default, annotate without dropping) or 'filter' (exclude & log in audit/)",
     )
     germ.add_argument("--germline-sv-pad-bp", type=int, default=1000, help="Breakpoint padding (bp) for germline SV overlap marking (default: 1000)")
+    germ.add_argument("--germline-cache-fasta", default=None, help="Optional FASTA path to cache translated germline self protein sequences across runs")
     germ.add_argument("--no-germline-translate", action="store_true", help="Skip varcode protein translation of germline VCFs (coordinate/SV-overlap checks only)")
     m.add_argument("--extract-peptides", action="store_true", help="Extract target peptides (default 8-15mers)")
     m.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length (default: 8)")
@@ -299,6 +300,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             self_proteome_fastas=args.self_proteome_fasta,
             ensembl_release=max(ensembl_releases) if ensembl_releases else None,
             translate_vcf_effects=not args.no_germline_translate,
+            cache_fasta=args.germline_cache_fasta,
         )
         if has_germline_inputs
         else None
