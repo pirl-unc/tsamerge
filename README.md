@@ -20,11 +20,11 @@ Harmonizing candidate neoantigens and tumor-specific antigens across heterogeneo
 
 | Ecosystem | CLI Flags | Native Formats |
 |---|---|---|
-| **OpenVax** | `--isovar` / `--isovar-tsv`, `--isovar-csv`, `--isovar-hypotheses`, `--topiary-fragments`, `--vaxrank-csv` | Isovar FASTA/CSV & `isovar-protein-hypotheses` JSON(`.gz`)/TSV, Topiary `ProteinFragment` TSV, Vaxrank `vaccine_peptides.csv` |
-| **Exacto** | `--exacto`, `--exacto-tsv` | Exacto FASTA & proteoform TSV (with `S*`-DNA somatic segment filtering) |
-| **pVACtools** | `--pvacseq` / `--pvacseq-epitopes-tsv`, `--pvacfuse`, `--pvacsplice` | `MT.*` FASTAs + optional RNA depth/VAF filtering & VEP alt-isoform collapsing |
-| **LENS** | `--lens` | `*.lens.base_report.tsv` (SNV, INDEL, FUSION, SPLICE, CTA, VIRAL, ERV) |
-| **Nextflow / Splicing** | `--nfcore-epitopeprediction`, `--nextneopi`, `--snaf` | `nf-core/epitopeprediction` TSV, `nextNEOpi` TSV/CSV, `SNAF` `T_candidates.txt` |
+| **OpenVax** ([Isovar](https://github.com/openvax/isovar), [Topiary](https://github.com/openvax/topiary), [Vaxrank](https://github.com/openvax/vaxrank)) | `--isovar` / `--isovar-tsv`, `--isovar-csv`, `--isovar-hypotheses`, `--topiary-fragments`, `--vaxrank-csv` | Isovar FASTA/CSV & `isovar-protein-hypotheses` JSON(`.gz`)/TSV, Topiary `ProteinFragment` TSV, Vaxrank `vaccine_peptides.csv` |
+| [**Exacto**](https://github.com/pirl-unc/exacto) | `--exacto`, `--exacto-tsv` | Exacto FASTA & proteoform TSV (with `S*`-DNA somatic segment filtering) |
+| [**pVACtools**](https://github.com/griffithlab/pVACtools) | `--pvacseq` / `--pvacseq-epitopes-tsv`, `--pvacfuse`, `--pvacsplice` | `MT.*` FASTAs + optional RNA depth/VAF filtering & VEP alt-isoform collapsing |
+| [**LENS**](https://github.com/pirl-unc/lens) | `--lens` | `*.lens.base_report.tsv` (SNV, INDEL, FUSION, SPLICE, CTA, VIRAL, ERV) |
+| **Nextflow / Splicing** ([nf-core/epitopeprediction](https://nf-co.re/epitopeprediction), [nextNEOpi](https://github.com/icbi-lab/nextNEOpi), [SNAF](https://github.com/frankligy/SNAF)) | `--nfcore-epitopeprediction`, `--nextneopi`, `--snaf` | `nf-core/epitopeprediction` TSV, `nextNEOpi` TSV/CSV, `SNAF` `T_candidates.txt` |
 | **Any custom pipeline** | `--fasta PIPELINE:PATH[:CLASS]` | Any protein/peptide FASTA |
 
 ## Patient-Personalized Germline & WT Checks (Mark by Default)

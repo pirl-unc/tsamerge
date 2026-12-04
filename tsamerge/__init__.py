@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 from .adapters import (
     load_exacto_fasta,
