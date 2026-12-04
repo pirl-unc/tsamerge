@@ -203,9 +203,11 @@
         <h1>One Clean Antigen List From Multiple Pipelines</h1>
         <p>
           <strong>tsamerge</strong> combines tumor-specific antigen predictions across
-          <strong>Isovar</strong>, <strong>Exacto</strong>, <strong>pVACseq / pVACfuse</strong>,
-          <strong>LENS</strong>, and custom FASTAs into a single non-redundant protein search database
-          and MHC-scored 8–15mer peptide target list — with exact mutant-residue marking and full
+          <strong>Isovar / Topiary / Vaxrank</strong>, <strong>Exacto</strong>,
+          <strong>pVACseq / pVACfuse / pVACsplice</strong>, <strong>LENS</strong>,
+          <strong>nf-core/epitopeprediction</strong>, <strong>nextNEOpi</strong>, <strong>SNAF</strong>,
+          and custom FASTAs into a single non-redundant protein search database and MHC-scored 8–15mer peptide
+          target list — with patient-personalized germline marking, exact mutant-residue marking, and full
           provenance audit trails.
         </p>
         <div class="cta-row">
@@ -230,11 +232,11 @@
       <div class="grid">
         <div class="card">
           <h3>Multi-Pipeline Normalization</h3>
-          <p>Strips Exacto trailing <code>*</code> stop codons, normalizes LENS bracketed alleles (<code>C&gt;[T]</code>), loads paired Isovar <code>.proteins.tsv</code>, filters pVACseq by tumor RNA depth/VAF, and collapses redundant VEP alternate isoforms via greedy set-cover.</p>
+          <p>Native adapters for Isovar (FASTA/CSV/hypotheses), Topiary, Vaxrank, Exacto, pVACseq/pVACfuse/pVACsplice, LENS, nf-core/epitopeprediction, nextNEOpi, and SNAF — plus RNA depth/VAF filtering and VEP alt-isoform collapsing.</p>
         </div>
         <div class="card">
-          <h3>Granular TSA Selection</h3>
-          <p>Select coarse groups (<code>mutant</code>, <code>cta</code>, <code>viral</code>, <code>erv</code>) or fine-grained classes (SNV, cis-MNV, indel, frameshift, fusion, splice, mitochondrial, ncORF) with class-aware canonical WT subtraction.</p>
+          <h3>Patient Germline &amp; WT Marking</h3>
+          <p>Checks canonical GRCh38 WT proteomes and patient-specific germline VCFs, germline SVs (Manta/Severus), and normal FASTAs via <code>varcode</code>. Marks matches by default (<code>--germline-action mark</code>, <code>--wt-action mark</code>) so germline leakage is visible rather than silently hidden.</p>
         </div>
         <div class="card">
           <h3>Uniform mhctools Rescoring</h3>
@@ -242,7 +244,7 @@
         </div>
         <div class="card">
           <h3>Strict Audit Trails</h3>
-          <p>Nothing is silently dropped: MHC/paralog noise, superseded unphased single-SNVs, zero-peptide proteins, filtered classes, and exact/substring/alt-isoform mappings are logged in <code>audit/</code> alongside <code>SHA256SUMS.txt</code>.</p>
+          <p>Nothing is silently dropped: MHC/paralog noise, superseded unphased single-SNVs, germline self matches, zero-peptide proteins, filtered classes, and exact/substring/alt-isoform mappings are logged in <code>audit/</code> alongside <code>SHA256SUMS.txt</code>.</p>
         </div>
       </div>
     </section>
@@ -320,7 +322,9 @@ pip install -e ".[all]"   # includes pyensembl, mhctools, mhcflurry</code></pre>
   --pvacseq-min-rna-depth 1 --pvacseq-min-rna-vaf 0.0001 \
   --lens COLO829.lens.base_report.tsv \
   --preset mutant-only \
-  --ensembl-release 87 107 115 \
+  --ensembl-release 87 107 115 --wt-action filter \
+  --germline-vcf patient_germline.vcf.gz --germline-sv-vcf diploidSV.vcf.gz \
+  --germline-action mark --germline-cache-fasta germline_self_cache.fasta \
   --min-peptide-length 8 --max-peptide-length 15 \
   --il-indistinguishable \
   --alleles HLA-A*01:01 HLA-B*08:01 HLA-B*40:02 HLA-C*03:04 HLA-C*07:06 \

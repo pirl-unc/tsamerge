@@ -18,8 +18,11 @@ into ``audit/<sample>_excluded_germline_self.tsv``.
 
 from __future__ import annotations
 
+import bisect
 import gzip
 import re
+import sqlite3
+import tempfile
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -264,6 +267,76 @@ def _parse_vcf_keys_and_svs(
                     ctx.variant_keys[key] = f"germline_vcf:{vcf_path.name}:chr{contig}:{pos}:{ref.upper()}>{alt.upper()}"
 
 
+def _prefilter_vcf_to_cds(
+    vcf_path: Path,
+    genome: object,
+    *,
+    out_path: Path,
+    only_passing: bool = True,
+    pad_bp: int = 10,
+) -> bool:
+    """Fast O(log N) bulk SQLite CDS pre-filter so multi-million-variant WGS VCFs translate quickly.
+
+    Returns True if pre-filtering was applied, False if the genome DB could not be queried.
+    """
+    db = getattr(genome, "db", None)
+    db_path = getattr(db, "local_db_path", None)
+    if not db_path or not Path(db_path).is_file():
+        return False
+
+    conn = sqlite3.connect(db_path)
+    raw_cds: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    try:
+        for seqname, start, end in conn.execute("SELECT seqname, start, end FROM cds"):
+            raw_cds[_norm_contig(str(seqname))].append((int(start) - pad_bp, int(end) + pad_bp))
+    finally:
+        conn.close()
+
+    cds_starts: dict[str, list[int]] = {}
+    cds_ends: dict[str, list[int]] = {}
+    for contig, ivs in raw_cds.items():
+        ivs.sort()
+        merged: list[tuple[int, int]] = []
+        for s, e in ivs:
+            if merged and s <= merged[-1][1] + 1:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+            else:
+                merged.append((s, e))
+        cds_starts[contig] = [x[0] for x in merged]
+        cds_ends[contig] = [x[1] for x in merged]
+
+    def _in_cds(contig: str, pos: int) -> bool:
+        starts = cds_starts.get(contig)
+        if not starts:
+            return False
+        i = bisect.bisect_right(starts, pos) - 1
+        return i >= 0 and pos <= cds_ends[contig][i]
+
+    with _open_text(vcf_path) as fin, out_path.open("w", encoding="utf-8") as fout:
+        for line in fin:
+            if line.startswith("#"):
+                fout.write(line)
+                continue
+            parts = line.split("\t", 8)
+            if len(parts) < 7:
+                continue
+            chrom, pos_s, _vid, ref, alt, _q, flt = parts[:7]
+            if only_passing and flt not in (".", "PASS"):
+                continue
+            # Always keep symbolic SVs or large indels; CDS-filter small variants
+            if alt.startswith("<") or "[" in alt or "]" in alt or len(ref) >= 50 or len(alt) >= 50:
+                fout.write(line)
+                continue
+            try:
+                pos = int(pos_s)
+            except ValueError:
+                continue
+            c_norm = _norm_contig(chrom)
+            if _in_cds(c_norm, pos) or (len(ref) > 1 and _in_cds(c_norm, pos + len(ref) - 1)):
+                fout.write(line)
+    return True
+
+
 def _translate_vcfs_with_varcode(
     vcfs: Sequence[tuple[Path, bool]],
     ctx: GermlineSelfContext,
@@ -285,40 +358,46 @@ def _translate_vcfs_with_varcode(
     seen_seqs: set[str] = {s for _, s in ctx.self_sequences}
     sv_genes_by_key: dict[tuple[str, int], set[str]] = defaultdict(set)
 
-    for vpath, is_sv_file in vcfs:
-        load_kwargs = {
-            "genome": genome,
-            "only_passing": only_passing,
-            "parse_structural_variants": True,
-        }
-        if genome_fasta is not None:
-            load_kwargs["genome_fasta"] = str(genome_fasta)
-        vc = varcode.load_vcf(str(vpath), **load_kwargs)
+    with tempfile.TemporaryDirectory() as td:
+        for idx, (vpath, is_sv_file) in enumerate(vcfs):
+            load_path = vpath
+            if not is_sv_file:
+                prefiltered = Path(td) / f"coding_{idx}.vcf"
+                if _prefilter_vcf_to_cds(vpath, genome, out_path=prefiltered, only_passing=only_passing):
+                    load_path = prefiltered
+            load_kwargs = {
+                "genome": genome,
+                "only_passing": only_passing,
+                "parse_structural_variants": True,
+            }
+            if genome_fasta is not None:
+                load_kwargs["genome_fasta"] = str(genome_fasta)
+            vc = varcode.load_vcf(str(load_path), **load_kwargs)
 
-        # Populate overlapping gene names onto parsed GermlineSV records (skip decoy/unplaced contigs)
-        for v in vc:
-            if type(v).__name__ == "StructuralVariant":
-                try:
-                    gnames = [g for g in (getattr(v, "gene_names", None) or []) if g]
-                except Exception:
+            # Populate overlapping gene names onto parsed GermlineSV records (skip decoy/unplaced contigs)
+            for v in vc:
+                if type(v).__name__ == "StructuralVariant":
+                    try:
+                        gnames = [g for g in (getattr(v, "gene_names", None) or []) if g]
+                    except Exception:
+                        continue
+                    if gnames:
+                        c = _norm_contig(str(v.contig))
+                        sv_genes_by_key[(c, int(v.start))].update(gnames)
+
+            effs = vc.effects().drop_silent_and_noncoding()
+            for eff in effs:
+                mseq = getattr(eff, "mutant_protein_sequence", None)
+                if not mseq:
                     continue
-                if gnames:
-                    c = _norm_contig(str(v.contig))
-                    sv_genes_by_key[(c, int(v.start))].update(gnames)
-
-        effs = vc.effects().drop_silent_and_noncoding()
-        for eff in effs:
-            mseq = getattr(eff, "mutant_protein_sequence", None)
-            if not mseq:
-                continue
-            cleaned = str(mseq).strip().upper().rstrip("*")
-            if not cleaned or cleaned in seen_seqs:
-                continue
-            seen_seqs.add(cleaned)
-            gene = getattr(eff, "gene_name", None) or "unknown"
-            desc = getattr(eff, "short_description", None) or type(eff).__name__
-            prefix = "germline_sv" if is_sv_file or type(getattr(eff, "variant", None)).__name__ == "StructuralVariant" else "germline_vcf"
-            ctx.self_sequences.append((f"{prefix}:{gene}:{desc}", cleaned))
+                cleaned = str(mseq).strip().upper().rstrip("*")
+                if not cleaned or cleaned in seen_seqs:
+                    continue
+                seen_seqs.add(cleaned)
+                gene = getattr(eff, "gene_name", None) or "unknown"
+                desc = getattr(eff, "short_description", None) or type(eff).__name__
+                prefix = "germline_sv" if is_sv_file or type(getattr(eff, "variant", None)).__name__ == "StructuralVariant" else "germline_vcf"
+                ctx.self_sequences.append((f"{prefix}:{gene}:{desc}", cleaned))
 
     if sv_genes_by_key:
         updated_svs: list[GermlineSV] = []

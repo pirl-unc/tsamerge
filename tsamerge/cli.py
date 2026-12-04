@@ -12,9 +12,17 @@ from .adapters import (
     load_exacto_fasta,
     load_exacto_proteoform_tsv,
     load_generic_fasta,
+    load_isovar_csv,
     load_isovar_fasta,
+    load_isovar_hypotheses,
     load_lens_report,
+    load_nextneopi,
+    load_nfcore_epitopeprediction,
     load_pvacseq_fasta,
+    load_pvacsplice_fasta,
+    load_snaf,
+    load_topiary_fragments,
+    load_vaxrank_csv,
     read_fasta,
 )
 from .alignment import ReferenceProteome, align_protein_to_wt
@@ -146,6 +154,10 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--output-dir", required=True, help="Output directory for FASTAs, TSVs, audit ledgers, and zip")
     m.add_argument("--isovar", action="append", default=[], help="Isovar protein FASTA (repeatable)")
     m.add_argument("--isovar-tsv", action="append", default=[], help="Optional paired Isovar proteins.tsv matching --isovar order")
+    m.add_argument("--isovar-csv", action="append", default=[], help="Native Isovar protein-sequences CSV/TSV (repeatable)")
+    m.add_argument("--isovar-hypotheses", action="append", default=[], help="Native isovar-protein-hypotheses JSON(.gz) or TSV (repeatable)")
+    m.add_argument("--topiary-fragments", action="append", default=[], help="Native Topiary ProteinFragment TSV (repeatable)")
+    m.add_argument("--vaxrank-csv", action="append", default=[], help="Native Vaxrank vaccine_peptides.csv (repeatable)")
     m.add_argument("--exacto", action="append", default=[], help="Exacto protein FASTA (repeatable)")
     m.add_argument("--exacto-tsv", action="append", default=[], help="Exacto proteoform list TSV (repeatable)")
     m.add_argument("--pvacseq", action="append", default=[], help="pVACseq protein FASTA (repeatable)")
@@ -153,7 +165,11 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--pvacseq-min-rna-depth", type=float, default=None, help="Minimum Tumor RNA Depth for pVACseq (requires --pvacseq-epitopes-tsv; e.g. 1)")
     m.add_argument("--pvacseq-min-rna-vaf", type=float, default=None, help="Minimum Tumor RNA VAF for pVACseq (requires --pvacseq-epitopes-tsv; e.g. 0.001)")
     m.add_argument("--pvacfuse", action="append", default=[], help="pVACfuse fusion protein FASTA (repeatable)")
+    m.add_argument("--pvacsplice", action="append", default=[], help="pVACsplice splicing protein FASTA (repeatable)")
     m.add_argument("--lens", action="append", default=[], help="LENS report TSV (repeatable)")
+    m.add_argument("--nfcore-epitopeprediction", action="append", default=[], help="nf-core/epitopeprediction output TSV (repeatable)")
+    m.add_argument("--nextneopi", action="append", default=[], help="nextNEOpi output TSV/CSV (repeatable)")
+    m.add_argument("--snaf", action="append", default=[], help="SNAF splicing neoantigen TSV / T_candidates.txt (repeatable)")
     m.add_argument(
         "--fasta",
         action="append",
@@ -242,6 +258,14 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     for idx, path in enumerate(args.isovar):
         meta_tsv = args.isovar_tsv[idx] if idx < len(args.isovar_tsv) else None
         records.extend(load_isovar_fasta(path, metadata_tsv=meta_tsv, sample_id=args.sample_id))
+    for path in args.isovar_csv:
+        records.extend(load_isovar_csv(path, sample_id=args.sample_id))
+    for path in args.isovar_hypotheses:
+        records.extend(load_isovar_hypotheses(path, sample_id=args.sample_id))
+    for path in args.topiary_fragments:
+        records.extend(load_topiary_fragments(path, sample_id=args.sample_id))
+    for path in args.vaxrank_csv:
+        records.extend(load_vaxrank_csv(path, sample_id=args.sample_id))
     for path in args.exacto:
         records.extend(load_exacto_fasta(path, sample_id=args.sample_id))
     for path in args.exacto_tsv:
@@ -260,8 +284,16 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         )
     for path in args.pvacfuse:
         records.extend(load_pvacseq_fasta(path, sample_id=args.sample_id, is_fusion=True))
+    for path in args.pvacsplice:
+        records.extend(load_pvacsplice_fasta(path, sample_id=args.sample_id))
     for path in args.lens:
         records.extend(load_lens_report(path, sample_id=args.sample_id))
+    for path in args.nfcore_epitopeprediction:
+        records.extend(load_nfcore_epitopeprediction(path, sample_id=args.sample_id))
+    for path in args.nextneopi:
+        records.extend(load_nextneopi(path, sample_id=args.sample_id))
+    for path in args.snaf:
+        records.extend(load_snaf(path, sample_id=args.sample_id))
     for spec in args.fasta:
         parts = spec.split(":")
         if len(parts) < 2:
