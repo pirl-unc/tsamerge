@@ -78,7 +78,12 @@ def _write_fasta(path: Path, records: list[tuple[str, str]]) -> None:
                 f.write(seq[i:i + 80] + "\n")
 
 
-def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
+def _write_sample_files(
+    result: MergeResult,
+    out: Path,
+    *,
+    generate_pdf_report: bool = False,
+) -> dict[str, Any]:
     """Write per-sample FASTAs, TSVs, and audit ledgers into ``out``."""
     sample = result.sample_id
     clean_prots = result.clean_proteins
@@ -387,6 +392,11 @@ def _write_sample_files(result: MergeResult, out: Path) -> dict[str, Any]:
                 "event": entry.event,
             })
 
+    if generate_pdf_report:
+        from .report import generate_sample_pdf_report
+
+        generate_sample_pdf_report(result, out / f"{sample}_report.pdf")
+
     len_counts = dict(sorted(Counter(p.length for p in result.peptides).items()))
     return {
         "sample": sample,
@@ -410,6 +420,7 @@ def export_multi_sample_bundle(
     *,
     title: str | None = None,
     create_zip: bool = True,
+    generate_pdf_report: bool = False,
 ) -> Path:
     """Write a unified single- or multi-sample MS / immunopeptidomics delivery bundle."""
     if not results:
@@ -417,7 +428,7 @@ def export_multi_sample_bundle(
     out = Path(output_dir).resolve()
     (out / "audit").mkdir(parents=True, exist_ok=True)
 
-    summaries = [_write_sample_files(res, out) for res in results]
+    summaries = [_write_sample_files(res, out, generate_pdf_report=generate_pdf_report) for res in results]
     sample_names = " & ".join(s["sample"] for s in summaries)
     heading = title or f"{sample_names} Non-Redundant TSA Proteome Delivery (`tsamerge`)"
 
@@ -490,6 +501,12 @@ def export_bundle(
     output_dir: str | Path,
     *,
     create_zip: bool = True,
+    generate_pdf_report: bool = False,
 ) -> Path:
     """Write non-redundant protein FASTA/TSV, peptide FASTA/TSV, audit ledgers, README, and SHA256SUMS."""
-    return export_multi_sample_bundle([result], output_dir, create_zip=create_zip)
+    return export_multi_sample_bundle(
+        [result],
+        output_dir,
+        create_zip=create_zip,
+        generate_pdf_report=generate_pdf_report,
+    )

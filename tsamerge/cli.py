@@ -249,6 +249,11 @@ def make_parser() -> argparse.ArgumentParser:
         help="Keep only clean proteins carrying >= 1 passing peptide (zeros logged in audit/)",
     )
     _add_scoring_args(m)
+    m.add_argument(
+        "--pdf-report",
+        action="store_true",
+        help="Generate an optional per-sample PDF summary report (<sample>_report.pdf; requires reportlab)",
+    )
     m.add_argument("--no-zip", action="store_true", help="Skip creating a .zip archive alongside --output-dir")
 
     s = sub.add_parser("score", help="Rescore a standalone peptide FASTA/TSV/list with NetMHCpan and/or MHCflurry")
@@ -344,6 +349,43 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         prot.alignment = align_protein_to_wt(prot, proteome)
 
     has_germline_inputs = bool(args.germline_vcf or args.germline_sv_vcf or args.self_proteome_fasta)
+    input_files: dict[str, list[str]] = {}
+    for label, paths in [
+        ("Isovar FASTA", args.isovar),
+        ("Isovar CSV", args.isovar_csv),
+        ("Isovar hypotheses", args.isovar_hypotheses),
+        ("Topiary fragments", args.topiary_fragments),
+        ("Vaxrank CSV", args.vaxrank_csv),
+        ("Exacto FASTA", args.exacto),
+        ("Exacto TSV", args.exacto_tsv),
+        ("pVACseq FASTA", args.pvacseq),
+        ("pVACfuse FASTA", args.pvacfuse),
+        ("pVACsplice FASTA", args.pvacsplice),
+        ("LENS report", args.lens),
+        ("nf-core/epitopeprediction", args.nfcore_epitopeprediction),
+        ("nextNEOpi", args.nextneopi),
+        ("SNAF", args.snaf),
+        ("Generic FASTA", args.fasta),
+    ]:
+        if paths:
+            input_files[label] = [
+                Path(str(p).split(":")[-1]).name if label != "Generic FASTA" else str(p) for p in paths
+            ]
+
+    result.metadata.update({
+        "input_files": input_files,
+        "ensembl_releases": ensembl_releases or [],
+        "wt_action": args.wt_action,
+        "il_indistinguishable": args.il_indistinguishable,
+        "min_peptide_length": args.min_peptide_length,
+        "max_peptide_length": args.max_peptide_length,
+        "antigen_filter": args.preset or "custom/all",
+    })
+    if has_germline_inputs:
+        result.metadata["germline_inputs"] = [
+            Path(p).name for p in (*args.germline_vcf, *args.germline_sv_vcf, *args.self_proteome_fasta)
+        ]
+        result.metadata["germline_action"] = args.germline_action
     germline_ctx = (
         GermlineSelfContext.from_inputs(
             germline_vcfs=args.germline_vcf,
@@ -413,14 +455,14 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             for sc in scorers:
                 ver = getattr(sc, "version", None)
                 pred_labels.append(f"{sc.name} ({ver})" if ver else sc.name)
-            result.metadata = {
+            result.metadata.update({
                 "alleles": alleles,
                 "predictors": pred_labels,
                 "selection_summary": (
                     f"mode={criteria.mode}, netmhcpan_rank_el_pct<={criteria.max_netmhcpan_rank_el_pct}, "
                     f"mhcflurry_presentation_pct<={criteria.max_mhcflurry_presentation_pct}"
                 ),
-            }
+            })
         else:
             result.peptides = peptides
 
@@ -445,7 +487,12 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             breakpoint_pad_bp=args.germline_sv_pad_bp,
         )
 
-    out = export_bundle(result, args.output_dir, create_zip=not args.no_zip)
+    out = export_bundle(
+        result,
+        args.output_dir,
+        create_zip=not args.no_zip,
+        generate_pdf_report=args.pdf_report,
+    )
     print(
         f"Exported {len(result.clean_proteins)} clean proteins "
         f"({len(result.flagged_proteins)} flagged, {len(result.excluded_by_filter)} filtered by class, "
