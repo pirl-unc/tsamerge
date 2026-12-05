@@ -10,11 +10,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tsamerge.adapters import (
+    load_ipepgen,
     load_isovar_csv,
     load_isovar_hypotheses,
     load_nextneopi,
     load_nfcore_epitopeprediction,
     load_pvacsplice_fasta,
+    load_scanneo2,
     load_snaf,
     load_topiary_fragments,
     load_vaxrank_csv,
@@ -260,3 +262,103 @@ def test_prefilter_vcf_to_cds_keeps_coding_and_svs_drops_intergenic(tmp_path: Pa
     assert _prefilter_vcf_to_cds(vcf_in, mock_genome, out_path=vcf_out, only_passing=True, pad_bp=10) is True
     kept_ids = [ln.split("\t")[2] for ln in vcf_out.read_text().splitlines() if not ln.startswith("#")]
     assert kept_ids == ["rs_cds", "rs_del_overlap", "MantaDUP:1"]
+
+
+def test_load_scanneo2_neoepitopes_and_effects(tmp_path: Path) -> None:
+    epi_path = tmp_path / "mhc-I_neoepitopes_all.txt"
+    epi_path.write_text(
+        "chrom\tstart\tend\tallele\tgene_id\tgene_name\ttranscript_id\tsource\tgroup\tseqtype\tvar_type\t"
+        "wt_epitope_seq\tmt_epitope_seq\tvaf\tsupporting\tTPM\n"
+        "7\t140753335\t140753336\tHLA-A*01:01\tENSG1\tBRAF\tENST1\tsomatic.snvs\ttumor\trnaseq\tmissense_variant\t"
+        "GLATVKSRW\tGLATEKSRW\t0.45\t20\t12.5\n"
+        "7\t140753335\t140753336\tHLA-B*08:01\tENSG1\tBRAF\tENST1\tsomatic.snvs\ttumor\trnaseq\tmissense_variant\t"
+        "GLATVKSRW\tGLATEKSRW\t0.45\t20\t12.5\n"
+        "1\t1000\t1200\tHLA-A*01:01\tENSG2\tTP53\tENST2\texitrons\ttumor\trnaseq\texitron_splicing\t"
+        "$$$$$$$$$\tALQESITRNK\t0.2\t5\t8.0\n"
+        "chr19|chr6\t39124653|46652490\t39124654|46652491\tHLA-A*01:01\tENSG3|ENSG4\tEIF3K|CYP39A1\tENST3|ENST4\t"
+        "fusions\ttumor\trnaseq\tin_frame_fusion\t$$$$$$$$$\tKEIFCYPFVS\t0.3\t12\t15.0\n"
+        "2\t500\t501\tHLA-A*01:01\tENSG5\tLOWGENE\tENST5\tsomatic.snvs\ttumor\tdnaseq\tmissense_variant\t"
+        "AAAAAAAAA\tAAAAAAAAB\t0.1\t1\t0.0\n"
+    )
+    recs = load_scanneo2(epi_path, sample_id="S1", min_ao=3, seqtype="rnaseq")
+    assert len(recs) == 3  # deduplicated across alleles, DNA/low-AO row filtered
+    by_gene = {r.gene: r for r in recs}
+    assert by_gene["BRAF"].antigen_class == AntigenClass.MISSENSE_SNV
+    assert by_gene["BRAF"].genomic_variant == "chr7:140753335-140753336"
+    assert by_gene["TP53"].antigen_class == AntigenClass.NOVEL_SPLICE
+    assert by_gene["EIF3K--CYP39A1"].antigen_class == AntigenClass.GENE_FUSION
+    assert by_gene["EIF3K--CYP39A1"].genomic_variant == "chr19:39124653--chr6:46652490"
+
+    eff_path = tmp_path / "altsplicing_variant_effects.tsv"
+    eff_path.write_text(
+        "chrom\tstart\tend\tgene_id\tgene_name\ttranscript_id\tsource\tgroup\tseqtype\tvar_type\t"
+        "wt_subseq\tmt_subseq\taa_var_start\taa_var_end\tvaf\tao\tdp\tTPM\n"
+        "3\t5000\t5100\tENSG6\tALDOA\tENST6\taltsplicing\ttumor\trnaseq\texon_skip\t"
+        "MMMMMAAAAANNNNN\tMMMMMTTTTTNNNNN\t5\t9\t0.3\t10\t33\t22.0\n"
+    )
+    eff_recs = load_scanneo2(eff_path, sample_id="S1")
+    assert len(eff_recs) == 1
+    assert eff_recs[0].antigen_class == AntigenClass.NOVEL_SPLICE
+    assert eff_recs[0].somatic_intervals == ((5, 10),)
+
+
+def test_load_ipepgen_tsv_and_fasta_and_cli(tmp_path: Path) -> None:
+    tsv_path = tmp_path / "prioritized.tsv"
+    tsv_path.write_text(
+        "peptide\tgene_name\torigin\tpepquery_confident\tblast_novel\tbest_allele\tpresentation_score\n"
+        "GLATEKSRW\tBRAF\tmissense_variant\tYes\tYes\tHLA-A*01:01\t0.92\n"
+        "NONNOVELK\tTP53\tmissense_variant\tYes\tNo\tHLA-A*01:01\t0.88\n"
+        "LOWCONFKL\tKRAS\tmissense_variant\tNo\tYes\tHLA-A*01:01\t0.10\n"
+    )
+    recs_tsv = load_ipepgen(tsv_path, sample_id="S1")
+    assert len(recs_tsv) == 1
+    assert recs_tsv[0].pipeline == "iPepGen"
+    assert recs_tsv[0].sequence == "GLATEKSRW"
+    assert recs_tsv[0].gene == "BRAF"
+    assert recs_tsv[0].antigen_class == AntigenClass.MISSENSE_SNV
+
+    fa_path = tmp_path / "ipepgen.fasta"
+    fa_path.write_text(
+        ">sp|P15056|BRAF_HUMAN Canonical reference\n"
+        "MAALSGGGGGGAEPGQALFNGDMEPEAGAGAGAAASSAADPAIPEEVWNIKQMIK\n"
+        ">generic|fusion_EIF3K_CYP39A1__1__chr19:39124653_chr6:46652490\n"
+        "KEIFCYPFUSIONPEP\n"
+        ">novel|MSTRG.100.1 frame=1\n"
+        "MNOVELORFPEPTIDE\n"
+    )
+    recs_fa = load_ipepgen(fa_path, sample_id="S1")
+    assert len(recs_fa) == 2  # canonical sp| reference entry skipped
+    assert recs_fa[0].gene == "EIF3K--CYP39A1"
+    assert recs_fa[0].antigen_class == AntigenClass.GENE_FUSION
+    assert recs_fa[1].antigen_class == AntigenClass.NONCANONICAL_ORF
+
+    # CLI integration check for --scanneo2 and --ipepgen
+    sn_path = tmp_path / "sn.tsv"
+    sn_path.write_text(
+        "chrom\tstart\tend\tgene_name\tsource\tvar_type\tmt_epitope_seq\n"
+        "7\t140753335\t140753336\tBRAF\tsomatic.snvs\tmissense_variant\tGLATEKSRW\n"
+    )
+    out = tmp_path / "cli_out"
+    assert (
+        main(
+            [
+                "merge",
+                "--sample-id",
+                "S1",
+                "--scanneo2",
+                str(sn_path),
+                "--ipepgen",
+                str(tsv_path),
+                "--ipepgen",
+                str(fa_path),
+                "--output-dir",
+                str(out),
+                "--no-zip",
+            ]
+        )
+        == 0
+    )
+    rows = list(csv.DictReader((out / "S1_clean_proteins.tsv").open(), delimiter="\t"))
+    by_gene = {r["genes"]: r for r in rows}
+    assert set(by_gene["BRAF"]["pipelines"].split(",")) == {"ScanNeo2", "iPepGen"}
+    assert by_gene["EIF3K--CYP39A1"]["pipelines"] == "iPepGen"

@@ -689,7 +689,7 @@ def _infer_class_from_effect(gene: str, effect: str = "", variant: str = "", sou
         return AntigenClass.CTA_ALT_ISOFORM if "isoform" in combined or "novel" in combined else AntigenClass.CTA
     if "--" in gene or "fusion" in combined:
         return AntigenClass.GENE_FUSION
-    if "splice" in combined or "intron" in combined or "alt_exon" in combined:
+    if "splice" in combined or "intron" in combined or "alt_exon" in combined or "exitron" in combined or "exon_skip" in combined:
         return AntigenClass.NOVEL_SPLICE
     if any(tok in combined for tok in ("ncorf", "uorf", "dorf", "lncorf", "intorf", "uoorf", "noncanonical")):
         return AntigenClass.NONCANONICAL_ORF
@@ -1143,6 +1143,257 @@ def load_snaf(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
                 event=uid or gene,
                 genomic_variant="",
                 protein_change=f"splice:{uid}" if uid else f"splice:{gene}",
+                sample_id=sample_id,
+            )
+        )
+    return records
+
+
+def _parse_optional_float(val: str | None) -> float | None:
+    text = _first_non_na(val)
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def load_scanneo2(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    min_ao: float | None = None,
+    min_tpm: float | None = None,
+    seqtype: str | None = None,
+) -> list[SourceRecord]:
+    """Load candidate neoepitopes or variant-effect subsequences from ``ScanNeo2``.
+
+    Supports both prioritization tables (``mhc-I_neoepitopes_all.txt`` /
+    ``<source>_mhc-I_neoepitopes.txt``, using ``mt_epitope_seq``) and
+    variant-effects tables (``<source>_variant_effects.tsv``, using ``mt_subseq``
+    and inclusive 0-based ``aa_var_start``/``aa_var_end`` somatic intervals).
+    """
+    lines, delim = _open_table_lines(Path(path))
+    if not lines:
+        return []
+    reader = csv.DictReader(lines, delimiter=delim)
+    fields = set(reader.fieldnames or ())
+    is_effects_table = "mt_subseq" in fields and "mt_epitope_seq" not in fields
+    records: list[SourceRecord] = []
+    seen_keys: set[tuple[str, str, str]] = set()
+    seqtype_want = seqtype.strip().lower() if seqtype else None
+
+    for idx, row in enumerate(reader, 1):
+        if seqtype_want is not None:
+            row_st = _first_non_na(row.get("seqtype")).lower()
+            if row_st != seqtype_want:
+                continue
+        if min_ao is not None:
+            ao_val = _parse_optional_float(_first_non_na(row.get("supporting"), row.get("ao")))
+            if ao_val is None or ao_val < min_ao:
+                continue
+        if min_tpm is not None:
+            tpm_val = _parse_optional_float(row.get("TPM") or row.get("tpm"))
+            if tpm_val is None or tpm_val < min_tpm:
+                continue
+
+        seq = _first_non_na(
+            row.get("mt_subseq") if is_effects_table else row.get("mt_epitope_seq"),
+            row.get("mt_epitope_seq"),
+            row.get("mt_subseq"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq or "$" in seq or "X" in seq:
+            continue
+
+        gene = _first_non_na(row.get("gene_name"), row.get("gene_id"), f"scanneo2_{idx}")
+        if "|" in gene and "--" not in gene:
+            gene = "--".join(g.strip() for g in gene.split("|") if g.strip())
+        src = _first_non_na(row.get("source"))
+        vtype = _first_non_na(row.get("var_type"))
+        tx = _first_non_na(row.get("transcript_id"))
+        chrom = _first_non_na(row.get("chrom"))
+        start = _first_non_na(row.get("start"))
+        end = _first_non_na(row.get("end"))
+        if chrom and start:
+            if "|" in chrom:
+                c_parts = chrom.split("|")
+                s_parts = start.split("|")
+                gv = "--".join(
+                    f"{c if c.lower().startswith('chr') else 'chr' + c}:{s}"
+                    for c, s in zip(c_parts, s_parts)
+                )
+            else:
+                c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
+                gv = f"{c_norm}:{start}-{end}" if end and end != start else f"{c_norm}:{start}"
+        else:
+            gv = ""
+
+        dedup_key = (seq, gene, gv)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+
+        somatic_ivs: tuple[tuple[int, int], ...] = ()
+        if is_effects_table:
+            s_raw = _first_non_na(row.get("aa_var_start"))
+            e_raw = _first_non_na(row.get("aa_var_end"))
+            if s_raw and e_raw:
+                try:
+                    s0, e0 = int(float(s_raw)), int(float(e_raw))
+                    # ScanNeo2 aa_var_end is inclusive in prediction.py; convert to half-open
+                    hi = min(len(seq), max(s0 + 1, e0 + 1))
+                    if 0 <= s0 < hi <= len(seq):
+                        somatic_ivs = ((s0, hi),)
+                except ValueError:
+                    pass
+
+        acls = _infer_class_from_effect(gene, f"{src} {vtype}", gv, src)
+        event = ":".join(p for p in (src, tx, vtype) if p) or gv or gene
+        records.append(
+            SourceRecord(
+                pipeline="ScanNeo2",
+                source_id=f"scanneo2:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=event,
+                genomic_variant=gv,
+                protein_change=vtype or src,
+                sample_id=sample_id,
+                somatic_intervals=somatic_ivs,
+            )
+        )
+    return records
+
+
+def load_ipepgen(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    only_confident: bool = True,
+    only_novel: bool = True,
+) -> list[SourceRecord]:
+    """Load candidate peptides or non-reference proteins from ``iPepGen``.
+
+    Auto-detects both Module 1 non-reference FASTA files (``fusions.fasta``,
+    ``variants.fasta``, ``novel-transcripts.fasta``, or merged ``ipepgen.fasta``,
+    skipping canonical UniProt ``sp|``/``tr|`` reference entries) and tabular
+    downstream outputs (``prioritized.tsv``, ``verified.tsv``,
+    ``combined_peptide.tsv``, or PepQuery2/scneo tables).
+    """
+    p = Path(path)
+    first_nonempty = ""
+    with p.open(encoding="utf-8", errors="replace") as fh:
+        for ln in fh:
+            if ln.strip():
+                first_nonempty = ln.strip()
+                break
+    if not first_nonempty:
+        return []
+
+    records: list[SourceRecord] = []
+    if p.suffix.lower() in {".fa", ".fasta", ".faa"} or first_nonempty.startswith(">"):
+        seen_fa: set[tuple[str, str]] = set()
+        for idx, (header, seq) in enumerate(read_fasta(p), 1):
+            sid, kv = _parse_kv_tokens(header)
+            # Skip canonical UniProt reference proteins in merged ipepgen.fasta
+            if sid.startswith(("sp|", "tr|")):
+                continue
+            cleaned = seq.strip().upper().rstrip("*")
+            if not cleaned or "*" in cleaned:
+                continue
+            gene = kv.get("gene") or kv.get("genes") or ""
+            gv = kv.get("variant") or ""
+            pc = kv.get("mutation") or kv.get("protein_change") or ""
+            effect_hint = header
+            m_fus = re.search(r"fusion_([A-Za-z0-9._-]+)_([A-Za-z0-9._-]+)__\d+__(\S+)", sid)
+            if m_fus:
+                gene = f"{m_fus.group(1)}--{m_fus.group(2)}"
+                gv = m_fus.group(3)
+                pc = f"fusion:{gene}"
+                acls = AntigenClass.GENE_FUSION
+            else:
+                if not gene:
+                    toks = [t for t in sid.split("|") if t and t.lower() not in {"generic", "var", "novel"}]
+                    gene = toks[0] if toks else f"ipepgen_{idx}"
+                if "novel" in header.lower() or sid.startswith(("MSTRG", "novel")):
+                    acls = AntigenClass.NONCANONICAL_ORF
+                else:
+                    acls = _infer_class_from_effect(gene, effect_hint, gv)
+            key = (cleaned, gene)
+            if key in seen_fa:
+                continue
+            seen_fa.add(key)
+            records.append(
+                SourceRecord(
+                    pipeline="iPepGen",
+                    source_id=f"ipepgen:{sid}",
+                    sequence=cleaned,
+                    gene=gene,
+                    antigen_class=acls,
+                    event=header,
+                    genomic_variant=gv,
+                    protein_change=shorten_hgvsp(pc) if pc.startswith("p.") else pc,
+                    sample_id=sample_id,
+                )
+            )
+        return records
+
+    lines, delim = _open_table_lines(p)
+    if not lines:
+        return []
+    seen_peps: set[str] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        if only_confident:
+            conf = _first_non_na(row.get("pepquery_confident"), row.get("confident"), row.get("Confident"))
+            if conf and conf.lower() not in {"yes", "true", "1"}:
+                continue
+        if only_novel:
+            nov = _first_non_na(row.get("blast_novel"), row.get("novel"), row.get("Novel"))
+            if nov and nov.lower() not in {"yes", "true", "1"}:
+                continue
+        seq = _first_non_na(
+            row.get("peptide"),
+            row.get("Peptide"),
+            row.get("sequence"),
+            row.get("peptide_sequence"),
+            row.get("Peptide Sequence"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq or seq in seen_peps:
+            continue
+        seen_peps.add(seq)
+        gene = _first_non_na(
+            row.get("gene_name"),
+            row.get("gene"),
+            row.get("Gene"),
+            row.get("symbol"),
+            row.get("protein"),
+            f"ipepgen_{idx}",
+        )
+        origin = _first_non_na(
+            row.get("origin"),
+            row.get("event_type"),
+            row.get("source"),
+            row.get("variant_type"),
+            row.get("annotation"),
+        )
+        gv = _first_non_na(row.get("variant"), row.get("genomic_variant"), row.get("junction"))
+        pc = _first_non_na(row.get("protein_change"), row.get("mutation"), row.get("HGVSp"))
+        if origin or pc or gv or "--" in gene:
+            acls = _infer_class_from_effect(gene, f"{origin} {pc}", gv, origin)
+        else:
+            acls = AntigenClass.OTHER
+        records.append(
+            SourceRecord(
+                pipeline="iPepGen",
+                source_id=f"ipepgen:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=":".join(x for x in (origin, gv, pc) if x) or gene,
+                genomic_variant=gv,
+                protein_change=shorten_hgvsp(pc) if pc.startswith("p.") else pc,
                 sample_id=sample_id,
             )
         )
