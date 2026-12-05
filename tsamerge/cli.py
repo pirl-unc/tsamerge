@@ -12,6 +12,7 @@ from .adapters import (
     load_exacto_fasta,
     load_exacto_proteoform_tsv,
     load_generic_fasta,
+    load_ipepgen,
     load_isovar_csv,
     load_isovar_fasta,
     load_isovar_hypotheses,
@@ -20,6 +21,7 @@ from .adapters import (
     load_nfcore_epitopeprediction,
     load_pvacseq_fasta,
     load_pvacsplice_fasta,
+    load_scanneo2,
     load_snaf,
     load_topiary_fragments,
     load_vaxrank_csv,
@@ -186,6 +188,8 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--nfcore-epitopeprediction", action="append", default=[], help="nf-core/epitopeprediction output TSV (repeatable)")
     m.add_argument("--nextneopi", action="append", default=[], help="nextNEOpi output TSV/CSV (repeatable)")
     m.add_argument("--snaf", action="append", default=[], help="SNAF splicing neoantigen TSV / T_candidates.txt (repeatable)")
+    m.add_argument("--scanneo2", action="append", default=[], help="ScanNeo2 neoepitopes.txt or variant_effects.tsv (repeatable)")
+    m.add_argument("--ipepgen", action="append", default=[], help="iPepGen prioritized/verified TSV or Module 1 non-reference FASTA (repeatable)")
     m.add_argument(
         "--fasta",
         action="append",
@@ -317,6 +321,10 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         records.extend(load_nextneopi(path, sample_id=args.sample_id))
     for path in args.snaf:
         records.extend(load_snaf(path, sample_id=args.sample_id))
+    for path in args.scanneo2:
+        records.extend(load_scanneo2(path, sample_id=args.sample_id))
+    for path in args.ipepgen:
+        records.extend(load_ipepgen(path, sample_id=args.sample_id))
     for spec in args.fasta:
         parts = spec.split(":")
         if len(parts) < 2:
@@ -365,6 +373,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         ("nf-core/epitopeprediction", args.nfcore_epitopeprediction),
         ("nextNEOpi", args.nextneopi),
         ("SNAF", args.snaf),
+        ("ScanNeo2", args.scanneo2),
+        ("iPepGen", args.ipepgen),
         ("Generic FASTA", args.fasta),
     ]:
         if paths:
