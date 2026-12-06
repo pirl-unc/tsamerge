@@ -191,30 +191,42 @@ def load_isovar_fasta(
         gene = (m.get("gene") or "").strip() or kv.get("gene") or kv.get("genes") or kv.get("viral_contigs") or sid
         gv = (m.get("event") or "").strip() or kv.get("variant") or kv.get("event") or ""
         pc = (m.get("protein_change") or "").strip() or kv.get("protein_change") or kv.get("mutation") or ""
-        effect = (m.get("effect") or "").strip()
-        combined_text = f"{header} {effect} {pc}".lower()
+        effect = (m.get("effect") or kv.get("effect") or "").strip()
+        biotype = (m.get("biotype") or kv.get("biotype") or "").strip()
+        explicit_cls = kv.get("class") or kv.get("antigen_class") or m.get("antigen_class") or ""
+        effect_lower = effect.lower()
+        biotype_lower = biotype.lower()
+        pc_lower = pc.lower()
+        short_pc = shorten_hgvsp(pc) if pc else ""
         if default_class is not None:
             acls = default_class
+        elif explicit_cls:
+            acls = parse_antigen_class(explicit_cls)
         elif "viral_contigs" in kv or sid.startswith("isovar_viral_"):
             acls = AntigenClass.VIRAL
-        elif sid.startswith("isovar_isoform_") or "cta" in combined_text:
-            acls = AntigenClass.CTA_ALT_ISOFORM if "novel" in combined_text else AntigenClass.CTA
-        elif any(tok in combined_text for tok in ("ncorf", "uorf", "dorf", "lncorf", "intorf", "uoorf")):
+        elif sid.startswith("isovar_isoform_"):
+            acls = AntigenClass.CTA_ALT_ISOFORM if "novel" in effect_lower else AntigenClass.CTA
+        elif (
+            "ncorf" in kv
+            or "orf_type" in kv
+            or any(tok in biotype_lower or tok in effect_lower for tok in ("ncorf", "uorf", "dorf", "lncorf", "intorf", "uoorf"))
+            or "_ncorf_" in sid.lower()
+        ):
             acls = AntigenClass.NONCANONICAL_ORF
-        elif "--" in gene or "fusion" in combined_text:
+        elif "fusion" in effect_lower:
             acls = AntigenClass.GENE_FUSION
-        elif gene.upper().startswith("MT-") or gv.lower().startswith(("chrm:", "mt:")):
+        elif gv.lower().startswith(("chrm:", "mt:")):
             acls = AntigenClass.MITOCHONDRIAL
-        elif "frameshift" in combined_text or "fs" in pc.lower():
+        elif "frameshift" in effect_lower or re.search(r"(?:frameshift|\bfs\b|\d+fs)", pc_lower):
             acls = AntigenClass.FRAMESHIFT
-        elif "insertion" in effect.lower() or "deletion" in effect.lower() or "indel" in effect.lower():
+        elif any(tok in effect_lower for tok in ("inframe", "in_frame", "insertion", "deletion", "indel", "delins")):
             acls = AntigenClass.INFRAME_INDEL
-        elif "+" in gv or "cis_" in pc.lower() or "phased" in effect.lower() or "mnv" in effect.lower():
+        elif any(tok in effect_lower for tok in ("phased", "mnv")) or "+" in gv or "cis_" in pc_lower:
             acls = AntigenClass.CIS_MNV_PHASED
-        elif "class" in kv:
-            acls = parse_antigen_class(kv["class"])
-        else:
+        elif any(tok in effect_lower for tok in ("substitution", "missense", "snv")) or re.match(r"^p\.[A-Z]\d+[A-Z]$", short_pc):
             acls = AntigenClass.MISSENSE_SNV
+        else:
+            acls = AntigenClass.OTHER
         event_str = f"{gv} ({pc})".strip() if (m and (gv or pc)) else header
         somatic_intervals: tuple[tuple[int, int], ...] = ()
         if m.get("mut_start0") and m.get("mut_end0"):
@@ -256,12 +268,12 @@ def load_isovar_fasta(
     return records
 
 
-def _classify_exacto_event(gene: str, change_text: str) -> tuple[AntigenClass, list[str]]:
+def _classify_exacto_event(gene: str, change_text: str, genomic_variant: str = "") -> tuple[AntigenClass, list[str]]:
     pchanges: list[str] = []
-    if gene.upper().startswith("MT-"):
+    if genomic_variant.lower().startswith(("chrm:", "mt:")):
         pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
         return AntigenClass.MITOCHONDRIAL, pchanges
-    if "::" in change_text or "--" in gene:
+    if "::" in change_text:
         m_fus = re.findall(r"(ENSP\d+\.\d+:p\.[A-Za-z0-9_?*]+)", change_text)
         if m_fus:
             pchanges.append("fusion:" + "::".join(shorten_hgvsp(x.split(":", 1)[1]) for x in m_fus))
@@ -280,7 +292,8 @@ def _classify_exacto_event(gene: str, change_text: str) -> tuple[AntigenClass, l
     m_tx = re.findall(r"(ENST\d+(?:\.\d+)?)", change_text)
     if m_tx:
         pchanges.append(f"novel_ORF:{m_tx[0]}")
-    return AntigenClass.NONCANONICAL_ORF, pchanges
+        return AntigenClass.NONCANONICAL_ORF, pchanges
+    return AntigenClass.OTHER, pchanges
 
 
 def load_exacto_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
@@ -306,7 +319,8 @@ def load_exacto_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRe
             non_kv = [t for t in parts[1:] if "=" not in t]
             gene = non_kv[0] if non_kv else sid
 
-        acls, pchanges = _classify_exacto_event(gene, header)
+        gv = kv.get("variant", "")
+        acls, pchanges = _classify_exacto_event(gene, header, gv)
 
         records.append(
             SourceRecord(
@@ -431,7 +445,7 @@ def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list
                 row.get("variant"),
                 row.get("dna_variants"),
             )
-            acls, pchanges = _classify_exacto_event(gene, f"{gene} {classify_text}")
+            acls, pchanges = _classify_exacto_event(gene, classify_text, gv)
             records.append(
                 SourceRecord(
                     pipeline="Exacto",
@@ -540,22 +554,12 @@ def load_pvacseq_fasta(
         if expressed_keys is not None and not fuse_mode and key not in expressed_keys:
             continue
 
-        raw_lower = header.lower()
-        if fuse_mode or "--" in gene or "fusion" in raw_lower:
-            acls = AntigenClass.GENE_FUSION
-        elif ":fs:" in raw_lower or ".fs." in raw_lower or "frameshift" in raw_lower:
-            acls = AntigenClass.FRAMESHIFT
-        elif "inframe" in raw_lower:
-            acls = AntigenClass.INFRAME_INDEL
-        elif "class" in kv:
-            acls = parse_antigen_class(kv["class"])
-        else:
-            acls = AntigenClass.MISSENSE_SNV
-
         pc = kv.get("protein_change") or kv.get("mutation") or ""
         somatic_intervals: tuple[tuple[int, int], ...] = ()
+        parsed_vtype = ""
         m_mis = re.search(r"missense[:.](\d+)([A-Z*]+)/([A-Z*]+)", header)
         if m_mis:
+            parsed_vtype = "missense"
             if not pc:
                 pc = f"p.{m_mis.group(2)}{m_mis.group(1)}{m_mis.group(3)}"
             pos0 = int(m_mis.group(1)) - 1
@@ -564,6 +568,7 @@ def load_pvacseq_fasta(
         else:
             m_fs = re.search(r"(?:FS|frameshift)[:.](\d+)([^.\s]+)", header, flags=re.IGNORECASE)
             if m_fs:
+                parsed_vtype = "frameshift"
                 if not pc:
                     pc = f"p.{m_fs.group(2)}fs@{m_fs.group(1)}"
                 pos0 = int(m_fs.group(1)) - 1
@@ -572,10 +577,26 @@ def load_pvacseq_fasta(
             else:
                 m_ind = re.search(r"inframe_(?:ins|del)[:.](\d+)(?:-(\d+))?", header, flags=re.IGNORECASE)
                 if m_ind:
+                    parsed_vtype = "inframe"
                     p1 = max(0, int(m_ind.group(1)) - 1)
                     p2 = int(m_ind.group(2)) if m_ind.group(2) else min(len(cleaned), p1 + 2)
                     if p1 < len(cleaned):
                         somatic_intervals = ((p1, min(len(cleaned), max(p1 + 1, p2))),)
+
+        explicit_cls = kv.get("class") or kv.get("antigen_class") or ""
+        vtype_tok = parsed_vtype or (tokens[4] if (not fuse_mode and len(tokens) >= 5) else "").lower()
+        if explicit_cls:
+            acls = parse_antigen_class(explicit_cls)
+        elif fuse_mode:
+            acls = AntigenClass.GENE_FUSION
+        elif vtype_tok in {"fs", "frameshift"} or "frameshift" in vtype_tok:
+            acls = AntigenClass.FRAMESHIFT
+        elif "inframe" in vtype_tok:
+            acls = AntigenClass.INFRAME_INDEL
+        elif "missense" in vtype_tok or "snv" in vtype_tok:
+            acls = AntigenClass.MISSENSE_SNV
+        else:
+            acls = AntigenClass.OTHER
         gv = kv.get("variant", "") or gv_by_key.get(key, "")
         prefix = "pvacfuse" if fuse_mode else "pvacseq"
         source_id = sid if sid.startswith(("pvacseq:", "pvacfuse:")) else f"{prefix}:{sid}"
@@ -656,7 +677,7 @@ def load_lens_report(path: str | Path, *, sample_id: str = "") -> list[SourceRec
             elif asrc == "INDEL":
                 acls = AntigenClass.FRAMESHIFT if "frameshift" in veff else AntigenClass.INFRAME_INDEL
             elif asrc == "SNV":
-                acls = AntigenClass.MITOCHONDRIAL if gene.upper().startswith("MT-") else AntigenClass.MISSENSE_SNV
+                acls = AntigenClass.MITOCHONDRIAL if gv.lower().startswith(("chrm:", "mt:")) else AntigenClass.MISSENSE_SNV
             else:
                 acls = parse_antigen_class(asrc or "other")
 
@@ -679,29 +700,49 @@ def load_lens_report(path: str | Path, *, sample_id: str = "") -> list[SourceRec
     return records
 
 
-def _infer_class_from_effect(gene: str, effect: str = "", variant: str = "", source_type: str = "") -> AntigenClass:
-    combined = f"{source_type} {effect} {variant}".lower()
+def _infer_class_from_effect(
+    gene: str,
+    effect: str = "",
+    variant: str = "",
+    source_type: str = "",
+    *,
+    is_fusion: bool = False,
+    default: AntigenClass = AntigenClass.OTHER,
+) -> AntigenClass:
+    """Map explicit structured effect/source_type/contig metadata to ``AntigenClass``.
+
+    Does not inspect gene-symbol punctuation (single- or double-hyphenated gene names
+    are common) and defaults to ``AntigenClass.OTHER`` when no structured class signal
+    is present.
+    """
+    del gene  # Unused: never infer antigen class from gene symbol spelling/punctuation
+    combined = f"{source_type} {effect}".lower()
     if "viral" in combined:
         return AntigenClass.VIRAL
     if "erv" in combined or "herv" in combined:
         return AntigenClass.ERV
     if "cta" in combined or "cancer_testis" in combined:
         return AntigenClass.CTA_ALT_ISOFORM if "isoform" in combined or "novel" in combined else AntigenClass.CTA
-    if "--" in gene or "fusion" in combined:
+    if is_fusion or "fusion" in combined:
         return AntigenClass.GENE_FUSION
     if "splice" in combined or "intron" in combined or "alt_exon" in combined or "exitron" in combined or "exon_skip" in combined:
         return AntigenClass.NOVEL_SPLICE
     if any(tok in combined for tok in ("ncorf", "uorf", "dorf", "lncorf", "intorf", "uoorf", "noncanonical")):
         return AntigenClass.NONCANONICAL_ORF
-    if gene.upper().startswith("MT-") or variant.lower().startswith(("chrm:", "mt:")):
+    if variant.lower().startswith(("chrm:", "mt:")):
         return AntigenClass.MITOCHONDRIAL
     if re.search(r"(?:frameshift|\bfs\b|\d+fs)", combined):
         return AntigenClass.FRAMESHIFT
-    if any(tok in combined for tok in ("inframe", "insertion", "deletion", "indel", "dup")):
+    if any(tok in combined for tok in ("inframe", "in_frame", "insertion", "deletion", "indel", "dup", "delins")):
         return AntigenClass.INFRAME_INDEL
     if any(tok in combined for tok in ("mnv", "phased", "haplotype")) or "+" in variant:
         return AntigenClass.CIS_MNV_PHASED
-    return AntigenClass.MISSENSE_SNV
+    if (
+        any(tok in combined for tok in ("missense", "substitution", "snv", "sav"))
+        or re.search(r"\bp\.[a-z]{1,3}\d+[a-z]{1,3}\b", combined)
+    ):
+        return AntigenClass.MISSENSE_SNV
+    return default
 
 
 def _parse_int_pair_interval(start_val: str | int | None, end_val: str | int | None, seq_len: int) -> tuple[tuple[int, int], ...]:

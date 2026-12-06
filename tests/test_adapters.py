@@ -35,14 +35,37 @@ def test_pvacseq_skips_wt_entries_and_parses_mutant(tmp_path):
         "MRDPGAAAPL\n"
         ">MT.380.FZD7 FZD7:missense:285P/S\n"
         "MRDSGAAAPL\n"
-        ">MT.1.WARS1--DEGS2 fusion\n"
+        ">MT.1.WARS1--DEGS2 class=gene_fusion\n"
         "MAAAAWARSDEGS\n"
     )
     recs = load_pvacseq_fasta(fa, sample_id="COLO829")
     assert len(recs) == 2
     assert recs[0].gene == "FZD7"
+    assert recs[0].antigen_class is AntigenClass.MISSENSE_SNV
     assert recs[0].protein_change == "p.P285S"
     assert recs[1].antigen_class is AntigenClass.GENE_FUSION
+
+
+def test_structured_antigen_class_never_guesses_from_free_text_or_hyphens(tmp_path):
+    """Regression test for #15: metadata tokens and hyphenated gene names must not hijack antigen_class."""
+    fa = tmp_path / "isovar_structured.fa"
+    fa.write_text(
+        ">COLO829_mt gene=MT-ND5 event=chrM:12417:C>CA effect=frameshift source=isovar_rna_verified_chrm_or_fusion\n"
+        "MTMHTTMTTLTLTSL\n"
+        ">COLO829_hyph gene=HLA-A event=chr6:29942532:C>T effect=substitution\n"
+        "MAVMAPRTLLLLLSG\n"
+        ">COLO829_rt gene=IQCJ-SCHIP1 event=chr3:159000000:A>G\n"
+        "MAAAAACCCCCDDDD\n"
+        ">COLO829_dbl gene=FAKE--GENE event=chr1:100:A>G\n"
+        "MFFFFGGGGHHHHHH\n"
+    )
+    recs = load_isovar_fasta(fa, sample_id="COLO829")
+    assert [r.antigen_class for r in recs] == [
+        AntigenClass.MITOCHONDRIAL,  # chrM: contig wins; 'fusion' in source= token ignored
+        AntigenClass.MISSENSE_SNV,   # explicit effect=substitution
+        AntigenClass.OTHER,          # no structured effect -> OTHER (not guessed as missense or fusion)
+        AntigenClass.OTHER,          # '--' in gene name without explicit fusion effect -> OTHER
+    ]
 
 
 def test_isovar_detects_viral_cta_ncorf_and_mitochondrial(tmp_path):
