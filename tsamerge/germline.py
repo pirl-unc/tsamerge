@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import bisect
 import gzip
+import importlib
 import re
 import sqlite3
 import tempfile
@@ -346,8 +347,8 @@ def _translate_vcfs_with_varcode(
     genome_fasta: str | Path | None = None,
 ) -> None:
     try:
-        import varcode
-        from pyensembl import EnsemblRelease
+        varcode = importlib.import_module("varcode")
+        EnsemblRelease = importlib.import_module("pyensembl").EnsemblRelease
     except ImportError as exc:
         raise ImportError(
             "varcode and pyensembl are required to translate germline VCFs into self protein sequences. "

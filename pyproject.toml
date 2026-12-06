@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tsamerge"
-version = "0.6.2"
+version = "0.6.3"
 description = "Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export tumor-specific antigen (TSA) predictions across pipelines"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -20,7 +20,7 @@ scoring = ["mhctools>=4.0.0"]
 mhcflurry = ["mhctools>=4.0.0", "mhcflurry>=2.1.0"]
 report = ["reportlab>=4.0.0"]
 all = ["pyensembl>=2.3.0", "varcode>=14.2.3", "mhctools>=4.0.0", "mhcflurry>=2.1.0", "reportlab>=4.0.0"]
-dev = ["pytest>=8.0", "ruff>=0.6.0"]
+dev = ["pytest>=8.0", "ruff>=0.6.0", "ty>=1.1,<2"]
 
 [project.scripts]
 tsamerge = "tsamerge.cli:main"
@@ -39,3 +39,13 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ty.environment]
+python-version = "3.9"
+
+[tool.ty.src]
+include = ["tsamerge"]
+
+[tool.ty.rules]
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"

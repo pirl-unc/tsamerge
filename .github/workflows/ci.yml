@@ -19,6 +19,6 @@ jobs:
       - name: Install dependencies
         run: pip install -e ".[dev,report]"
       - name: Lint
-        run: ruff check tsamerge tests
+        run: ./lint.sh
       - name: Test
         run: pytest -v tests

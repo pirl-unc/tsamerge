@@ -25,15 +25,17 @@ Non-mutant TSA classes are handled explicitly:
 
 from __future__ import annotations
 
+import importlib
 import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-
-import edlib
+from typing import Any
 
 from .models import CanonicalProtein, PeptideAnnotation, ResidueAlignment
 from .taxonomy import AntigenClass
+
+edlib: Any = importlib.import_module("edlib")
 
 DEFAULT_MIN_ANCHOR = 6
 DEFAULT_MAX_BRIDGE_GAP = 5
@@ -68,7 +70,7 @@ class ReferenceProteome:
     @classmethod
     def from_pyensembl(cls, releases: Sequence[int] = (115, 107, 87)) -> "ReferenceProteome":
         """Load canonical WT proteins from installed local PyEnsembl GRCh38 releases."""
-        import pyensembl
+        pyensembl = importlib.import_module("pyensembl")
 
         by_id: dict[str, str] = {}
         by_gene: dict[str, list[tuple[str, str]]] = defaultdict(list)

@@ -16,6 +16,7 @@ predictor), while providing:
 from __future__ import annotations
 
 import csv
+import importlib
 import inspect
 import math
 import os
@@ -174,7 +175,7 @@ def save_scores_tsv(path: str | Path, scores: Sequence[AlleleScore]) -> None:
 
 def _import_mhctools() -> Any:
     try:
-        import mhctools
+        mhctools = importlib.import_module("mhctools")
     except ImportError as exc:
         raise ImportError(
             "mhctools is required for live MHC scoring. Install with `pip install 'tsamerge[scoring]'`."
