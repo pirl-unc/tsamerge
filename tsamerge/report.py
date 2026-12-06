@@ -15,6 +15,7 @@ Produces a compact, self-contained vector PDF summarizing:
 
 from __future__ import annotations
 
+import importlib
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,41 +37,34 @@ def _short_pipe_label(name: str, max_len: int = 10) -> str:
 
 def _import_reportlab() -> tuple[Any, ...]:
     try:
-        from reportlab.graphics.charts.barcharts import HorizontalBarChart, VerticalBarChart
-        from reportlab.graphics.shapes import Drawing, String
-        from reportlab.lib import colors
-        from reportlab.lib.pagesizes import letter
-        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-        from reportlab.lib.units import inch
-        from reportlab.platypus import (
-            KeepTogether,
-            Paragraph,
-            SimpleDocTemplate,
-            Spacer,
-            Table,
-            TableStyle,
-        )
+        barcharts = importlib.import_module("reportlab.graphics.charts.barcharts")
+        shapes = importlib.import_module("reportlab.graphics.shapes")
+        colors = importlib.import_module("reportlab.lib.colors")
+        pagesizes = importlib.import_module("reportlab.lib.pagesizes")
+        styles = importlib.import_module("reportlab.lib.styles")
+        units = importlib.import_module("reportlab.lib.units")
+        platypus = importlib.import_module("reportlab.platypus")
     except ImportError as exc:
         raise ImportError(
             "reportlab is required for PDF report generation. "
             "Install with `pip install 'tsamerge[report]'`."
         ) from exc
     return (
-        HorizontalBarChart,
-        VerticalBarChart,
-        Drawing,
-        String,
+        barcharts.HorizontalBarChart,
+        barcharts.VerticalBarChart,
+        shapes.Drawing,
+        shapes.String,
         colors,
-        letter,
-        ParagraphStyle,
-        getSampleStyleSheet,
-        inch,
-        KeepTogether,
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
+        pagesizes.letter,
+        styles.ParagraphStyle,
+        styles.getSampleStyleSheet,
+        units.inch,
+        platypus.KeepTogether,
+        platypus.Paragraph,
+        platypus.SimpleDocTemplate,
+        platypus.Spacer,
+        platypus.Table,
+        platypus.TableStyle,
     )
 
 
