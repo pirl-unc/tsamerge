@@ -427,3 +427,77 @@ def test_short_peptides_below_min_length_are_never_predicted_or_passed() -> None
     assert kept2 == []
     assert [p.peptide for p in excl2] == ["M", "MKLPQ"]
     assert rows2 == []
+
+
+def test_netmhcpan_ba_rank_third_or_criterion_and_allele_consistency() -> None:
+    """NetMHCpan BA %Rank <= 2.0% rescues peptides failing EL and MHCflurry in union mode
+    while preserving separate best EL and best BA alleles without cross-reporting."""
+    from tsamerge.models import PeptideAnnotation, PeptideRecord
+
+    def _mk_pep(seq: str) -> PeptideRecord:
+        return PeptideRecord(
+            peptide=seq,
+            genes=("BRAF",),
+            antigen_class=AntigenClass.MISSENSE_SNV,
+            pipelines=("Isovar",),
+            canonical_protein_ids=("S1_TSA_0001",),
+            annotation=PeptideAnnotation(seq, "1-9", 9, "1-9", "not_aligned", seq),
+            mutation_summary="p.V600E",
+            genomic_variant="chr7:140753336:A>T",
+            protein_change="p.V600E",
+            raw_pipeline_events="",
+        )
+
+    nm_scores = [
+        # Rescued ONLY by BA <= 2.0% (and on a different allele than best EL!)
+        AlleleScore("BAONLYPEP", "HLA-A*01:01", "netmhcpan", rank_el_pct=3.5, rank_ba_pct=4.8, affinity_nm=450.0),
+        AlleleScore("BAONLYPEP", "HLA-B*08:01", "netmhcpan", rank_el_pct=4.1, rank_ba_pct=1.2, affinity_nm=85.0),
+        # Fails all three
+        AlleleScore("FAILALLPP", "HLA-A*01:01", "netmhcpan", rank_el_pct=5.0, rank_ba_pct=6.0, affinity_nm=1200.0),
+        AlleleScore("FAILALLPP", "HLA-B*08:01", "netmhcpan", rank_el_pct=8.0, rank_ba_pct=7.0, affinity_nm=2400.0),
+    ]
+    mf_scores = [
+        AlleleScore("BAONLYPEP", "HLA-A*01:01", "mhcflurry", presentation_pct=5.2, presentation_score=0.1, affinity_nm=500.0),
+        AlleleScore("BAONLYPEP", "HLA-B*08:01", "mhcflurry", presentation_pct=3.8, presentation_score=0.2, affinity_nm=220.0),
+        AlleleScore("FAILALLPP", "HLA-A*01:01", "mhcflurry", presentation_pct=12.0, presentation_score=0.05, affinity_nm=3000.0),
+        AlleleScore("FAILALLPP", "HLA-B*08:01", "mhcflurry", presentation_pct=15.0, presentation_score=0.02, affinity_nm=4000.0),
+    ]
+    peps = [_mk_pep("BAONLYPEP"), _mk_pep("FAILALLPP")]
+    scorers = [PrecomputedScorer(nm_scores, predictor="netmhcpan"), PrecomputedScorer(mf_scores, predictor="mhcflurry")]
+
+    # Without BA cutoff: neither passes
+    kept_no_ba, excl_no_ba, _ = score_and_filter_peptides(
+        peps,
+        alleles=["HLA-A*01:01", "HLA-B*08:01"],
+        scorers=scorers,
+        criteria=SelectionCriteria(mode="union", max_netmhcpan_rank_el_pct=2.0, max_mhcflurry_presentation_pct=2.0),
+    )
+    assert kept_no_ba == []
+    assert len(excl_no_ba) == 2
+
+    # With BA <= 2.0% OR criterion: BAONLYPEP passes via HLA-B*08:01 while EL allele stays HLA-A*01:01
+    kept_ba, excl_ba, _ = score_and_filter_peptides(
+        [_mk_pep("BAONLYPEP"), _mk_pep("FAILALLPP")],
+        alleles=["HLA-A*01:01", "HLA-B*08:01"],
+        scorers=scorers,
+        criteria=SelectionCriteria(
+            mode="union",
+            max_netmhcpan_rank_el_pct=2.0,
+            max_netmhcpan_rank_ba_pct=2.0,
+            max_mhcflurry_presentation_pct=2.0,
+        ),
+        netmhcpan_prefix="netmhcpan42",
+        mhcflurry_prefix="mhcflurry25",
+    )
+    assert [p.peptide for p in kept_ba] == ["BAONLYPEP"]
+    assert [p.peptide for p in excl_ba] == ["FAILALLPP"]
+    sc = kept_ba[0].scores
+    assert sc["netmhcpan42_best_allele"] == "HLA-A*01:01"
+    assert sc["netmhcpan42_rank_el_pct"] == 3.5
+    assert sc["pass_netmhcpan42"] is False
+    assert sc["netmhcpan42_best_ba_allele"] == "HLA-B*08:01"
+    assert sc["netmhcpan42_rank_ba_pct"] == 1.2
+    assert sc["pass_netmhcpan42_ba"] is True
+    assert sc["pass_mhcflurry25"] is False
+    assert sc["pass_selection"] is True
+

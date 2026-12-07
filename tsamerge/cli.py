@@ -97,6 +97,12 @@ def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
         help="Multi-predictor selection mode (default: union)",
     )
     sc.add_argument("--netmhcpan-rank-cutoff", type=float, default=2.0, help="NetMHCpan EL %%Rank cutoff (default: 2.0)")
+    sc.add_argument(
+        "--netmhcpan-ba-rank-cutoff",
+        type=float,
+        default=None,
+        help="Optional NetMHCpan BA %%Rank cutoff (e.g. 2.0 to add BA <= 2.0%% as an OR criterion in union mode)",
+    )
     sc.add_argument("--mhcflurry-pct-cutoff", type=float, default=2.0, help="MHCflurry presentation %% cutoff (default: 2.0)")
     sc.add_argument("--mhcflurry-score-cutoff", type=float, default=None, help="Optional minimum MHCflurry presentation score")
     sc.add_argument("--max-affinity-nm", type=float, default=None, help="Optional maximum predicted IC50 affinity (nM)")
@@ -443,6 +449,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             criteria = SelectionCriteria(
                 mode=args.selection_mode,
                 max_netmhcpan_rank_el_pct=args.netmhcpan_rank_cutoff,
+                max_netmhcpan_rank_ba_pct=args.netmhcpan_ba_rank_cutoff,
                 max_mhcflurry_presentation_pct=args.mhcflurry_pct_cutoff,
                 min_mhcflurry_presentation_score=args.mhcflurry_score_cutoff,
                 max_affinity_nm=args.max_affinity_nm,
@@ -578,6 +585,7 @@ def _cmd_score(args: argparse.Namespace) -> int:
     criteria = SelectionCriteria(
         mode=args.selection_mode,
         max_netmhcpan_rank_el_pct=args.netmhcpan_rank_cutoff,
+        max_netmhcpan_rank_ba_pct=args.netmhcpan_ba_rank_cutoff,
         max_mhcflurry_presentation_pct=args.mhcflurry_pct_cutoff,
         min_mhcflurry_presentation_score=args.mhcflurry_score_cutoff,
         max_affinity_nm=args.max_affinity_nm,
