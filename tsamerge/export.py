@@ -47,6 +47,12 @@ def _format_peptide_score_header_tokens(scores: dict[str, Any]) -> str:
             rank_key = f"{prefix}_rank_el_pct"
             if scores.get(rank_key) is not None:
                 tokens.append(f"{rank_key}={float(scores[rank_key]):.3f}")
+            ba_key = f"{prefix}_rank_ba_pct"
+            if scores.get(ba_key) is not None:
+                ba_al = scores.get(f"{prefix}_best_ba_allele")
+                if ba_al and ba_al != scores[k]:
+                    tokens.append(f"{prefix}_ba_allele={_clean_token(str(ba_al), 24)}")
+                tokens.append(f"{ba_key}={float(scores[ba_key]):.3f}")
             pres_key = f"{prefix}_presentation_pct"
             if scores.get(pres_key) is not None:
                 tokens.append(f"{prefix}_pres_pct={float(scores[pres_key]):.4f}")
@@ -63,6 +69,9 @@ def _format_protein_score_header_tokens(summary: dict[str, Any]) -> str:
         if k.endswith("_best_rank_el_pct") and summary[k] is not None:
             prefix = k[: -len("_best_rank_el_pct")]
             tokens.append(f"{prefix}_rank_el_pct={float(summary[k]):.3f}")
+        elif k.endswith("_best_rank_ba_pct") and summary[k] is not None:
+            prefix = k[: -len("_best_rank_ba_pct")]
+            tokens.append(f"{prefix}_rank_ba_pct={float(summary[k]):.3f}")
         elif k.endswith("_best_presentation_pct") and summary[k] is not None:
             prefix = k[: -len("_best_presentation_pct")]
             tokens.append(f"{prefix}_pres_pct={float(summary[k]):.4f}")
@@ -102,7 +111,7 @@ def _write_sample_files(
             k
             for p in clean_prots
             for k in p.peptide_summary
-            if k.endswith(("_best_rank_el_pct", "_best_presentation_pct"))
+            if k.endswith(("_best_rank_el_pct", "_best_rank_ba_pct", "_best_presentation_pct"))
         })
         extra_prot_score_cols.extend(dynamic_best_cols)
         extra_prot_score_cols.append("passing_peptides")

@@ -82,6 +82,7 @@ class SelectionCriteria:
 
     mode: str = "union"  # "union" | "intersection" | "none"
     max_netmhcpan_rank_el_pct: float = 2.0
+    max_netmhcpan_rank_ba_pct: float | None = None
     max_mhcflurry_presentation_pct: float = 2.0
     min_mhcflurry_presentation_score: float | None = None
     max_affinity_nm: float | None = None
@@ -471,6 +472,20 @@ def _best_netmhcpan_row(rows: Sequence[AlleleScore]) -> AlleleScore | None:
     )
 
 
+def _best_netmhcpan_ba_row(rows: Sequence[AlleleScore]) -> AlleleScore | None:
+    scored = [r for r in rows if r.rank_ba_pct is not None]
+    if not scored:
+        return None
+    return min(
+        scored,
+        key=lambda r: (
+            r.rank_ba_pct if r.rank_ba_pct is not None else float("inf"),
+            r.affinity_nm if r.affinity_nm is not None else float("inf"),
+            r.allele,
+        ),
+    )
+
+
 def _best_mhcflurry_row(rows: Sequence[AlleleScore]) -> AlleleScore | None:
     scored = [r for r in rows if r.presentation_pct is not None]
     if not scored:
@@ -620,10 +635,13 @@ def score_and_filter_peptides(
                 excluded.append(pr)
             continue
 
-        nm_best = _best_netmhcpan_row(by_predictor_pep[nm_key].get(pep, [])) if nm_key else None
+        nm_rows = by_predictor_pep[nm_key].get(pep, []) if nm_key else []
+        nm_best = _best_netmhcpan_row(nm_rows) if nm_key else None
+        nm_ba_best = _best_netmhcpan_ba_row(nm_rows) if nm_key else None
         mf_best = _best_mhcflurry_row(by_predictor_pep[mf_key].get(pep, [])) if mf_key else None
 
         pass_nm: bool | None = None
+        pass_nm_ba: bool | None = None
         pass_mf: bool | None = None
 
         if nm_key is not None:
@@ -636,6 +654,16 @@ def score_and_filter_peptides(
                 and nm_best.rank_el_pct <= crit.max_netmhcpan_rank_el_pct
             )
             scores[f"pass_{netmhcpan_prefix}"] = pass_nm
+            if nm_ba_best is not None or crit.max_netmhcpan_rank_ba_pct is not None:
+                scores[f"{netmhcpan_prefix}_best_ba_allele"] = nm_ba_best.allele if nm_ba_best else ""
+                scores[f"{netmhcpan_prefix}_rank_ba_pct"] = nm_ba_best.rank_ba_pct if nm_ba_best else None
+            if crit.max_netmhcpan_rank_ba_pct is not None:
+                pass_nm_ba = (
+                    nm_ba_best is not None
+                    and nm_ba_best.rank_ba_pct is not None
+                    and nm_ba_best.rank_ba_pct <= crit.max_netmhcpan_rank_ba_pct
+                )
+                scores[f"pass_{netmhcpan_prefix}_ba"] = pass_nm_ba
 
         if mf_key is not None:
             scores[f"{mhcflurry_prefix}_best_allele"] = mf_best.allele if mf_best else ""
@@ -678,7 +706,7 @@ def score_and_filter_peptides(
         if crit.mode == "none":
             passed = True
         else:
-            checks = [flag for flag in (pass_nm, pass_mf) if flag is not None]
+            checks = [flag for flag in (pass_nm, pass_nm_ba, pass_mf) if flag is not None]
             if not checks:
                 passed = True
             elif crit.mode == "union":
@@ -733,6 +761,7 @@ def summarize_proteins_from_peptides(
     excluded_empty: list[CanonicalProtein] = []
 
     nm_col = f"{netmhcpan_prefix}_rank_el_pct"
+    nm_ba_col = f"{netmhcpan_prefix}_rank_ba_pct"
     mf_col = f"{mhcflurry_prefix}_presentation_pct"
 
     for prot in proteins:
@@ -740,6 +769,7 @@ def summarize_proteins_from_peptides(
         p_8_11 = [p for p in plist if p.length <= 11]
         p_12_15 = [p for p in plist if p.length >= 12]
         nm_vals = [float(p.scores[nm_col]) for p in plist if p.scores.get(nm_col) is not None]
+        nm_ba_vals = [float(p.scores[nm_ba_col]) for p in plist if p.scores.get(nm_ba_col) is not None]
         mf_vals = [float(p.scores[mf_col]) for p in plist if p.scores.get(mf_col) is not None]
 
         summary: dict[str, Any] = {
@@ -750,6 +780,8 @@ def summarize_proteins_from_peptides(
         }
         if nm_vals:
             summary[f"{netmhcpan_prefix}_best_rank_el_pct"] = min(nm_vals)
+        if nm_ba_vals:
+            summary[f"{netmhcpan_prefix}_best_rank_ba_pct"] = min(nm_ba_vals)
         if mf_vals:
             summary[f"{mhcflurry_prefix}_best_presentation_pct"] = min(mf_vals)
         prot.peptide_summary = summary
