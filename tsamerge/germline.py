@@ -43,7 +43,7 @@ STRUCTURAL_ANTIGEN_CLASSES = frozenset({
 })
 
 _GENOMIC_VAR_RE = re.compile(
-    r"(?:chr)?([0-9A-Za-z_.-]+):(\d+)(?:-(\d+))?(?::([ACGTNacgtn]+)>([ACGTNacgtn]+))?"
+    r"(?:chr)?([0-9A-Za-z_.-]+):(\d+)(?:-(\d+))?(?::([ACGTNacgtn-]+)>([ACGTNacgtn-]+))?"
 )
 _BND_MATE_RE = re.compile(r"[\[\]](?:chr)?([^:\[\]]+):(\d+)[\[\]]")
 
@@ -264,8 +264,19 @@ def _parse_vcf_keys_and_svs(
                         )
                     )
                 else:
-                    key = (contig, pos, ref.upper(), alt.upper())
-                    ctx.variant_keys[key] = f"germline_vcf:{vcf_path.name}:chr{contig}:{pos}:{ref.upper()}>{alt.upper()}"
+                    ref_u, alt_u = ref.upper(), alt.upper()
+                    label = f"germline_vcf:{vcf_path.name}:chr{contig}:{pos}:{ref_u}>{alt_u}"
+                    ctx.variant_keys[(contig, pos, ref_u, alt_u)] = label
+                    # Also index minimal trimmed indel coords (matches varcode/Topiary Variant repr)
+                    if len(ref_u) != len(alt_u) and ref_u and alt_u:
+                        n_pre = 0
+                        while n_pre < len(ref_u) and n_pre < len(alt_u) and ref_u[n_pre] == alt_u[n_pre]:
+                            n_pre += 1
+                        r_t, a_t = ref_u[n_pre:], alt_u[n_pre:]
+                        while r_t and a_t and r_t[-1] == a_t[-1]:
+                            r_t, a_t = r_t[:-1], a_t[:-1]
+                        t_pos = pos + max(0, n_pre - 1) if not r_t else pos + n_pre
+                        ctx.variant_keys.setdefault((contig, t_pos, r_t, a_t), label)
 
 
 def _prefilter_vcf_to_cds(
@@ -431,8 +442,10 @@ def _extract_genomic_loci(text: str) -> list[tuple[str, int, str, str]]:
     for m in _GENOMIC_VAR_RE.finditer(text):
         contig = _norm_contig(m.group(1))
         pos = int(m.group(2))
-        ref = (m.group(4) or "").upper()
-        alt = (m.group(5) or "").upper()
+        ref_raw = (m.group(4) or "").upper()
+        alt_raw = (m.group(5) or "").upper()
+        ref = "" if ref_raw == "-" else ref_raw
+        alt = "" if alt_raw == "-" else alt_raw
         out.append((contig, pos, ref, alt))
     return out
 
@@ -475,9 +488,9 @@ def apply_germline_checks(
         for txt in cand_texts:
             loci.extend(_extract_genomic_loci(txt))
 
-        # Exact germline small-variant coordinate match
+        # Exact germline small-variant coordinate match (supports both VCF-anchored and trimmed indels)
         for contig, pos, ref, alt in loci:
-            if ref and alt and (contig, pos, ref, alt) in germline_ctx.variant_keys:
+            if (ref or alt) and (contig, pos, ref, alt) in germline_ctx.variant_keys:
                 flag = f"germline_variant_match:{germline_ctx.variant_keys[(contig, pos, ref, alt)]}"
                 if flag not in gflags:
                     gflags.append(flag)

@@ -4,8 +4,16 @@ from tsamerge.adapters import (
     load_exacto_fasta,
     load_isovar_fasta,
     load_lens_report,
+    load_nextneopi,
+    load_nfcore_epitopeprediction,
     load_pvacseq_fasta,
+    load_topiary_fragments,
+    load_vaxrank_csv,
 )
+from tsamerge.alignment import ReferenceProteome, align_protein_to_wt
+from tsamerge.germline import GermlineSelfContext, apply_germline_checks
+from tsamerge.merge import merge_sources
+from tsamerge.peptides import extract_target_peptides
 from tsamerge.taxonomy import AntigenClass
 
 
@@ -111,3 +119,107 @@ def test_lens_normalizes_bracketed_alleles_and_classifies_all_sources(tmp_path):
         AntigenClass.VIRAL,
         AntigenClass.ERV,
     ]
+
+
+def test_topiary_normalizes_varcode_repr_and_matches_germline_vcf(tmp_path):
+    tsv = tmp_path / "topiary_fragments.tsv"
+    tsv.write_text(
+        "fragment_id\tsource_type\tsequence\ttarget_intervals\tvariant\teffect\teffect_type\tgene\tsample_name\n"
+        "f1\tvariant:rna_assembled\tQIAVSQPVAPSYSYATPTPQASFQSTSAP\t[[4, 5]]\t"
+        "Variant(contig='1', start=35479047, ref='G', alt='A', reference_name='GRCh38')\tp.P278S\tSubstitution\tKIAA0319L\tCOLO829\n"
+        "f2\tvariant:rna_assembled\tLQDSLDRCYSTPSSCLEQPDS\t[[6, 21]]\t"
+        "Variant(contig='1', start=148105470, ref='', alt='ATCT', reference_name='GRCh38')\tp.V788fs\tFrameShift\tNBPF11\tCOLO829\n"
+    )
+    recs = load_topiary_fragments(tsv, sample_id="COLO829")
+    assert len(recs) == 2
+    assert recs[0].genomic_variant == "chr1:35479047:G>A"
+    assert recs[1].genomic_variant == "chr1:148105470:->ATCT"
+
+    # End-to-end check: Topiary trimmed insertion matches anchored VCF germline indel
+    gvcf = tmp_path / "germline.vcf"
+    gvcf.write_text(
+        "##fileformat=VCFv4.2\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "chr1\t148105470\t.\tC\tCATCT\t.\tPASS\t.\n"
+    )
+    gctx = GermlineSelfContext.from_inputs(germline_vcfs=[gvcf], translate_vcf_effects=False)
+    merged = merge_sources(recs, sample_id="COLO829")
+    empty_wt = ReferenceProteome.from_dict(wt_by_gene={})
+    for p in merged.proteins:
+        p.alignment = align_protein_to_wt(p, empty_wt)
+    peps = extract_target_peptides(merged.proteins, min_length=9, max_length=9)
+    kept, _ = apply_germline_checks(merged.proteins, peps, gctx, action="mark")
+    nbpf11_peps = [p for p in kept if "NBPF11" in p.genes]
+    kiaa_peps = [p for p in kept if "KIAA0319L" in p.genes]
+    assert nbpf11_peps and all(p.in_germline_self for p in nbpf11_peps)
+    assert kiaa_peps and not any(p.in_germline_self for p in kiaa_peps)
+
+
+def test_vaxrank_distinguishes_frameshift_from_inframe_indel(tmp_path):
+    csv_path = tmp_path / "vaxrank.csv"
+    csv_path.write_text(
+        "gene_name,amino_acids,variant_types,coding_context,chr,pos,ref,alt,targetable_intervals\n"
+        "GOLGA5,LAERKYSDEKRVDELQQQVKLYKLN,INDEL,annotated CDS,14,92811641,GAGA,G,\"[[8, 9]]\"\n"
+        "CDKN2A,MAAAAACCCCCDDDDDEEEEEFFFF,INDEL,annotated CDS,9,21971120,C,CATCT,\"[[6, 25]]\"\n"
+        "FZD7,FTVLTYLVDMRRFSYSERPIIFLSG,SNV,annotated CDS,2,202035500,C,T,\"[[15, 16]]\"\n"
+    )
+    recs = load_vaxrank_csv(csv_path, sample_id="COLO829")
+    assert [r.antigen_class for r in recs] == [
+        AntigenClass.INFRAME_INDEL,
+        AntigenClass.FRAMESHIFT,
+        AntigenClass.MISSENSE_SNV,
+    ]
+
+
+def test_nextneopi_loads_full_sample_directory(tmp_path):
+    sample_dir = tmp_path / "analyses" / "COLO829"
+    (sample_dir / "08_pVACseq").mkdir(parents=True)
+    (sample_dir / "09_pVACsplice").mkdir(parents=True)
+    (sample_dir / "11_Fusions" / "NeoFuse" / "Class_I").mkdir(parents=True)
+
+    (sample_dir / "08_pVACseq" / "COLO829_pVACseq_MHC_I.fasta").write_text(
+        ">WT.1.FZD7\nMRDPGAAAPL\n"
+        ">MT.1.FZD7 FZD7:missense:285P/S\nMRDSGAAAPL\n"
+    )
+    (sample_dir / "09_pVACsplice" / "COLO829_pVACsplice.fasta").write_text(
+        ">WT.2.ALDOA\nMAAAAALDOA\n"
+        ">MT.2.ALDOA\nMAAAASPLICE\n"
+    )
+    (sample_dir / "11_Fusions" / "NeoFuse" / "Class_I" / "COLO829_NeoFuse_MHC_Class_I_filtered.tsv").write_text(
+        "Fusion\tPeptide\tHLA\tIC50\n"
+        "EIF3K--CYP39A1\tSLFQQTLTDK\tHLA-A*01:01\t42.1\n"
+    )
+    recs = load_nextneopi(sample_dir, sample_id="COLO829")
+    assert len(recs) == 3
+    assert all(r.pipeline == "nextNEOpi" for r in recs)
+    by_cls = {r.antigen_class: r for r in recs}
+    assert by_cls[AntigenClass.MISSENSE_SNV].gene == "FZD7"
+    assert by_cls[AntigenClass.NOVEL_SPLICE].gene == "ALDOA"
+    assert by_cls[AntigenClass.GENE_FUSION].gene == "EIF3K--CYP39A1"
+
+
+def test_nfcore_epitopeprediction_supports_paired_epytope_fasta(tmp_path):
+    tsv = tmp_path / "nfcore.tsv"
+    tsv.write_text(
+        "transcripts\tvariant_details_protein\tvardbid\tvariant type\n"
+        "ENST00000286201.1\tENSP00000286201:p.Pro285Ser\tchr2:202035500:C>T\tmissense_variant\n"
+    )
+    fa = tmp_path / "nfcore.fasta"
+    fa.write_text(
+        ">epi|Q8IZD4_wt_1|ENSG00000155760.1|ENST00000286201.1|ENSP00000286201|Q8IZD4|missense_variant|c.853C>T|p.Pro285Ser\n"
+        "MRDPGAAAPL\n"
+        ">epi|Q8IZD4_mut_1|ENSG00000155760.1|ENST00000286201.1|ENSP00000286201|Q8IZD4|missense_variant|c.853C>T|p.Pro285Ser\n"
+        "MRDSGAAAPL\n"
+    )
+    recs = load_nfcore_epitopeprediction(
+        tsv,
+        sample_id="COLO829",
+        fasta_path=fa,
+        ensg_to_symbol={"ENSG00000155760": "FZD7"},
+    )
+    assert len(recs) == 1
+    assert recs[0].pipeline == "nf-core/epitopeprediction"
+    assert recs[0].gene == "FZD7"
+    assert recs[0].genomic_variant == "chr2:202035500:C>T"
+    assert recs[0].protein_change == "p.P285S"
+    assert recs[0].antigen_class is AntigenClass.MISSENSE_SNV
