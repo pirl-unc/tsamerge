@@ -263,6 +263,81 @@ def _write_sample_files(
             w.writeheader()
             w.writerows(pep_rows)
 
+        # 2b. Full per-(peptide, allele) mhctools predictions table for all passing peptides
+        if result.allele_scores:
+            pep_by_seq = {pr.peptide: pr for pr in result.peptides}
+            by_pair: dict[tuple[str, str], dict[str, Any]] = {}
+            metric_fields_by_pred: dict[str, set[str]] = {}
+            _metric_attrs = (
+                "rank_el_pct",
+                "score_el",
+                "rank_ba_pct",
+                "affinity_nm",
+                "presentation_pct",
+                "presentation_score",
+                "processing_score",
+                "affinity_pct",
+            )
+            for sc in result.allele_scores:
+                if sc.peptide not in pep_by_seq:
+                    continue
+                slot = by_pair.setdefault((sc.peptide, sc.allele), {})
+                p_name = str(sc.predictor)
+                mset = metric_fields_by_pred.setdefault(p_name, set())
+                for attr in _metric_attrs:
+                    val = getattr(sc, attr, None)
+                    if val is not None:
+                        col = f"{p_name}_{'affinity_nM' if attr == 'affinity_nm' else attr}"
+                        slot[col] = val
+                        mset.add(col)
+
+            if by_pair:
+                ordered_metric_cols: list[str] = []
+                for p_name in sorted(metric_fields_by_pred):
+                    for attr in _metric_attrs:
+                        col = f"{p_name}_{'affinity_nM' if attr == 'affinity_nm' else attr}"
+                        if col in metric_fields_by_pred[p_name]:
+                            ordered_metric_cols.append(col)
+
+                per_allele_fields = [
+                    "peptide",
+                    "length",
+                    "allele",
+                    "genes",
+                    "antigen_group",
+                    "antigen_class",
+                    "peptide_wt_lower_mut_UPPER",
+                    "in_germline_self",
+                    "mutation_summary",
+                    "genomic_variant",
+                    "protein_change",
+                    "pipelines",
+                    *ordered_metric_cols,
+                ]
+                with (out / f"{sample}_clean_peptides_per_allele_scores.tsv").open("w", newline="") as f:
+                    w = csv.DictWriter(f, fieldnames=per_allele_fields, delimiter="\t", lineterminator="\n")
+                    w.writeheader()
+                    for (pep_seq, allele) in sorted(by_pair):
+                        pr = pep_by_seq[pep_seq]
+                        scores_map = by_pair[(pep_seq, allele)]
+                        prow: dict[str, str] = {
+                            "peptide": pr.peptide,
+                            "length": str(pr.length),
+                            "allele": allele,
+                            "genes": ";".join(pr.genes),
+                            "antigen_group": pr.antigen_class.group.value,
+                            "antigen_class": pr.antigen_class.display_name,
+                            "peptide_wt_lower_mut_UPPER": pr.annotation.peptide_wt_lower_mut_UPPER,
+                            "in_germline_self": str(pr.in_germline_self),
+                            "mutation_summary": pr.mutation_summary,
+                            "genomic_variant": pr.genomic_variant,
+                            "protein_change": pr.protein_change,
+                            "pipelines": ",".join(pr.pipelines),
+                        }
+                        for col in ordered_metric_cols:
+                            prow[col] = _fmt_score_value(col, scores_map.get(col))
+                        w.writerow(prow)
+
     # 3. Audit ledgers: excluded flagged artifacts, excluded zero-peptide proteins,
     #    antigen-filtered records, and full raw-to-canonical provenance
     excl_fields = [

@@ -146,6 +146,7 @@ class MergeResult:
     excluded_wt_peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_germline_peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_no_passing_peptides: list[CanonicalProtein] = field(default_factory=list)
+    allele_scores: list[Any] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
