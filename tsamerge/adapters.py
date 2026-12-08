@@ -17,7 +17,10 @@ import gzip
 import json
 import re
 import sys
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
+from urllib.parse import unquote
 
 from .models import SourceRecord
 from .taxonomy import AntigenClass, parse_antigen_class
@@ -961,6 +964,24 @@ def load_isovar_hypotheses(
     return records
 
 
+_VARCODE_VARIANT_RE = re.compile(
+    r"Variant\(\s*contig=['\"]([^'\"]+)['\"]\s*,\s*start=(\d+)\s*,\s*ref=['\"]([^'\"]*)['\"]\s*,\s*alt=['\"]([^'\"]*)['\"]"
+)
+
+
+def _normalize_variant_coord(raw: str) -> str:
+    """Normalize varcode/Topiary ``Variant(contig=..., start=..., ref=..., alt=...)`` reprs to ``chr<c>:<pos>:<ref>><alt>``."""
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    m = _VARCODE_VARIANT_RE.search(text)
+    if not m:
+        return text
+    contig, start, ref, alt = m.group(1), m.group(2), m.group(3).upper(), m.group(4).upper()
+    c_norm = contig if contig.lower().startswith("chr") else f"chr{contig}"
+    return f"{c_norm}:{start}:{ref or '-'}>{alt or '-'}"
+
+
 def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
     """Load native Topiary ``ProteinFragment`` TSV (``topiary.io_protein_fragment``)."""
     lines, delim = _open_table_lines(Path(path))
@@ -973,7 +994,7 @@ def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[Sou
             continue
         fid = _first_non_na(row.get("fragment_id"), f"topiary:{idx}")
         gene = _first_non_na(row.get("gene"), row.get("gene_name"), fid)
-        variant = _first_non_na(row.get("variant"))
+        variant = _normalize_variant_coord(_first_non_na(row.get("variant")))
         effect = _first_non_na(row.get("effect"))
         effect_type = _first_non_na(row.get("effect_type"))
         src_type = _first_non_na(row.get("source_type"))
@@ -1014,7 +1035,7 @@ def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRec
         pos = _first_non_na(row.get("pos"), row.get("start"))
         ref = _first_non_na(row.get("ref"))
         alt = _first_non_na(row.get("alt"))
-        gv = _first_non_na(row.get("variant"))
+        gv = _normalize_variant_coord(_first_non_na(row.get("variant")))
         if not gv and chrom and pos and ref and alt:
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
             gv = f"{c_norm}:{pos}:{ref}>{alt}"
@@ -1024,13 +1045,25 @@ def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRec
         s_iv = _parse_json_intervals(row.get("targetable_intervals"), len(seq))
         if not s_iv:
             s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
+        acls = _infer_class_from_effect(gene, effect, gv, src_kind)
+        # Vaxrank >=3.106 emits variant_types="INDEL" without an explicit frameshift column;
+        # distinguish frameshifts via allele length delta mod 3 when ref/alt are DNA bases.
+        if (
+            acls is AntigenClass.INFRAME_INDEL
+            and ref
+            and alt
+            and set(ref.upper()) <= set("ACGTN")
+            and set(alt.upper()) <= set("ACGTN")
+            and abs(len(ref) - len(alt)) % 3 != 0
+        ):
+            acls = AntigenClass.FRAMESHIFT
         records.append(
             SourceRecord(
                 pipeline="Vaxrank",
                 source_id=f"vaxrank:{idx}:{gene}",
                 sequence=seq,
                 gene=gene,
-                antigen_class=_infer_class_from_effect(gene, effect, gv, src_kind),
+                antigen_class=acls,
                 event=f"{gv} ({effect})".strip() if (gv or effect) else gene,
                 genomic_variant=gv,
                 protein_change=shorten_hgvsp(effect) if effect else "",
@@ -1070,9 +1103,72 @@ def load_pvacsplice_fasta(path: str | Path, *, sample_id: str = "") -> list[Sour
     return records
 
 
-def load_nfcore_epitopeprediction(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
-    """Load candidate peptides/sequences from an ``nf-core/epitopeprediction`` output TSV."""
-    lines, delim = _open_table_lines(Path(path))
+def load_nfcore_epitopeprediction(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    fasta_path: str | Path | None = None,
+    ensg_to_symbol: Mapping[str, str] | None = None,
+) -> list[SourceRecord]:
+    """Load candidate peptides or full mutant protein windows from ``nf-core/epitopeprediction``.
+
+    When ``fasta_path`` is supplied (e.g. epytope ``<sample>.fasta`` containing ``_mut_`` mutant
+    protein windows), loads full mutant protein sequences and enriches HGNC gene symbols and
+    genomic coordinates from the paired ``path`` TSV. Otherwise loads peptides directly from
+    the ``path`` TSV.
+    """
+    tsv_path = Path(path)
+    lines, delim = _open_table_lines(tsv_path)
+    if fasta_path is not None:
+        gv_by_tx_pc: dict[tuple[str, str], tuple[str, str]] = {}
+        gv_by_tx: dict[str, tuple[str, str]] = {}
+        if lines:
+            for row in csv.DictReader(lines, delimiter=delim):
+                tx = _first_non_na(row.get("transcripts"), row.get("transcript_id")).split(".")[0].strip()
+                pc_raw = unquote(_first_non_na(row.get("variant_details_protein"))).split(":")[-1].strip()
+                pc = shorten_hgvsp(pc_raw) if pc_raw else ""
+                vdb = _first_non_na(row.get("vardbid"))
+                if not vdb or not re.match(r"^(?:chr)?[\w]+:\d+:", vdb):
+                    ch = _first_non_na(row.get("chr"), row.get("chrom"))
+                    pos = _first_non_na(row.get("pos"), row.get("start"))
+                    vdb = f"{ch if ch.lower().startswith('chr') else 'chr' + ch}:{pos}" if (ch and pos) else ""
+                vtype = _first_non_na(row.get("variant type"), row.get("variant_type"))
+                if tx and vdb:
+                    gv_by_tx_pc.setdefault((tx, pc), (vdb, vtype))
+                    gv_by_tx.setdefault(tx, (vdb, vtype))
+        sym_map = ensg_to_symbol or {}
+        fa_records: list[SourceRecord] = []
+        for idx, (hdr, seq) in enumerate(read_fasta(fasta_path), 1):
+            if "_mut_" not in hdr:
+                continue
+            cleaned = seq.strip().upper().rstrip("*")
+            if not cleaned or "*" in cleaned:
+                continue
+            parts = hdr.split("|")
+            mut_id = parts[1] if len(parts) > 1 else f"nfcore_{idx}"
+            ensg = parts[2].split(".")[0] if len(parts) > 2 else ""
+            enst = parts[3].split(".")[0] if len(parts) > 3 else ""
+            conseq = parts[6] if len(parts) > 6 else ""
+            hgvsp_raw = unquote(parts[8]).split(":")[-1] if len(parts) > 8 else ""
+            pc = shorten_hgvsp(hgvsp_raw) if hgvsp_raw else ""
+            gene = sym_map.get(ensg, ensg or mut_id)
+            gv, vtype = gv_by_tx_pc.get((enst, pc)) or gv_by_tx.get(enst, ("", ""))
+            acls = _infer_class_from_effect(gene, f"{conseq} {vtype} {pc}", gv)
+            fa_records.append(
+                SourceRecord(
+                    pipeline="nf-core/epitopeprediction",
+                    source_id=f"nfcore:{mut_id}:{enst}",
+                    sequence=cleaned,
+                    gene=gene,
+                    antigen_class=acls,
+                    event=f"{enst}:{conseq}:{pc}".strip(":"),
+                    genomic_variant=gv,
+                    protein_change=pc,
+                    sample_id=sample_id,
+                )
+            )
+        return fa_records
+
     if not lines:
         return []
     records: list[SourceRecord] = []
@@ -1109,25 +1205,31 @@ def load_nfcore_epitopeprediction(path: str | Path, *, sample_id: str = "") -> l
     return records
 
 
-def load_nextneopi(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
-    """Load candidate epitopes from a ``nextNEOpi`` output TSV/CSV."""
-    lines, delim = _open_table_lines(Path(path))
+def _load_nextneopi_table(path: Path, *, sample_id: str = "", default_class: AntigenClass | None = None) -> list[SourceRecord]:
+    lines, delim = _open_table_lines(path)
     if not lines:
         return []
     records: list[SourceRecord] = []
-    seen_seqs: set[str] = set()
+    seen_keys: set[tuple[str, str]] = set()
     for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
         seq = _first_non_na(
             row.get("MT Epitope Seq"),
             row.get("MT_Epitope_Seq"),
             row.get("mut_peptide"),
+            row.get("Fusion_Peptide"),
             row.get("peptide"),
             row.get("Peptide"),
         ).upper().rstrip("*")
-        if not seq or "*" in seq or seq in seen_seqs:
+        if not seq or "*" in seq:
             continue
-        seen_seqs.add(seq)
-        gene = _first_non_na(row.get("Gene Name"), row.get("Gene_Name"), row.get("gene"), f"nextneopi_{idx}")
+        fusion = _first_non_na(row.get("Fusion"), row.get("Fusion_Gene"), row.get("fusion"))
+        if fusion:
+            gene = fusion.replace("::", "--").replace("/", "--")
+        else:
+            gene = _first_non_na(row.get("Gene Name"), row.get("Gene_Name"), row.get("gene"), f"nextneopi_{idx}")
+        if (seq, gene) in seen_keys:
+            continue
+        seen_keys.add((seq, gene))
         vtype = _first_non_na(row.get("Variant Type"), row.get("Variant_Type"), row.get("variant_type"))
         mut = _first_non_na(row.get("HGVSp"), row.get("Mutation"), row.get("protein_change"))
         chrom = _first_non_na(row.get("Chromosome"), row.get("chr"))
@@ -1138,20 +1240,111 @@ def load_nextneopi(path: str | Path, *, sample_id: str = "") -> list[SourceRecor
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
             gv = f"{c_norm}:{pos}:{ref}>{alt}"
         else:
-            gv = ""
+            gv = _first_non_na(row.get("Breakpoint1"), row.get("Breakpoints"))
+        if default_class is not None:
+            acls = default_class
+        elif fusion:
+            acls = AntigenClass.GENE_FUSION
+        else:
+            acls = _infer_class_from_effect(gene, f"{vtype} {mut}", gv)
+        pc = f"fusion:{gene}" if (acls is AntigenClass.GENE_FUSION and not mut) else (
+            shorten_hgvsp(mut) if mut.startswith("p.") else mut
+        )
         records.append(
             SourceRecord(
                 pipeline="nextNEOpi",
-                source_id=f"nextneopi:{idx}:{gene}",
+                source_id=f"nextneopi:{path.stem}:{idx}:{gene}",
                 sequence=seq,
                 gene=gene,
-                antigen_class=_infer_class_from_effect(gene, f"{vtype} {mut}", gv),
+                antigen_class=acls,
                 event=f"{gene}:{vtype}:{mut}".strip(":"),
                 genomic_variant=gv,
-                protein_change=shorten_hgvsp(mut) if mut.startswith("p.") else mut,
+                protein_change=pc,
                 sample_id=sample_id,
             )
         )
+    return records
+
+
+def load_nextneopi(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load candidate neoantigens from a ``nextNEOpi`` output file or sample results directory.
+
+    Accepts either:
+    - A single ``nextNEOpi`` epitope/NeoFuse TSV/CSV file, or
+    - A ``nextNEOpi`` sample results directory (e.g. ``results/analyses/<sample>/``), auto-loading
+      ``pVACseq`` protein FASTAs (or MHC-I TSVs), ``pVACsplice`` splicing FASTAs/TSVs
+      (``AntigenClass.NOVEL_SPLICE``), and ``NeoFuse`` Class I fusion TSVs
+      (``AntigenClass.GENE_FUSION``) all attributed to ``pipeline="nextNEOpi"``.
+    """
+    p = Path(path)
+    if p.is_file():
+        return _load_nextneopi_table(p, sample_id=sample_id)
+    if not p.is_dir():
+        return []
+
+    records: list[SourceRecord] = []
+    # 1. pVACseq: prefer full mutant protein FASTAs when present (enables 8-15mer extraction), else TSVs
+    pvacseq_fastas = sorted(
+        f for f in p.rglob("*.fa*")
+        if f.is_file()
+        and ("pvacseq" in str(f).lower() or "mhc_i" in f.name.lower())
+        and "pvacsplice" not in str(f).lower()
+        and "blast" not in f.name.lower()
+        and "epitopes" not in f.name.lower()
+        and not f.name.endswith(".fai")
+    )
+    pvacseq_tsvs = sorted(
+        f for f in p.rglob("*.tsv")
+        if f.is_file()
+        and ("mhc_i" in f.name.lower() or "pvacseq" in str(f).lower())
+        and "pvacsplice" not in str(f).lower()
+        and "neofuse" not in str(f).lower()
+        and "class_ii" not in str(f).lower()
+        and "mhc_ii" not in f.name.lower()
+        and "unsupported" not in f.name.lower()
+    )
+    if pvacseq_fastas:
+        ep_tsv = pvacseq_tsvs[0] if pvacseq_tsvs else None
+        for fa in pvacseq_fastas:
+            for r in load_pvacseq_fasta(fa, epitopes_tsv=ep_tsv, sample_id=sample_id):
+                records.append(replace(r, pipeline="nextNEOpi", source_id=f"nextneopi:{r.source_id}"))
+    else:
+        for tsv in pvacseq_tsvs:
+            records.extend(_load_nextneopi_table(tsv, sample_id=sample_id))
+
+    # 2. pVACsplice: splicing neoantigens (FASTA preferred, else TSV)
+    pvacsplice_fastas = sorted(
+        f for f in p.rglob("*.fa*")
+        if f.is_file() and "pvacsplice" in str(f).lower() and not f.name.endswith(".fai")
+    )
+    pvacsplice_tsvs = sorted(
+        f for f in p.rglob("*.tsv")
+        if f.is_file()
+        and "pvacsplice" in str(f).lower()
+        and "mhc_ii" not in f.name.lower()
+        and "class_ii" not in str(f).lower()
+    )
+    if pvacsplice_fastas:
+        for fa in pvacsplice_fastas:
+            for r in load_pvacsplice_fasta(fa, sample_id=sample_id):
+                records.append(replace(r, pipeline="nextNEOpi", source_id=f"nextneopi:{r.source_id}"))
+    else:
+        for tsv in pvacsplice_tsvs:
+            records.extend(_load_nextneopi_table(tsv, sample_id=sample_id, default_class=AntigenClass.NOVEL_SPLICE))
+
+    # 3. NeoFuse: fusion neoantigens (prefer filtered Class I table, else unfiltered Class I)
+    neofuse_tsvs = sorted(
+        f for f in p.rglob("*.tsv")
+        if f.is_file()
+        and "neofuse" in str(f).lower()
+        and "class_ii" not in str(f).lower()
+        and "mhcii" not in f.name.lower()
+        and "unsupported" not in f.name.lower()
+    )
+    filtered_nf = [f for f in neofuse_tsvs if "unfiltered" not in f.name.lower() and "filtered" in f.name.lower()]
+    for tsv in (filtered_nf or neofuse_tsvs):
+        records.extend(_load_nextneopi_table(tsv, sample_id=sample_id, default_class=AntigenClass.GENE_FUSION))
+
     return records
 
 
