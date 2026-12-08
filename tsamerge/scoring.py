@@ -648,6 +648,8 @@ def score_and_filter_peptides(
         if nm_key is not None:
             scores[f"{netmhcpan_prefix}_best_allele"] = nm_best.allele if nm_best else ""
             scores[f"{netmhcpan_prefix}_rank_el_pct"] = nm_best.rank_el_pct if nm_best else None
+            if nm_best is not None and nm_best.score_el is not None:
+                scores[f"{netmhcpan_prefix}_score_el"] = nm_best.score_el
             scores[f"{netmhcpan_prefix}_affinity_nM"] = nm_best.affinity_nm if nm_best else None
             pass_nm = (
                 nm_best is not None
@@ -658,6 +660,8 @@ def score_and_filter_peptides(
             if nm_ba_best is not None or crit.max_netmhcpan_rank_ba_pct is not None:
                 scores[f"{netmhcpan_prefix}_best_ba_allele"] = nm_ba_best.allele if nm_ba_best else ""
                 scores[f"{netmhcpan_prefix}_rank_ba_pct"] = nm_ba_best.rank_ba_pct if nm_ba_best else None
+                if nm_ba_best is not None and nm_ba_best.affinity_nm is not None:
+                    scores[f"{netmhcpan_prefix}_ba_affinity_nM"] = nm_ba_best.affinity_nm
             if crit.max_netmhcpan_rank_ba_pct is not None:
                 pass_nm_ba = (
                     nm_ba_best is not None
@@ -670,7 +674,11 @@ def score_and_filter_peptides(
             scores[f"{mhcflurry_prefix}_best_allele"] = mf_best.allele if mf_best else ""
             scores[f"{mhcflurry_prefix}_presentation_pct"] = mf_best.presentation_pct if mf_best else None
             scores[f"{mhcflurry_prefix}_presentation_score"] = mf_best.presentation_score if mf_best else None
+            if mf_best is not None and mf_best.processing_score is not None:
+                scores[f"{mhcflurry_prefix}_processing_score"] = mf_best.processing_score
             scores[f"{mhcflurry_prefix}_affinity_nM"] = mf_best.affinity_nm if mf_best else None
+            if mf_best is not None and mf_best.affinity_pct is not None:
+                scores[f"{mhcflurry_prefix}_affinity_pct"] = mf_best.affinity_pct
             pass_mf = (
                 mf_best is not None
                 and mf_best.presentation_pct is not None

@@ -497,7 +497,89 @@ def test_netmhcpan_ba_rank_third_or_criterion_and_allele_consistency() -> None:
     assert sc["pass_netmhcpan42"] is False
     assert sc["netmhcpan42_best_ba_allele"] == "HLA-B*08:01"
     assert sc["netmhcpan42_rank_ba_pct"] == 1.2
+    assert sc["netmhcpan42_ba_affinity_nM"] == 85.0
     assert sc["pass_netmhcpan42_ba"] is True
     assert sc["pass_mhcflurry25"] is False
     assert sc["pass_selection"] is True
+
+
+def test_full_mhctools_fields_and_per_allele_scores_tsv_export(tmp_path: Path) -> None:
+    """Export emits score_el, ba_affinity_nM, processing_score on clean_peptides.tsv AND
+    writes {sample}_clean_peptides_per_allele_scores.tsv with every passing peptide x allele."""
+    from tsamerge.export import export_bundle
+
+    wt = "MMMMMMMMMM" + "AALAEAATPY" + "VVVVVVVVVV"
+    mut = "MMMMMMMMMM" + "AALAEAATLY" + "VVVVVVVVVV"
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"SF3B1": [("ENSP_SF3B1", wt)]})
+    res = merge_sources(
+        [
+            SourceRecord(
+                pipeline="Isovar",
+                source_id="iso1",
+                sequence=mut,
+                gene="SF3B1",
+                antigen_class=AntigenClass.MISSENSE_SNV,
+                genomic_variant="chr2:197402110:C>T",
+                protein_change="p.P19L",
+            )
+        ],
+        sample_id="S1",
+    )
+    for prot in res.proteins:
+        prot.alignment = align_protein_to_wt(prot, proteome)
+    peps = extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=9)
+    target = next(p.peptide for p in peps if p.peptide == "AALAEAATL")
+
+    nm_scores = [
+        AlleleScore(target, "HLA-A*01:01", "netmhcpan", rank_el_pct=0.25, score_el=0.812, rank_ba_pct=1.80, affinity_nm=120.0),
+        AlleleScore(target, "HLA-B*08:01", "netmhcpan", rank_el_pct=4.50, score_el=0.050, rank_ba_pct=0.60, affinity_nm=42.5),
+    ]
+    mf_scores = [
+        AlleleScore(target, "HLA-A*01:01", "mhcflurry", affinity_nm=110.0, presentation_pct=0.40, presentation_score=0.85, processing_score=0.62, affinity_pct=0.33),
+        AlleleScore(target, "HLA-B*08:01", "mhcflurry", affinity_nm=55.0, presentation_pct=1.90, presentation_score=0.45, processing_score=0.62, affinity_pct=0.21),
+    ]
+    kept, excl, all_allele_scores = score_and_filter_peptides(
+        [p for p in peps if p.peptide == target],
+        alleles=["HLA-A*01:01", "HLA-B*08:01"],
+        scorers=[
+            PrecomputedScorer(nm_scores, predictor="netmhcpan"),
+            PrecomputedScorer(mf_scores, predictor="mhcflurry"),
+        ],
+        criteria=SelectionCriteria(
+            mode="union",
+            max_netmhcpan_rank_el_pct=2.0,
+            max_netmhcpan_rank_ba_pct=2.0,
+            max_mhcflurry_presentation_pct=2.0,
+        ),
+        netmhcpan_prefix="netmhcpan42",
+        mhcflurry_prefix="mhcflurry25",
+    )
+    res.peptides = kept
+    res.excluded_peptides = excl
+    res.allele_scores = all_allele_scores
+    export_bundle(res, tmp_path / "out", create_zip=False)
+
+    # 1. Verify extra scalar mhctools fields on main clean_peptides.tsv
+    main_rows = list(csv.DictReader((tmp_path / "out" / "S1_clean_peptides.tsv").open(), delimiter="\t"))
+    assert len(main_rows) == 1
+    r0 = main_rows[0]
+    assert float(r0["netmhcpan42_score_el"]) == 0.812
+    assert float(r0["netmhcpan42_ba_affinity_nM"]) == 42.5
+    assert r0["netmhcpan42_best_ba_allele"] == "HLA-B*08:01"
+    assert float(r0["mhcflurry25_processing_score"]) == 0.62
+    assert float(r0["mhcflurry25_affinity_pct"]) == 0.33
+
+    # 2. Verify full per-(peptide, allele) scores TSV
+    pa_path = tmp_path / "out" / "S1_clean_peptides_per_allele_scores.tsv"
+    assert pa_path.is_file()
+    pa_rows = list(csv.DictReader(pa_path.open(), delimiter="\t"))
+    assert len(pa_rows) == 2
+    assert [r["allele"] for r in pa_rows] == ["HLA-A*01:01", "HLA-B*08:01"]
+    assert float(pa_rows[0]["netmhcpan_rank_el_pct"]) == 0.25
+    assert float(pa_rows[0]["netmhcpan_score_el"]) == 0.812
+    assert float(pa_rows[1]["netmhcpan_rank_ba_pct"]) == 0.60
+    assert float(pa_rows[1]["netmhcpan_affinity_nM"]) == 42.5
+    assert float(pa_rows[0]["mhcflurry_processing_score"]) == 0.62
+    assert float(pa_rows[1]["mhcflurry_presentation_pct"]) == 1.90
+    assert "S1_clean_peptides_per_allele_scores.tsv" in (tmp_path / "out" / "SHA256SUMS.txt").read_text()
 

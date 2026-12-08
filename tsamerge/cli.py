@@ -455,7 +455,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
                 max_affinity_nm=args.max_affinity_nm,
                 filter_passing=not args.keep_all_peptides,
             )
-            kept_peps, excl_peps, _ = score_and_filter_peptides(
+            kept_peps, excl_peps, all_allele_scores = score_and_filter_peptides(
                 peptides,
                 alleles=alleles,
                 scorers=scorers,
@@ -468,6 +468,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             )
             result.peptides = kept_peps
             result.excluded_peptides = excl_peps
+            result.allele_scores = all_allele_scores
             pred_labels = []
             for sc in scorers:
                 ver = getattr(sc, "version", None)
