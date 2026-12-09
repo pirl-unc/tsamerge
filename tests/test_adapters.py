@@ -223,3 +223,53 @@ def test_nfcore_epitopeprediction_supports_paired_epytope_fasta(tmp_path):
     assert recs[0].genomic_variant == "chr2:202035500:C>T"
     assert recs[0].protein_change == "p.P285S"
     assert recs[0].antigen_class is AntigenClass.MISSENSE_SNV
+
+
+def test_nextneopi_v15_neoantigens_layout_splicing_and_rna_filter(tmp_path):
+    """Real nextNEOpi v1.5 layout: Class_I/{Canonical,Splicing,Fusions}, Epitope Seq, RNA filter."""
+    neo = tmp_path / "neoantigens" / "HCC1395" / "Class_I"
+    (neo / "Canonical").mkdir(parents=True)
+    (neo / "Splicing").mkdir(parents=True)
+    (neo / "Fusions").mkdir(parents=True)
+    # Also create duplicate analyses/ tree to verify we don't double-load
+    (tmp_path / "analyses" / "HCC1395" / "12_pVACseq" / "MHC_Class_I").mkdir(parents=True)
+    (tmp_path / "analyses" / "HCC1395" / "12_pVACseq" / "MHC_Class_I" / "HCC1395_MHC_Class_I_all_epitopes.tsv").write_text(
+        "Chromosome\tStart\tReference\tVariant\tVariant Type\tGene Name\tHGVSp\tMT Epitope Seq\tTumor RNA Depth\tTumor RNA VAF\n"
+        "chr1\t100\tG\tA\tmissense\tSMG5\tp.Pro549Leu\tPPRGRSEAL\t146\t1.0\n"
+    )
+    (neo / "Canonical" / "HCC1395_MHC_Class_I_all_epitopes_ccf_ref_match.tsv").write_text(
+        "Chromosome\tStart\tReference\tVariant\tVariant Type\tGene Name\tHGVSp\tMT Epitope Seq\tTumor RNA Depth\tTumor RNA VAF\n"
+        "chr1\t100\tG\tA\tmissense\tSMG5\tp.Pro549Leu\tPPRGRSEAL\t146\t1.0\n"
+        "chr2\t200\tC\tT\tmissense\tUNEXPR\tp.Ala10Val\tVAAAAALLL\t-\t-\n"
+    )
+    (neo / "Canonical" / "HCC1395_MHC_Class_I_filtered_ccf_ref_match.tsv").write_text(
+        "Chromosome\tStart\tReference\tVariant\tVariant Type\tGene Name\tHGVSp\tMT Epitope Seq\tTumor RNA Depth\tTumor RNA VAF\n"
+        "chr1\t100\tG\tA\tmissense\tSMG5\tp.Pro549Leu\tPPRGRSEAL\t146\t1.0\n"
+    )
+    (neo / "Splicing" / "HCC1395_MHC_Class_I_all_epitopes_ref_match.tsv").write_text(
+        "Chromosome\tStart\tReference\tVariant\tJunction\tVariant Type\tGene Name\tHGVSp\tEpitope Seq\tTumor RNA Depth\tTumor RNA VAF\n"
+        "chr12\t21654541\tC\tA\tJUNC00000034\tsplice_donor_variant\tLDHB\t-\tHMMFNLSHY\t380\t0.853\n"
+    )
+    (neo / "Fusions" / "HCC1395_NeoFuse_MHC_Class_I_unfiltered_ref_match.tsv").write_text(
+        "Fusion\tGene1\tGene2\tBreakpoint1\tFusion_Peptide\n"
+        "BGN-ATP2B3\tBGN\tATP2B3\tchrX:153506923\tSPPPNLAWAL\n"
+    )
+
+    all_recs = load_nextneopi(tmp_path, sample_id="HCC1395", include_unfiltered=True)
+    assert len(all_recs) == 4
+    assert {r.sequence for r in all_recs} == {"PPRGRSEAL", "VAAAAALLL", "HMMFNLSHY", "SPPPNLAWAL"}
+
+    rna_recs = load_nextneopi(
+        tmp_path,
+        sample_id="HCC1395",
+        include_unfiltered=True,
+        min_rna_depth=1.0,
+        min_rna_vaf=0.0001,
+    )
+    assert len(rna_recs) == 3
+    by_seq = {r.sequence: r for r in rna_recs}
+    assert set(by_seq) == {"PPRGRSEAL", "HMMFNLSHY", "SPPPNLAWAL"}
+    assert by_seq["HMMFNLSHY"].antigen_class is AntigenClass.NOVEL_SPLICE
+    assert by_seq["HMMFNLSHY"].protein_change == "splice:JUNC00000034"
+    assert by_seq["SPPPNLAWAL"].antigen_class is AntigenClass.GENE_FUSION
+    assert by_seq["SPPPNLAWAL"].gene == "BGN--ATP2B3"
