@@ -1742,3 +1742,293 @@ def load_ipepgen(
             )
         )
     return records
+
+
+def _normalize_hmf_variant_info(var_info: str) -> str:
+    """Normalize Hartwig NEO ``VariantInfo`` (``chr1:100:C:T`` -> ``chr1:100:C>T``)."""
+    s = var_info.strip()
+    if not s:
+        return ""
+    parts = s.split(":")
+    if len(parts) == 4 and parts[1].isdigit() and "-" not in s:
+        chrom = parts[0] if parts[0].lower().startswith("chr") else f"chr{parts[0]}"
+        return f"{chrom}:{parts[1]}:{parts[2]}>{parts[3]}"
+    return s
+
+
+def _classify_hmf_variant_type(var_type: str, variant_info: str, gene: str) -> AntigenClass:
+    vt = var_type.strip().upper()
+    if "FUSION" in vt or vt == "SV":
+        return AntigenClass.GENE_FUSION
+    if "FRAMESHIFT" in vt:
+        return AntigenClass.FRAMESHIFT
+    if "INFRAME" in vt:
+        return AntigenClass.INFRAME_INDEL
+    if "SPLICE" in vt:
+        return AntigenClass.NOVEL_SPLICE
+    if "MISSENSE" in vt or vt == "SNV" or vt == "MNV":
+        parts = variant_info.split(":")
+        if len(parts) == 4 and len(parts[2]) > 1 and len(parts[2]) == len(parts[3]):
+            return AntigenClass.CIS_MNV_PHASED
+        return AntigenClass.MISSENSE_SNV
+    return _infer_class_from_effect(gene, vt, variant_info)
+
+
+def _load_hmf_isf_rna_support(isf_path: Path) -> dict[str, tuple[int, float]]:
+    """Load Isofox ``*.isf.neoepitope.tsv`` RNA support keyed by ``NeId`` -> (FragmentCount, mean_depth)."""
+    lines, delim = _open_table_lines(isf_path)
+    if not lines:
+        return {}
+    out: dict[str, tuple[int, float]] = {}
+    for row in csv.DictReader(lines, delimiter=delim):
+        ne_id = (row.get("NeId") or "").strip()
+        if not ne_id:
+            continue
+        frags = _parse_optional_float(row.get("FragmentCount"))
+        dp_up = _parse_optional_float(row.get("BaseDepthUp")) or 0.0
+        dp_dn = _parse_optional_float(row.get("BaseDepthDown")) or 0.0
+        out[ne_id] = (int(frags) if frags is not None else 0, 0.5 * (dp_up + dp_dn))
+    return out
+
+
+def _load_hmf_neo_sequence_table(
+    path: Path,
+    *,
+    sample_id: str = "",
+    pipeline: str = "nf-core/oncoanalyser",
+    isf_support: dict[str, tuple[int, float]] | None = None,
+    min_rna_frags: int | None = None,
+    min_effective_tpm: float | None = None,
+) -> list[SourceRecord]:
+    """Load Hartwig NEO ``*.neo.neo_data.tsv`` or ``*.neo.neoepitope.tsv`` mutant AA sequences."""
+    lines, delim = _open_table_lines(path)
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    seen_keys: set[tuple[str, str, tuple[tuple[int, int], ...]]] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        ne_id = _first_non_na(row.get("NeId"), str(idx))
+        if min_rna_frags is not None:
+            frags_f = _parse_optional_float(row.get("RnaFrags") or row.get("FragmentCount"))
+            if frags_f is None and isf_support is not None and ne_id in isf_support:
+                frags_f = float(isf_support[ne_id][0])
+            if frags_f is None or frags_f < min_rna_frags:
+                continue
+        if min_effective_tpm is not None:
+            eff_tpm = _parse_optional_float(row.get("EffectiveTpm") or row.get("RawEffectiveTpm"))
+            if eff_tpm is None or eff_tpm < min_effective_tpm:
+                continue
+
+        up_aa = _first_non_na(row.get("UpstreamAA"), row.get("UpAminoAcids")).upper()
+        novel_aa = _first_non_na(row.get("NovelAA"), row.get("NovelAminoAcids")).upper()
+        down_aa = _first_non_na(row.get("DownstreamAA"), row.get("DownAminoAcids")).upper()
+        if up_aa == "-":
+            up_aa = ""
+        if novel_aa == "-":
+            novel_aa = ""
+        if down_aa == "-":
+            down_aa = ""
+        seq = f"{up_aa}{novel_aa}{down_aa}".rstrip("*")
+        if not seq or "*" in seq:
+            continue
+
+        # Exact somatic interval from Up / Novel / Down segmentation
+        somatic_ivs: tuple[tuple[int, int], ...] = ()
+        if novel_aa:
+            s0 = len(up_aa)
+            e0 = min(len(seq), s0 + len(novel_aa))
+            if 0 <= s0 < e0 <= len(seq):
+                somatic_ivs = ((s0, e0),)
+        elif up_aa and down_aa and 0 < len(up_aa) < len(seq):
+            # Pure in-frame deletion or fusion junction (zero-width breakpoint spanned by peptides)
+            somatic_ivs = ((len(up_aa), len(up_aa)),)
+
+        gene_up = _first_non_na(row.get("GeneNameUp"))
+        gene_dn = _first_non_na(row.get("GeneNameDown"))
+        gene_single = _first_non_na(row.get("GeneName"), row.get("Gene"))
+        if gene_up and gene_dn and gene_up != gene_dn:
+            gene = f"{gene_up}--{gene_dn}"
+        elif gene_up:
+            gene = gene_up
+        elif gene_single:
+            gene = gene_single.replace("_", "--") if "FUSION" in (row.get("VariantType") or "").upper() else gene_single
+        else:
+            gene = f"oncoanalyser_{ne_id}"
+
+        key = (seq, gene, somatic_ivs)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+
+        var_type = _first_non_na(row.get("VariantType"))
+        var_info = _first_non_na(row.get("VariantInfo"))
+        gv = _normalize_hmf_variant_info(var_info)
+        acls = _classify_hmf_variant_type(var_type, var_info, gene)
+        pc = f"fusion:{gene}" if acls is AntigenClass.GENE_FUSION else var_type.lower()
+        records.append(
+            SourceRecord(
+                pipeline=pipeline,
+                source_id=f"hmf_neo:{ne_id}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=f"{gene}:{var_type}:{gv}".strip(":"),
+                genomic_variant=gv,
+                protein_change=pc,
+                sample_id=sample_id or _first_non_na(row.get("SampleId")),
+                somatic_intervals=somatic_ivs,
+            )
+        )
+    return records
+
+
+def _load_hmf_neo_peptide_scores(
+    path: Path,
+    *,
+    sample_id: str = "",
+    pipeline: str = "nf-core/oncoanalyser",
+    min_effective_tpm: float | None = None,
+) -> list[SourceRecord]:
+    """Load Hartwig NEO ``*.neo.peptide_scores.tsv`` scored peptide rows."""
+    lines, delim = _open_table_lines(path)
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    seen_keys: set[tuple[str, str]] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        if min_effective_tpm is not None:
+            eff_tpm = _parse_optional_float(row.get("EffectiveTpm"))
+            if eff_tpm is None or eff_tpm < min_effective_tpm:
+                continue
+        seq = _first_non_na(row.get("Peptide"), row.get("peptide")).upper().rstrip("*")
+        if not seq or "*" in seq:
+            continue
+        var_type = _first_non_na(row.get("VariantType"))
+        var_info = _first_non_na(row.get("VariantInfo"))
+        raw_gene = _first_non_na(row.get("Gene"), row.get("GeneName"), f"oncoanalyser_{idx}")
+        gene = raw_gene.replace("_", "--") if "FUSION" in var_type.upper() else raw_gene
+        if (seq, gene) in seen_keys:
+            continue
+        seen_keys.add((seq, gene))
+        gv = _normalize_hmf_variant_info(var_info)
+        acls = _classify_hmf_variant_type(var_type, var_info, gene)
+        ne_ids = _first_non_na(row.get("NeIds"), str(idx))
+        records.append(
+            SourceRecord(
+                pipeline=pipeline,
+                source_id=f"hmf_neo_pep:{ne_ids}:{idx}:{gene}",
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=f"{gene}:{var_type}:{gv}".strip(":"),
+                genomic_variant=gv,
+                protein_change=f"fusion:{gene}" if acls is AntigenClass.GENE_FUSION else var_type.lower(),
+                sample_id=sample_id or _first_non_na(row.get("SampleId")),
+            )
+        )
+    return records
+
+
+def load_oncoanalyser(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    pipeline: str = "nf-core/oncoanalyser",
+    isf_neoepitope_tsv: str | Path | None = None,
+    min_rna_frags: int | None = None,
+    min_effective_tpm: float | None = None,
+) -> list[SourceRecord]:
+    """Load mutant-ORF neoepitopes from ``nf-core/oncoanalyser`` / Hartwig ``hmftools NEO``.
+
+    Accepts either:
+    - A single Hartwig NEO TSV (``*.neo.neoepitope.tsv``, ``*.neo.neo_data.tsv``, or
+      ``*.neo.peptide_scores.tsv``), or
+    - An ``nf-core/oncoanalyser`` sample/group directory (e.g. ``<group_id>/`` or
+      ``<group_id>/neo/``), preferring full segmented mutant AA tables
+      (``*.neo.neoepitope.tsv`` or ``*.neo.neo_data.tsv`` paired with
+      ``*.isf.neoepitope.tsv`` RNA support) so ``tsamerge`` extracts exact 8–15mers
+      across ``UpstreamAA`` + ``NovelAA`` + ``DownstreamAA`` with ``somatic_intervals``,
+      falling back to ``*.neo.peptide_scores.tsv`` when only scored peptides exist.
+    """
+    p = Path(path)
+    isf_support: dict[str, tuple[int, float]] | None = None
+    if isf_neoepitope_tsv is not None and Path(isf_neoepitope_tsv).is_file():
+        isf_support = _load_hmf_isf_rna_support(Path(isf_neoepitope_tsv))
+
+    if p.is_file():
+        lines, delim = _open_table_lines(p)
+        header = set(lines[0].split(delim)) if lines else set()
+        if {"UpstreamAA", "UpAminoAcids", "NovelAA", "NovelAminoAcids"} & header:
+            return _load_hmf_neo_sequence_table(
+                p,
+                sample_id=sample_id,
+                pipeline=pipeline,
+                isf_support=isf_support,
+                min_rna_frags=min_rna_frags,
+                min_effective_tpm=min_effective_tpm,
+            )
+        return _load_hmf_neo_peptide_scores(
+            p,
+            sample_id=sample_id,
+            pipeline=pipeline,
+            min_effective_tpm=min_effective_tpm,
+        )
+
+    if not p.is_dir():
+        return []
+
+    search_root = p / "neo" if (p / "neo").is_dir() else p
+    if isf_support is None:
+        isf_files = sorted(f for f in search_root.rglob("*.isf.neoepitope.tsv") if f.is_file())
+        if isf_files:
+            isf_support = {}
+            for isf_f in isf_files:
+                isf_support.update(_load_hmf_isf_rna_support(isf_f))
+
+    neo_summary = sorted(f for f in search_root.rglob("*.neo.neoepitope.tsv") if f.is_file())
+    if neo_summary:
+        recs: list[SourceRecord] = []
+        for f in neo_summary:
+            recs.extend(
+                _load_hmf_neo_sequence_table(
+                    f,
+                    sample_id=sample_id,
+                    pipeline=pipeline,
+                    isf_support=isf_support,
+                    min_rna_frags=min_rna_frags,
+                    min_effective_tpm=min_effective_tpm,
+                )
+            )
+        return recs
+
+    neo_data = sorted(f for f in search_root.rglob("*.neo.neo_data.tsv") if f.is_file())
+    if neo_data:
+        recs = []
+        for f in neo_data:
+            recs.extend(
+                _load_hmf_neo_sequence_table(
+                    f,
+                    sample_id=sample_id,
+                    pipeline=pipeline,
+                    isf_support=isf_support,
+                    min_rna_frags=min_rna_frags,
+                    min_effective_tpm=min_effective_tpm,
+                )
+            )
+        return recs
+
+    pep_scores = sorted(f for f in search_root.rglob("*.neo.peptide_scores.tsv") if f.is_file())
+    recs = []
+    for f in pep_scores:
+        recs.extend(
+            _load_hmf_neo_peptide_scores(
+                f,
+                sample_id=sample_id,
+                pipeline=pipeline,
+                min_effective_tpm=min_effective_tpm,
+            )
+        )
+    return recs
+
+
+load_hmftools_neo = load_oncoanalyser

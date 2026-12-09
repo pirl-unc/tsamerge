@@ -19,6 +19,7 @@ from .adapters import (
     load_lens_report,
     load_nextneopi,
     load_nfcore_epitopeprediction,
+    load_oncoanalyser,
     load_pvacseq_fasta,
     load_pvacsplice_fasta,
     load_scanneo2,
@@ -192,7 +193,8 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--pvacsplice", action="append", default=[], help="pVACsplice splicing protein FASTA (repeatable)")
     m.add_argument("--lens", action="append", default=[], help="LENS report TSV (repeatable)")
     m.add_argument("--nfcore-epitopeprediction", action="append", default=[], help="nf-core/epitopeprediction output TSV (repeatable)")
-    m.add_argument("--nextneopi", action="append", default=[], help="nextNEOpi output TSV/CSV (repeatable)")
+    m.add_argument("--oncoanalyser", action="append", default=[], help="nf-core/oncoanalyser / Hartwig NEO directory or TSV (repeatable)")
+    m.add_argument("--nextneopi", action="append", default=[], help="nextNEOpi output TSV/CSV or directory (repeatable)")
     m.add_argument("--snaf", action="append", default=[], help="SNAF splicing neoantigen TSV / T_candidates.txt (repeatable)")
     m.add_argument("--scanneo2", action="append", default=[], help="ScanNeo2 neoepitopes.txt or variant_effects.tsv (repeatable)")
     m.add_argument("--ipepgen", action="append", default=[], help="iPepGen prioritized/verified TSV or Module 1 non-reference FASTA (repeatable)")
@@ -323,6 +325,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         records.extend(load_lens_report(path, sample_id=args.sample_id))
     for path in args.nfcore_epitopeprediction:
         records.extend(load_nfcore_epitopeprediction(path, sample_id=args.sample_id))
+    for path in args.oncoanalyser:
+        records.extend(load_oncoanalyser(path, sample_id=args.sample_id))
     for path in args.nextneopi:
         records.extend(load_nextneopi(path, sample_id=args.sample_id))
     for path in args.snaf:
