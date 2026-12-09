@@ -2,10 +2,12 @@
 
 from tsamerge.adapters import (
     load_exacto_fasta,
+    load_hmftools_neo,
     load_isovar_fasta,
     load_lens_report,
     load_nextneopi,
     load_nfcore_epitopeprediction,
+    load_oncoanalyser,
     load_pvacseq_fasta,
     load_topiary_fragments,
     load_vaxrank_csv,
@@ -273,3 +275,79 @@ def test_nextneopi_v15_neoantigens_layout_splicing_and_rna_filter(tmp_path):
     assert by_seq["HMMFNLSHY"].protein_change == "splice:JUNC00000034"
     assert by_seq["SPPPNLAWAL"].antigen_class is AntigenClass.GENE_FUSION
     assert by_seq["SPPPNLAWAL"].gene == "BGN--ATP2B3"
+
+
+def test_oncoanalyser_loads_finder_isofox_and_scorer_tables(tmp_path):
+    """nf-core/oncoanalyser 3.0.1 / Hartwig NEO finder + Isofox + scorer TSVs."""
+    group_dir = tmp_path / "COLO829_group"
+    (group_dir / "neo" / "finder").mkdir(parents=True)
+    (group_dir / "neo" / "annotated_fusions").mkdir(parents=True)
+    (group_dir / "neo" / "scorer").mkdir(parents=True)
+
+    # 1. Finder neo_data.tsv (UpstreamAA / NovelAA / DownstreamAA) + Isofox RNA support
+    finder_tsv = group_dir / "neo" / "finder" / "COLO829T.neo.neo_data.tsv"
+    finder_tsv.write_text(
+        "NeId\tVariantType\tVariantInfo\tGeneIdUp\tGeneIdDown\tGeneNameUp\tGeneNameDown\tUpstreamAA\tDownstreamAA\tNovelAA\n"
+        "1\tMISSENSE\tchr7:140753336:A:T\tENSG1\tENSG1\tBRAF\tBRAF\tGLATEKSRWS\tGSHQFEQLSG\tE\n"
+        "2\tMISSENSE\tchr8:125436371:CC:TT\tENSG2\tENSG2\tTRIB1\tTRIB1\tAAAAAKKK\tGGGGLLLL\tFF\n"
+        "3\tINFRAME_FUSION\tchr19:100:1-chr6:200:-1\tENSG3\tENSG4\tEIF3K\tCYP39A1\tMAAAAKLL\tVVVVPPQR\t\n"
+        "4\tFRAMESHIFT\tchr9:21971120:C:CATCT\tENSG5\tENSG5\tCDKN2A\tCDKN2A\tMAAAA\t\tCCCCCCCCCC\n"
+    )
+    isf_tsv = group_dir / "neo" / "annotated_fusions" / "COLO829T.isf.neoepitope.tsv"
+    isf_tsv.write_text(
+        "NeId\tVariantType\tVariantInfo\tFragmentCount\tBaseDepthUp\tBaseDepthDown\n"
+        "1\tMISSENSE\tchr7:140753336:A:T\t12\t40\t42\n"
+        "2\tMISSENSE\tchr8:125436371:CC:TT\t0\t10\t10\n"
+        "3\tINFRAME_FUSION\tchr19:100:1-chr6:200:-1\t5\t20\t22\n"
+        "4\tFRAMESHIFT\tchr9:21971120:C:CATCT\t8\t30\t30\n"
+    )
+
+    recs = load_oncoanalyser(group_dir, sample_id="COLO829")
+    assert len(recs) == 4
+    assert all(r.pipeline == "nf-core/oncoanalyser" for r in recs)
+    by_gene = {r.gene: r for r in recs}
+
+    assert by_gene["BRAF"].antigen_class is AntigenClass.MISSENSE_SNV
+    assert by_gene["BRAF"].genomic_variant == "chr7:140753336:A>T"
+    assert by_gene["BRAF"].sequence == "GLATEKSRWSEGSHQFEQLSG"
+    assert by_gene["BRAF"].somatic_intervals == ((10, 11),)
+
+    assert by_gene["TRIB1"].antigen_class is AntigenClass.CIS_MNV_PHASED
+    assert by_gene["TRIB1"].genomic_variant == "chr8:125436371:CC>TT"
+    assert by_gene["TRIB1"].somatic_intervals == ((8, 10),)
+
+    assert by_gene["EIF3K--CYP39A1"].antigen_class is AntigenClass.GENE_FUSION
+    assert by_gene["EIF3K--CYP39A1"].sequence == "MAAAAKLLVVVVPPQR"
+    assert by_gene["EIF3K--CYP39A1"].somatic_intervals == ((8, 8),)
+
+    assert by_gene["CDKN2A"].antigen_class is AntigenClass.FRAMESHIFT
+    assert by_gene["CDKN2A"].somatic_intervals == ((5, 15),)
+
+    # RNA fragment filter via joined Isofox table drops TRIB1 (FragmentCount=0)
+    rna_recs = load_hmftools_neo(group_dir, sample_id="COLO829", min_rna_frags=1)
+    assert {r.gene for r in rna_recs} == {"BRAF", "EIF3K--CYP39A1", "CDKN2A"}
+
+    # 2. Scorer neoepitope.tsv (UpAminoAcids / NovelAminoAcids / DownAminoAcids + EffectiveTpm)
+    summary_tsv = group_dir / "neo" / "scorer" / "COLO829T.neo.neoepitope.tsv"
+    summary_tsv.write_text(
+        "NeId\tVariantType\tVariantInfo\tGeneName\tUpAminoAcids\tNovelAminoAcids\tDownAminoAcids\tRnaFrags\tEffectiveTpm\n"
+        "10\tOUT_OF_FRAME_FUSION\tchrX:100:1-chrX:200:-1\tBGN_ATP2B3\tSPPPN\tLAWAL\t\t11\t25.4\n"
+        "11\tMISSENSE\tchr1:500:G:A\tLOWTPM\tAAAAAAAA\tV\tBBBBBBBB\t0\t0.0\n"
+    )
+    sum_recs = load_oncoanalyser(group_dir, sample_id="COLO829", min_effective_tpm=1.0)
+    assert len(sum_recs) == 1
+    assert sum_recs[0].gene == "BGN--ATP2B3"
+    assert sum_recs[0].antigen_class is AntigenClass.GENE_FUSION
+    assert sum_recs[0].somatic_intervals == ((5, 10),)
+
+    # 3. Direct peptide_scores.tsv fallback
+    pep_tsv = group_dir / "neo" / "scorer" / "COLO829T.neo.peptide_scores.tsv"
+    pep_tsv.write_text(
+        "NeIds\tVariantType\tVariantInfo\tGene\tAllele\tPeptide\tEffectiveTpm\n"
+        "10\tOUT_OF_FRAME_FUSION\tchrX:100:1-chrX:200:-1\tBGN_ATP2B3\tHLA-B*08:01\tSPPPNLAWAL\t25.4\n"
+        "10\tOUT_OF_FRAME_FUSION\tchrX:100:1-chrX:200:-1\tBGN_ATP2B3\tHLA-A*01:01\tSPPPNLAWAL\t25.4\n"
+    )
+    pep_recs = load_oncoanalyser(pep_tsv, sample_id="COLO829")
+    assert len(pep_recs) == 1
+    assert pep_recs[0].sequence == "SPPPNLAWAL"
+    assert pep_recs[0].gene == "BGN--ATP2B3"

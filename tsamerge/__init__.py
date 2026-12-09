@@ -1,11 +1,12 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.6.7"
+__version__ = "0.6.8"
 
 from .adapters import (
     load_exacto_fasta,
     load_exacto_proteoform_tsv,
     load_generic_fasta,
+    load_hmftools_neo,
     load_ipepgen,
     load_isovar_csv,
     load_isovar_fasta,
@@ -13,6 +14,7 @@ from .adapters import (
     load_lens_report,
     load_nextneopi,
     load_nfcore_epitopeprediction,
+    load_oncoanalyser,
     load_pvacseq_fasta,
     load_pvacsplice_fasta,
     load_scanneo2,
@@ -87,6 +89,7 @@ __all__ = [
     "load_exacto_fasta",
     "load_exacto_proteoform_tsv",
     "load_generic_fasta",
+    "load_hmftools_neo",
     "load_ipepgen",
     "load_isovar_csv",
     "load_isovar_fasta",
@@ -94,6 +97,7 @@ __all__ = [
     "load_lens_report",
     "load_nextneopi",
     "load_nfcore_epitopeprediction",
+    "load_oncoanalyser",
     "load_pvacseq_fasta",
     "load_pvacsplice_fasta",
     "load_scanneo2",
