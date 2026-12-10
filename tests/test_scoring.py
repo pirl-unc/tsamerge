@@ -583,3 +583,176 @@ def test_full_mhctools_fields_and_per_allele_scores_tsv_export(tmp_path: Path) -
     assert float(pa_rows[1]["mhcflurry_presentation_pct"]) == 1.90
     assert "S1_clean_peptides_per_allele_scores.tsv" in (tmp_path / "out" / "SHA256SUMS.txt").read_text()
 
+
+def test_sqlite_score_cache_chunked_resume_and_tsv_import(tmp_path: Path):
+    """Chunked SQLite caching commits each chunk immediately so interrupted runs resume cleanly."""
+    from tsamerge import SQLiteScoreCache, save_scores_tsv
+
+    recs = [
+        SourceRecord(
+            pipeline="Isovar",
+            source_id=f"iso{i}",
+            gene=f"G{i}",
+            antigen_class=AntigenClass.MISSENSE_SNV,
+            sequence=f"MAAA{chr(65 + i)}DEFGHK",
+        )
+        for i in range(4)
+    ]
+    res = merge_sources(recs, sample_id="S1", collapse_substrings=False)
+    for p in res.proteins:
+        p.alignment = align_protein_to_wt(p, None)
+    peps = extract_target_peptides(res.proteins, min_length=9, max_length=9)
+    assert len(peps) >= 4
+
+    calls: list[list[str]] = []
+
+    class FlakyChunkScorer:
+        name = "netmhcpan"
+
+        def __init__(self, fail_on_call: int | None = None) -> None:
+            self.fail_on_call = fail_on_call
+
+        def score(self, peptides, alleles, *, flanks=None):
+            calls.append(list(peptides))
+            if self.fail_on_call is not None and len(calls) == self.fail_on_call:
+                raise RuntimeError("simulated mid-run crash")
+            return [
+                AlleleScore(peptide=p, allele=a, predictor=self.name, rank_el_pct=0.5, rank_ba_pct=0.8)
+                for p in peptides
+                for a in alleles
+            ]
+
+    db_path = tmp_path / "scores.sqlite"
+    alleles = ["HLA-A*01:01", "HLA-B*08:01"]
+
+    # First run crashes on chunk 2, after chunk 1 (2 peptides x 2 alleles = 4 rows) is already committed
+    try:
+        score_and_filter_peptides(
+            peps,
+            alleles=alleles,
+            scorers=[FlakyChunkScorer(fail_on_call=2)],
+            score_cache=db_path,
+            chunk_size=2,
+        )
+        assert False, "expected simulated crash"
+    except RuntimeError as exc:
+        assert "simulated mid-run crash" in str(exc)
+
+    cache = SQLiteScoreCache(db_path)
+    assert cache.count() == 4
+    first_chunk_peps = set(calls[0])
+
+    # Second run resumes cleanly and NEVER re-scores peptides from chunk 1
+    calls.clear()
+    kept, excl, all_scores = score_and_filter_peptides(
+        peps,
+        alleles=alleles,
+        scorers=[FlakyChunkScorer(fail_on_call=None)],
+        score_cache=db_path,
+        chunk_size=2,
+    )
+    rescored_peps = {p for batch in calls for p in batch}
+    assert first_chunk_peps.isdisjoint(rescored_peps)
+    assert len(kept) == len(peps)
+    assert len(excl) == 0
+    assert len(all_scores) == len(peps) * len(alleles)
+    assert cache.count() == len(peps) * len(alleles)
+
+    # Third run is 100% cache hit (zero scorer invocations)
+    calls.clear()
+    score_and_filter_peptides(peps, alleles=alleles, scorers=[FlakyChunkScorer()], score_cache=db_path)
+    assert calls == []
+
+    # Verify import_tsv into fresh SQLite cache
+    tsv_path = tmp_path / "legacy.tsv"
+    save_scores_tsv(tsv_path, all_scores)
+    db2 = SQLiteScoreCache(tmp_path / "imported.db")
+    assert db2.import_tsv(tsv_path) == len(all_scores)
+    assert db2.count() == len(all_scores)
+
+
+def test_concurrent_scorers_overlap_and_share_sqlite_cache(tmp_path: Path):
+    """concurrent_scorers=True runs independent scorers in parallel and safely commits to SQLite."""
+    import threading
+
+    recs = [
+        SourceRecord(
+            pipeline="Isovar",
+            source_id="iso1",
+            gene="BRAF",
+            antigen_class=AntigenClass.MISSENSE_SNV,
+            sequence="MGLATEKSRWSG",
+        )
+    ]
+    res = merge_sources(recs, sample_id="S1", collapse_substrings=False)
+    res.proteins[0].alignment = align_protein_to_wt(res.proteins[0], None)
+    peps = extract_target_peptides(res.proteins, min_length=9, max_length=9)
+
+    barrier = threading.Barrier(2, timeout=5.0)
+
+    class BarrierScorer:
+        def __init__(self, name: str, is_mf: bool) -> None:
+            self.name = name
+            self.is_mf = is_mf
+
+        def score(self, peptides, alleles, *, flanks=None):
+            # Will raise BrokenBarrierError unless both scorers execute concurrently
+            barrier.wait()
+            if self.is_mf:
+                return [
+                    AlleleScore(peptide=p, allele=a, predictor=self.name, presentation_pct=0.7, presentation_score=0.9)
+                    for p in peptides
+                    for a in alleles
+                ]
+            return [
+                AlleleScore(peptide=p, allele=a, predictor=self.name, rank_el_pct=0.4, rank_ba_pct=0.9)
+                for p in peptides
+                for a in alleles
+            ]
+
+    db_path = tmp_path / "concurrent.sqlite"
+    kept, excl, all_scores = score_and_filter_peptides(
+        peps,
+        alleles=["HLA-A*01:01", "HLA-B*08:01"],
+        scorers=[BarrierScorer("netmhcpan", False), BarrierScorer("mhcflurry", True)],
+        score_cache=db_path,
+        chunk_size=2,
+        concurrent_scorers=True,
+    )
+    assert len(kept) == len(peps)
+    assert len(excl) == 0
+    assert len(all_scores) == len(peps) * 2 * 2
+    assert all(p.scores["pass_netmhcpan"] and p.scores["pass_mhcflurry"] for p in kept)
+
+
+def test_mhcflurry_scorer_pytorch_backend_hook(monkeypatch):
+    """MHCflurryScorer(pytorch_backend=...) invokes mhcflurry's configure_pytorch hook."""
+    import types
+
+    import tsamerge.scoring as scoring_mod
+
+    configured: list[str] = []
+
+    class FakeNN:
+        @staticmethod
+        def configure_pytorch(backend=None):
+            configured.append(str(backend))
+
+    orig_import = scoring_mod.importlib.import_module
+
+    def fake_import(name: str, *args, **kwargs):
+        if name == "mhcflurry.class1_neural_network":
+            return FakeNN
+        return orig_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(scoring_mod.importlib, "import_module", fake_import)
+
+    class DummyPred:
+        def predict(self, peptides, **kwargs):
+            return [types.SimpleNamespace(peptide=p, preds=[]) for p in peptides]
+
+    sc = MHCflurryScorer(predictor=DummyPred(), pytorch_backend="mps")
+    sc.score(["LATEKSRWS"], ["HLA-A*01:01"])
+    assert configured == ["mps"]
+
+

@@ -87,8 +87,29 @@ def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
     sc.add_argument("--score-mhcflurry", action="store_true", help="Shorthand for mhctools MHCflurry per-allele presentation scoring")
     sc.add_argument("--mhcflurry-models-path", default=None, help="Optional MHCflurry models directory passed to mhctools.MHCflurry")
     sc.add_argument("--mhcflurry-use-flanks", action="store_true", help="Pass 5-aa N/C protein flanks to mhctools.MHCflurry")
+    sc.add_argument(
+        "--mhcflurry-backend",
+        choices=("auto", "mps", "gpu", "cpu"),
+        default=None,
+        help="Optional PyTorch backend for MHCflurry (default: auto, preferring CUDA > Apple Silicon MPS > CPU)",
+    )
     sc.add_argument("--scores-tsv", action="append", default=[], help="Load precomputed (peptide, allele, predictor) TSV")
-    sc.add_argument("--score-cache", default=None, help="Path to read/write cached (peptide, allele, predictor) scores TSV")
+    sc.add_argument(
+        "--score-cache",
+        default=None,
+        help="Path to read/write cached (peptide, allele, predictor) scores (.sqlite/.db for incremental WAL cache, or .tsv)",
+    )
+    sc.add_argument(
+        "--score-chunk-size",
+        type=int,
+        default=None,
+        help="Optional peptide batch size per scorer call for incremental cache checkpointing (e.g. 20000)",
+    )
+    sc.add_argument(
+        "--concurrent-scorers",
+        action="store_true",
+        help="Run multiple scorers concurrently (e.g. CPU NetMHCpan alongside MPS/GPU MHCflurry)",
+    )
     sc.add_argument("--netmhcpan-prefix", default="netmhcpan", help="Output column prefix for NetMHCpan (default: netmhcpan)")
     sc.add_argument("--mhcflurry-prefix", default="mhcflurry", help="Output column prefix for MHCflurry (default: mhcflurry)")
     sc.add_argument(
@@ -129,6 +150,7 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
             sc = MHCflurryScorer(
                 use_flanks=args.mhcflurry_use_flanks,
                 models_path=args.mhcflurry_models_path,
+                pytorch_backend=getattr(args, "mhcflurry_backend", None),
                 min_length=min_len,
                 max_length=max_len,
             )
@@ -151,6 +173,7 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
             MHCflurryScorer(
                 use_flanks=args.mhcflurry_use_flanks,
                 models_path=args.mhcflurry_models_path,
+                pytorch_backend=getattr(args, "mhcflurry_backend", None),
                 min_length=min_len,
                 max_length=max_len,
             )
@@ -469,6 +492,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
                 mhcflurry_prefix=args.mhcflurry_prefix,
                 min_length=args.min_peptide_length,
                 max_length=args.max_peptide_length,
+                chunk_size=getattr(args, "score_chunk_size", None),
+                concurrent_scorers=bool(getattr(args, "concurrent_scorers", False)),
             )
             result.peptides = kept_peps
             result.excluded_peptides = excl_peps
@@ -606,6 +631,8 @@ def _cmd_score(args: argparse.Namespace) -> int:
         mhcflurry_prefix=args.mhcflurry_prefix,
         min_length=args.min_peptide_length,
         max_length=args.max_peptide_length,
+        chunk_size=getattr(args, "score_chunk_size", None),
+        concurrent_scorers=bool(getattr(args, "concurrent_scorers", False)),
     )
 
     out_path = Path(args.output_tsv)
