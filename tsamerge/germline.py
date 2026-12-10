@@ -31,7 +31,7 @@ from pathlib import Path
 
 from .adapters import read_fasta
 from .models import CanonicalProtein, PeptideRecord
-from .peptides import find_canonical_wt_hits
+from .peptides import find_canonical_wt_hits, find_substring_sources
 from .taxonomy import AntigenClass
 
 STRUCTURAL_ANTIGEN_CLASSES = frozenset({
@@ -530,13 +530,12 @@ def apply_germline_checks(
     hit_sources: dict[str, tuple[str, ...]] = {}
     if hit_peps:
         norm_hits = {p: (p.replace("I", "L") if il_indistinguishable else p) for p in hit_peps}
-        matched_by_p: dict[str, list[str]] = defaultdict(list)
-        for label, seq in germline_ctx.self_sequences:
-            s_norm = seq.replace("I", "L") if il_indistinguishable else seq
-            for orig_p, key_p in norm_hits.items():
-                if len(matched_by_p[orig_p]) < 5 and key_p in s_norm:
-                    matched_by_p[orig_p].append(label)
-        hit_sources = {p: tuple(dict.fromkeys(lbls)) for p, lbls in matched_by_p.items()}
+        labeled_norm = [
+            (label, seq.replace("I", "L") if il_indistinguishable else seq)
+            for label, seq in germline_ctx.self_sequences
+        ]
+        by_key = find_substring_sources(list(norm_hits.values()), labeled_norm, max_sources=5)
+        hit_sources = {p: by_key[k] for p, k in norm_hits.items() if k in by_key}
 
     kept: list[PeptideRecord] = []
     excluded: list[PeptideRecord] = []
