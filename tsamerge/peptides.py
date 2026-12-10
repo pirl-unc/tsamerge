@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import importlib
 import shutil
 import subprocess
 import tempfile
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Any
 
 from .alignment import ReferenceProteome, annotate_peptide
 from .merge import _sort_pipelines, _summarize_mutations
@@ -15,6 +17,127 @@ from .models import CanonicalProtein, PeptideRecord
 from .taxonomy import pick_primary_class
 
 STANDARD_AA = frozenset("ACDEFGHIKLMNPQRSTVWY")
+
+
+def _load_ahocorasick() -> Any | None:
+    try:
+        return importlib.import_module("ahocorasick")
+    except ImportError:
+        return None
+
+
+def _find_hits_ahocorasick(needles: Sequence[str], haystacks: Sequence[str], ac: Any) -> set[str]:
+    hits: set[str] = set()
+    non_empty = [k for k in needles if k]
+    if len(non_empty) < len(needles):
+        hits.add("")
+    if not non_empty or not haystacks:
+        return hits
+    automaton = ac.Automaton()
+    for k in non_empty:
+        automaton.add_word(k, k)
+    automaton.make_automaton()
+    for text in haystacks:
+        if not text:
+            continue
+        for _, matched in automaton.iter(text):
+            hits.add(matched)
+    return hits
+
+
+def _find_hits_prefix_scan(needles: Sequence[str], haystacks: Sequence[str]) -> set[str]:
+    hits: set[str] = set()
+    non_empty = [k for k in needles if k]
+    if len(non_empty) < len(needles):
+        hits.add("")
+    if not non_empty or not haystacks:
+        return hits
+    min_len = min(len(k) for k in non_empty)
+    by_prefix: dict[str, list[str]] = defaultdict(list)
+    for k in dict.fromkeys(non_empty):
+        by_prefix[k[:min_len]].append(k)
+    for text in haystacks:
+        limit = len(text) - min_len + 1
+        if limit <= 0:
+            continue
+        for i in range(limit):
+            pref = text[i : i + min_len]
+            cands = by_prefix.get(pref)
+            if cands is None:
+                continue
+            remaining: list[str] = []
+            for k in cands:
+                if text.startswith(k, i):
+                    hits.add(k)
+                else:
+                    remaining.append(k)
+            if not remaining:
+                del by_prefix[pref]
+                if not by_prefix:
+                    return hits
+            elif len(remaining) < len(cands):
+                by_prefix[pref] = remaining
+    return hits
+
+
+def find_substring_sources(
+    needles: Sequence[str],
+    labeled_sequences: Sequence[tuple[str, str]],
+    *,
+    max_sources: int = 5,
+    use_ahocorasick: bool = True,
+) -> dict[str, tuple[str, ...]]:
+    """Map each needle string to up to ``max_sources`` unique sequence labels containing it."""
+    non_empty = [k for k in dict.fromkeys(needles) if k]
+    if not non_empty or not labeled_sequences or max_sources <= 0:
+        return {}
+    matched_by_k: dict[str, list[str]] = defaultdict(list)
+    ac = _load_ahocorasick() if use_ahocorasick else None
+    if ac is not None:
+        automaton = ac.Automaton()
+        for k in non_empty:
+            automaton.add_word(k, k)
+        automaton.make_automaton()
+        for label, seq in labeled_sequences:
+            if not seq:
+                continue
+            for _, k in automaton.iter(seq):
+                labels = matched_by_k[k]
+                if len(labels) < max_sources and label not in labels:
+                    labels.append(label)
+    else:
+        min_len = min(len(k) for k in non_empty)
+        by_prefix: dict[str, list[str]] = defaultdict(list)
+        for k in non_empty:
+            by_prefix[k[:min_len]].append(k)
+        for label, seq in labeled_sequences:
+            limit = len(seq) - min_len + 1
+            if limit <= 0:
+                continue
+            for i in range(limit):
+                pref = seq[i : i + min_len]
+                cands = by_prefix.get(pref)
+                if cands is None:
+                    continue
+                remaining: list[str] = []
+                for k in cands:
+                    if seq.startswith(k, i):
+                        labels = matched_by_k[k]
+                        if len(labels) < max_sources and label not in labels:
+                            labels.append(label)
+                        if len(labels) < max_sources:
+                            remaining.append(k)
+                    else:
+                        remaining.append(k)
+                if not remaining:
+                    del by_prefix[pref]
+                    if not by_prefix:
+                        break
+                elif len(remaining) < len(cands):
+                    by_prefix[pref] = remaining
+            if not by_prefix:
+                break
+    return {k: tuple(lbls) for k, lbls in matched_by_k.items() if lbls}
 
 
 def find_canonical_wt_hits(
@@ -27,9 +150,10 @@ def find_canonical_wt_hits(
 
     When ``il_indistinguishable=True``, Isoleucine (``I``) and Leucine (``L``)
     are treated as equivalent (matching isobaric mass-spectrometry matching).
-    Uses a 2-stage line-filter (``rg -F`` / ``grep -F``) followed by exact
-    Python substring checks so overlapping peptides are never missed while
-    scanning tens of millions of residues in ~1 second.
+    Uses Aho-Corasick (``pyahocorasick``) when installed, or a 2-stage line
+    pre-filter (``rg -F`` / ``grep -F``) paired with a single-pass prefix-bucket
+    scanner, so overlapping peptides across hundreds of thousands of candidates
+    are never missed and scale linearly in ``O(|peptides| + |wt_sequences|)``.
     """
     if not peptides or not wt_sequences:
         return set()
@@ -41,14 +165,15 @@ def find_canonical_wt_hits(
         norm_peps = list(key_to_peps.keys())
     else:
         norm_wt = list(wt_sequences)
-        norm_peps = list(peptides)
-        key_to_peps = {p: [p] for p in peptides}
+        norm_peps = list(dict.fromkeys(peptides))
+        key_to_peps = {p: [p] for p in norm_peps}
 
-    # Small reference proteomes (e.g. unit tests) are fastest in pure Python
     total_wt_chars = sum(len(s) for s in norm_wt)
-    if total_wt_chars < 500_000:
-        joined = "\n".join(norm_wt)
-        hit_keys = {k for k in norm_peps if k in joined}
+    ac = _load_ahocorasick()
+    if ac is not None and (total_wt_chars >= 500_000 or len(norm_peps) > 256):
+        hit_keys = _find_hits_ahocorasick(norm_peps, norm_wt, ac)
+    elif total_wt_chars < 500_000:
+        hit_keys = _find_hits_prefix_scan(norm_peps, norm_wt)
     else:
         with tempfile.TemporaryDirectory() as td:
             wt_file = Path(td) / "wt.txt"
@@ -64,8 +189,8 @@ def find_canonical_wt_hits(
             proc = subprocess.run(cmd, capture_output=True, text=True)
             if proc.returncode not in (0, 1):
                 raise RuntimeError(f"Canonical WT subtraction failed: {proc.stderr[:300]}")
-            matched_lines = proc.stdout
-        hit_keys = {k for k in norm_peps if k in matched_lines}
+            matched_lines = proc.stdout.splitlines()
+        hit_keys = _find_hits_prefix_scan(norm_peps, matched_lines)
 
     return {p for k in hit_keys for p in key_to_peps[k]}
 
