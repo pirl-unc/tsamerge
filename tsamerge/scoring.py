@@ -22,8 +22,11 @@ import math
 import os
 import re
 import shutil
+import sqlite3
+import threading
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -174,6 +177,152 @@ def save_scores_tsv(path: str | Path, scores: Sequence[AlleleScore]) -> None:
             })
 
 
+SQLITE_CACHE_SUFFIXES = frozenset({".sqlite", ".sqlite3", ".db"})
+
+
+def _is_sqlite_cache_path(path: Path) -> bool:
+    return path.suffix.lower() in SQLITE_CACHE_SUFFIXES
+
+
+class SQLiteScoreCache:
+    """Thread-safe incremental SQLite cache keyed by ``(predictor, peptide, allele)``.
+
+    Supports O(query) batch lookups, immediate per-chunk transactional commits
+    (zero lost work on interruption), and sharing across samples/runs.
+    """
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.path), timeout=60.0)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        return conn
+
+    def _init_schema(self) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS allele_scores (
+                    predictor TEXT NOT NULL,
+                    peptide TEXT NOT NULL,
+                    allele TEXT NOT NULL,
+                    rank_el_pct REAL,
+                    score_el REAL,
+                    rank_ba_pct REAL,
+                    affinity_nm REAL,
+                    presentation_pct REAL,
+                    presentation_score REAL,
+                    processing_score REAL,
+                    affinity_pct REAL,
+                    PRIMARY KEY (predictor, peptide, allele)
+                )
+                """
+            )
+
+    def fetch(
+        self,
+        predictor: str,
+        peptides: Sequence[str],
+        alleles: Sequence[str],
+    ) -> dict[tuple[str, str], AlleleScore]:
+        """Fetch cached rows for ``(predictor, peptides, alleles)`` keyed by ``(peptide, allele)``."""
+        if not peptides or not alleles:
+            return {}
+        unique_peps = list(dict.fromkeys(peptides))
+        norm_alleles = list(dict.fromkeys(normalize_hla_allele(a) for a in alleles))
+        out: dict[tuple[str, str], AlleleScore] = {}
+        # Keep SQLite bind-parameter count comfortably below SQLITE_MAX_VARIABLE_NUMBER (999)
+        batch_size = max(1, 900 - len(norm_alleles))
+        al_placeholders = ",".join("?" for _ in norm_alleles)
+        with self._lock, self._connect() as conn:
+            for start in range(0, len(unique_peps), batch_size):
+                pep_chunk = unique_peps[start : start + batch_size]
+                pep_placeholders = ",".join("?" for _ in pep_chunk)
+                sql = (
+                    "SELECT peptide, allele, predictor, rank_el_pct, score_el, rank_ba_pct, "
+                    "affinity_nm, presentation_pct, presentation_score, processing_score, affinity_pct "
+                    "FROM allele_scores "
+                    f"WHERE predictor = ? AND allele IN ({al_placeholders}) "
+                    f"AND peptide IN ({pep_placeholders})"
+                )
+                params: list[Any] = [predictor, *norm_alleles, *pep_chunk]
+                for row in conn.execute(sql, params):
+                    sc = AlleleScore(
+                        peptide=row[0],
+                        allele=row[1],
+                        predictor=row[2],
+                        rank_el_pct=row[3],
+                        score_el=row[4],
+                        rank_ba_pct=row[5],
+                        affinity_nm=row[6],
+                        presentation_pct=row[7],
+                        presentation_score=row[8],
+                        processing_score=row[9],
+                        affinity_pct=row[10],
+                    )
+                    out[(sc.peptide, sc.allele)] = sc
+        return out
+
+    def put_many(self, scores: Sequence[AlleleScore]) -> int:
+        """Persist rows incrementally in a single transaction."""
+        if not scores:
+            return 0
+        payload = [
+            (
+                s.predictor,
+                s.peptide,
+                normalize_hla_allele(s.allele),
+                s.rank_el_pct,
+                s.score_el,
+                s.rank_ba_pct,
+                s.affinity_nm,
+                s.presentation_pct,
+                s.presentation_score,
+                s.processing_score,
+                s.affinity_pct,
+            )
+            for s in scores
+        ]
+        with self._lock, self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT OR REPLACE INTO allele_scores (
+                    predictor, peptide, allele, rank_el_pct, score_el, rank_ba_pct,
+                    affinity_nm, presentation_pct, presentation_score, processing_score, affinity_pct
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                payload,
+            )
+        return len(payload)
+
+    def import_tsv(self, tsv_path: str | Path) -> int:
+        """Import an existing ``save_scores_tsv`` file into this SQLite cache."""
+        rows = load_scores_tsv(tsv_path)
+        return self.put_many(rows)
+
+    def count(self) -> int:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) FROM allele_scores").fetchone()
+            return int(row[0]) if row else 0
+
+
+def _configure_mhcflurry_backend(backend: str | None) -> None:
+    if not backend:
+        return
+    try:
+        nn = importlib.import_module("mhcflurry.class1_neural_network")
+    except ImportError:
+        return
+    configure = getattr(nn, "configure_pytorch", None)
+    if callable(configure):
+        configure(backend=backend)
+
+
 def _import_mhctools() -> Any:
     try:
         mhctools = importlib.import_module("mhctools")
@@ -256,6 +405,7 @@ class MHCToolsScorer:
         use_flanks: bool = False,
         min_length: int = 8,
         max_length: int = 15,
+        pytorch_backend: str | None = None,
         predictor_kwargs: Mapping[str, Any] | None = None,
     ) -> None:
         self._target = predictor_class_or_instance
@@ -263,6 +413,7 @@ class MHCToolsScorer:
         self.use_flanks = use_flanks
         self.min_length = min_length
         self.max_length = max_length
+        self.pytorch_backend = pytorch_backend
         if name is not None:
             self.name = name
         elif isinstance(predictor_class_or_instance, str):
@@ -281,6 +432,7 @@ class MHCToolsScorer:
         use_flanks: bool = False,
         min_length: int = 8,
         max_length: int = 15,
+        pytorch_backend: str | None = None,
         **predictor_kwargs: Any,
     ) -> "MHCToolsScorer":
         """Create a scorer by ``mhctools`` class name (e.g. ``'NetMHCpan42'``, ``'MHCflurry'``, ``'MixMHCpred'``)."""
@@ -290,10 +442,13 @@ class MHCToolsScorer:
             use_flanks=use_flanks,
             min_length=min_length,
             max_length=max_length,
+            pytorch_backend=pytorch_backend,
             predictor_kwargs=predictor_kwargs,
         )
 
     def _build_predictor(self, alleles: list[str]) -> Any:
+        if self.pytorch_backend:
+            _configure_mhcflurry_backend(self.pytorch_backend)
         target = self._target
         if isinstance(target, str):
             mhctools = _import_mhctools()
@@ -395,12 +550,21 @@ def MHCflurryScorer(
     models_path: str | Path | None = None,
     include_affinity_percentile_ranks: bool = False,
     presentation_allele_mode: str = "per_allele",
+    pytorch_backend: str | None = None,
     predictor: Any | None = None,
     min_length: int = 8,
     max_length: int = 15,
     name: str = "mhcflurry",
 ) -> MHCToolsScorer:
-    """Create a per-allele ``mhctools.MHCflurry`` Class 1 presentation scorer."""
+    """Create a per-allele ``mhctools.MHCflurry`` Class 1 presentation scorer.
+
+    Parameters
+    ----------
+    pytorch_backend : str, optional
+        Optional PyTorch backend forwarded to ``mhcflurry`` (``"auto"``,
+        ``"mps"``, ``"gpu"``, or ``"cpu"``). Defaults to ``None`` (which leaves
+        ``mhcflurry``'s default ``"auto"`` selection: CUDA > Apple Silicon MPS > CPU).
+    """
     if predictor is not None:
         return MHCToolsScorer(
             predictor,
@@ -408,6 +572,7 @@ def MHCflurryScorer(
             use_flanks=use_flanks,
             min_length=min_length,
             max_length=max_length,
+            pytorch_backend=pytorch_backend,
         )
     kwargs: dict[str, Any] = {
         "include_affinity_percentile_ranks": include_affinity_percentile_ranks,
@@ -421,6 +586,7 @@ def MHCflurryScorer(
         use_flanks=use_flanks,
         min_length=min_length,
         max_length=max_length,
+        pytorch_backend=pytorch_backend,
         **kwargs,
     )
 
@@ -521,11 +687,13 @@ def score_and_filter_peptides(
     alleles: Sequence[str],
     scorers: Sequence[PeptideScorer],
     criteria: SelectionCriteria | None = None,
-    score_cache: str | Path | None = None,
+    score_cache: str | Path | SQLiteScoreCache | None = None,
     netmhcpan_prefix: str = "netmhcpan",
     mhcflurry_prefix: str = "mhcflurry",
     min_length: int | None = None,
     max_length: int | None = None,
+    chunk_size: int | None = None,
+    concurrent_scorers: bool = False,
 ) -> tuple[list[PeptideRecord], list[PeptideRecord], list[AlleleScore]]:
     """Score peptides across ``alleles`` with one or more scorers and apply selection criteria.
 
@@ -533,6 +701,15 @@ def score_and_filter_peptides(
     never passed to MHC predictors; they are flagged
     (``too_short_for_prediction`` / ``too_long_for_prediction``) with
     ``pass_selection=False`` and excluded when ``criteria.filter_passing=True``.
+
+    ``score_cache`` accepts either a TSV path (loaded/rewritten once), a
+    ``.sqlite`` / ``.sqlite3`` / ``.db`` path, or an existing
+    :class:`SQLiteScoreCache` instance. With a SQLite cache and optional
+    ``chunk_size`` (e.g. ``20_000``), fresh predictions are committed
+    incrementally after each chunk so interrupted runs never lose work.
+    Set ``concurrent_scorers=True`` to execute independent scorers (e.g., CPU
+    ``NetMHCpan`` alongside Apple Silicon MPS / CUDA GPU ``MHCflurry``)
+    simultaneously.
 
     Attaches allele-consistent summary fields directly onto each ``PeptideRecord.scores``:
     - NetMHCpan: ``{netmhcpan_prefix}_best_allele``, ``{netmhcpan_prefix}_rank_el_pct``,
@@ -547,6 +724,8 @@ def score_and_filter_peptides(
     """
     if not peptides or not scorers:
         return list(peptides), [], []
+    if chunk_size is not None and chunk_size < 1:
+        raise ValueError("chunk_size must be >= 1")
 
     crit = criteria or SelectionCriteria()
     eff_min_length = (
@@ -564,54 +743,94 @@ def score_and_filter_peptides(
     unique_peps = sorted({p.peptide for p in scorable})
     flanks = {p.peptide: (p.n_flank, p.c_flank) for p in scorable if p.n_flank or p.c_flank}
 
-    # Load optional score cache keyed by (predictor, peptide, allele)
+    # Optional score cache: incremental SQLite or legacy TSV
+    sqlite_cache: SQLiteScoreCache | None = None
+    tsv_cache_path: Path | None = None
     cache_map: dict[tuple[str, str, str], AlleleScore] = {}
-    cache_path = Path(score_cache) if score_cache is not None else None
-    if cache_path is not None and cache_path.exists():
-        for row in load_scores_tsv(cache_path):
-            cache_map[(row.predictor, row.peptide, row.allele)] = row
-
+    cache_lock = threading.Lock()
     cache_updated = False
-    by_predictor_pep: dict[str, dict[str, list[AlleleScore]]] = defaultdict(lambda: defaultdict(list))
-    all_rows: list[AlleleScore] = []
 
-    for scorer in scorers:
+    if isinstance(score_cache, SQLiteScoreCache):
+        sqlite_cache = score_cache
+    elif score_cache is not None:
+        cp = Path(score_cache)
+        if _is_sqlite_cache_path(cp):
+            sqlite_cache = SQLiteScoreCache(cp)
+        else:
+            tsv_cache_path = cp
+            if tsv_cache_path.exists():
+                for row in load_scores_tsv(tsv_cache_path):
+                    cache_map[(row.predictor, row.peptide, row.allele)] = row
+
+    def _run_one_scorer(scorer: PeptideScorer) -> dict[tuple[str, str, str], AlleleScore]:
+        nonlocal cache_updated
         pred_name = scorer.name
         cached_rows: list[AlleleScore] = []
         missing_peps: list[str] = []
 
         if norm_alleles:
-            for pep in unique_peps:
-                pep_cached = [
-                    cache_map[(pred_name, pep, al)]
-                    for al in norm_alleles
-                    if (pred_name, pep, al) in cache_map
-                ]
-                if len(pep_cached) == len(norm_alleles):
-                    cached_rows.extend(pep_cached)
-                else:
-                    missing_peps.append(pep)
+            if sqlite_cache is not None:
+                found = sqlite_cache.fetch(pred_name, unique_peps, norm_alleles)
+                for pep in unique_peps:
+                    pep_cached = [found[(pep, al)] for al in norm_alleles if (pep, al) in found]
+                    if len(pep_cached) == len(norm_alleles):
+                        cached_rows.extend(pep_cached)
+                    else:
+                        missing_peps.append(pep)
+            else:
+                with cache_lock:
+                    for pep in unique_peps:
+                        pep_cached = [
+                            cache_map[(pred_name, pep, al)]
+                            for al in norm_alleles
+                            if (pred_name, pep, al) in cache_map
+                        ]
+                        if len(pep_cached) == len(norm_alleles):
+                            cached_rows.extend(pep_cached)
+                        else:
+                            missing_peps.append(pep)
         else:
             missing_peps = list(unique_peps)
 
-        fresh_rows = scorer.score(missing_peps, norm_alleles, flanks=flanks) if missing_peps else []
-        if fresh_rows and cache_path is not None:
-            for r in fresh_rows:
-                cache_map[(r.predictor, r.peptide, r.allele)] = r
-            cache_updated = True
+        fresh_rows: list[AlleleScore] = []
+        if missing_peps:
+            step = chunk_size if chunk_size is not None else len(missing_peps)
+            for start in range(0, len(missing_peps), step):
+                pep_chunk = missing_peps[start : start + step]
+                chunk_rows = scorer.score(pep_chunk, norm_alleles, flanks=flanks)
+                if chunk_rows:
+                    fresh_rows.extend(chunk_rows)
+                    if sqlite_cache is not None:
+                        sqlite_cache.put_many(chunk_rows)
+                    elif tsv_cache_path is not None:
+                        with cache_lock:
+                            for r in chunk_rows:
+                                cache_map[(r.predictor, r.peptide, r.allele)] = r
+                            cache_updated = True
 
         merged_rows: dict[tuple[str, str, str], AlleleScore] = {}
         for r in cached_rows:
             merged_rows[(r.predictor, r.peptide, r.allele)] = r
         for r in fresh_rows:
             merged_rows[(r.predictor, r.peptide, r.allele)] = r
+        return merged_rows
 
+    if concurrent_scorers and len(scorers) > 1:
+        with ThreadPoolExecutor(max_workers=len(scorers)) as pool:
+            futures = [pool.submit(_run_one_scorer, sc) for sc in scorers]
+            per_scorer_merged = [fut.result() for fut in futures]
+    else:
+        per_scorer_merged = [_run_one_scorer(sc) for sc in scorers]
+
+    by_predictor_pep: dict[str, dict[str, list[AlleleScore]]] = defaultdict(lambda: defaultdict(list))
+    all_rows: list[AlleleScore] = []
+    for merged_rows in per_scorer_merged:
         for r in merged_rows.values():
             by_predictor_pep[r.predictor][r.peptide].append(r)
             all_rows.append(r)
 
-    if cache_updated and cache_path is not None:
-        save_scores_tsv(cache_path, list(cache_map.values()))
+    if cache_updated and tsv_cache_path is not None:
+        save_scores_tsv(tsv_cache_path, list(cache_map.values()))
 
     predictor_names = list(by_predictor_pep.keys())
     nm_key = next((p for p in predictor_names if "netmhcpan" in p.lower()), None)
