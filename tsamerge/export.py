@@ -15,8 +15,47 @@ from .models import MergeResult
 
 
 def _clean_token(val: str, max_len: int = 44) -> str:
-    t = re.sub(r"\s+", "_", str(val).strip())
+    t = re.sub(r"\s+", "_", str(val).strip()).replace("=", ":")
     return t[:max_len] + ("..." if len(t) > max_len else "")
+
+
+def _id_token(val: str, max_len: int = 16, fallback: str = "UNK") -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9-]+", "", str(val).strip())
+    return cleaned[:max_len] if cleaned else fallback
+
+
+def _primary_gene(genes: Sequence[str]) -> str:
+    for g in genes:
+        s = str(g).strip()
+        if s and s.upper() != "UNKNOWN":
+            return s
+    return "UNK"
+
+
+def _short_mut_tag(antigen_class_value: str, mutation_summary: str, protein_change: str) -> str:
+    for raw in (protein_change, mutation_summary):
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        first = s.split(";")[0].split(",")[0].strip()
+        m = re.search(r"p\.([A-Za-z0-9*_>-]+)", first)
+        if m:
+            tag = re.sub(r"[^A-Za-z0-9]+", "", m.group(1))
+            if tag:
+                return f"p{tag}"[:16]
+    return _id_token(antigen_class_value.replace("_", ""), max_len=14, fallback="mut")
+
+
+def _uniprot_sp_prefix(accession: str, genes: Sequence[str], antigen_class_value: str, mutation_summary: str, protein_change: str) -> tuple[str, str]:
+    """Build compact, non-repetitive ``sp|<acc>|<entry>`` prefix and clean GN token."""
+    gene_raw = _primary_gene(genes)
+    gene_tok = _id_token(gene_raw, max_len=16, fallback="UNK")
+    acc_tok = re.sub(r"[^A-Za-z0-9_.-]+", "", accession.strip()) or f"{gene_tok}_0001"
+    mut_tag = _short_mut_tag(antigen_class_value, mutation_summary, protein_change)
+    entry_tok = f"{gene_tok}_{mut_tag}"
+    if entry_tok == acc_tok:
+        entry_tok = f"{gene_tok}_MUT"
+    return f"sp|{acc_tok}|{entry_tok}", gene_tok
 
 
 def _fmt_score_value(key: str, val: Any) -> str:
@@ -35,7 +74,7 @@ def _fmt_score_value(key: str, val: Any) -> str:
 
 
 def _format_peptide_score_header_tokens(scores: dict[str, Any]) -> str:
-    """Format full, unambiguous predictor score tokens for FASTA headers."""
+    """Format full, unambiguous predictor score tokens for FASTA headers (colon-delimited)."""
     if not scores:
         return ""
     tokens: list[str] = []
@@ -43,19 +82,19 @@ def _format_peptide_score_header_tokens(scores: dict[str, Any]) -> str:
     for k in sorted(scores.keys()):
         if k.endswith("_best_allele") and scores[k]:
             prefix = k[: -len("_best_allele")]
-            tokens.append(f"{prefix}_allele={_clean_token(str(scores[k]), 24)}")
+            tokens.append(f"{prefix}_allele:{_clean_token(str(scores[k]), 24)}")
             rank_key = f"{prefix}_rank_el_pct"
             if scores.get(rank_key) is not None:
-                tokens.append(f"{rank_key}={float(scores[rank_key]):.3f}")
+                tokens.append(f"{rank_key}:{float(scores[rank_key]):.3f}")
             ba_key = f"{prefix}_rank_ba_pct"
             if scores.get(ba_key) is not None:
                 ba_al = scores.get(f"{prefix}_best_ba_allele")
                 if ba_al and ba_al != scores[k]:
-                    tokens.append(f"{prefix}_ba_allele={_clean_token(str(ba_al), 24)}")
-                tokens.append(f"{ba_key}={float(scores[ba_key]):.3f}")
+                    tokens.append(f"{prefix}_ba_allele:{_clean_token(str(ba_al), 24)}")
+                tokens.append(f"{ba_key}:{float(scores[ba_key]):.3f}")
             pres_key = f"{prefix}_presentation_pct"
             if scores.get(pres_key) is not None:
-                tokens.append(f"{prefix}_pres_pct={float(scores[pres_key]):.4f}")
+                tokens.append(f"{prefix}_pres_pct:{float(scores[pres_key]):.4f}")
     return (" " + " ".join(tokens)) if tokens else ""
 
 
@@ -64,17 +103,17 @@ def _format_protein_score_header_tokens(summary: dict[str, Any]) -> str:
         return ""
     tokens: list[str] = []
     if "n_passing_peptides" in summary:
-        tokens.append(f"peps={summary['n_passing_peptides']}")
+        tokens.append(f"peps:{summary['n_passing_peptides']}")
     for k in sorted(summary.keys()):
         if k.endswith("_best_rank_el_pct") and summary[k] is not None:
             prefix = k[: -len("_best_rank_el_pct")]
-            tokens.append(f"{prefix}_rank_el_pct={float(summary[k]):.3f}")
+            tokens.append(f"{prefix}_rank_el_pct:{float(summary[k]):.3f}")
         elif k.endswith("_best_rank_ba_pct") and summary[k] is not None:
             prefix = k[: -len("_best_rank_ba_pct")]
-            tokens.append(f"{prefix}_rank_ba_pct={float(summary[k]):.3f}")
+            tokens.append(f"{prefix}_rank_ba_pct:{float(summary[k]):.3f}")
         elif k.endswith("_best_presentation_pct") and summary[k] is not None:
             prefix = k[: -len("_best_presentation_pct")]
-            tokens.append(f"{prefix}_pres_pct={float(summary[k]):.4f}")
+            tokens.append(f"{prefix}_pres_pct:{float(summary[k]):.4f}")
     return (" " + " ".join(tokens)) if tokens else ""
 
 
@@ -124,17 +163,27 @@ def _write_sample_files(
         wt_id = p.alignment.wt_reference_id if p.alignment else "not_aligned"
         pipes = ",".join(p.pipelines)
         genes_str = ";".join(p.genes)
-        germline_hdr = f" germline_flags={_clean_token(';'.join(p.germline_flags), 44)}" if p.germline_flags else ""
+        germline_hdr = f" germline_flags:{_clean_token(';'.join(p.germline_flags), 44)}" if p.germline_flags else ""
+        sp_prefix, gn_tok = _uniprot_sp_prefix(
+            p.seq_id, p.genes, p.antigen_class.value, p.mutation_summary, p.protein_change,
+        )
+        meta_tokens = [
+            f"group:{p.antigen_class.group.value}",
+            f"class:{p.antigen_class.value}",
+        ]
+        if p.mutation_summary:
+            meta_tokens.append(f"mut:{_clean_token(p.mutation_summary, 44)}")
+        meta_tokens.append(f"mutant_span_aa:{_clean_token(span, 36)}")
+        if p.genomic_variant:
+            meta_tokens.append(f"variant:{_clean_token(p.genomic_variant, 44)}")
+        meta_tokens.extend([
+            f"pipelines:{pipes}",
+            f"len:{p.length_aa}",
+        ])
         hdr = (
-            f"{p.seq_id} gene={_clean_token(genes_str, 36)} "
-            f"mutation={_clean_token(p.mutation_summary, 44)} "
-            f"mutant_span_aa={_clean_token(span, 36)} "
-            f"variant={_clean_token(p.genomic_variant, 44)} "
-            f"group={p.antigen_class.group.value} "
-            f"class={_clean_token(p.antigen_class.display_name, 32)} "
-            f"pipelines={pipes} len={p.length_aa}"
+            f"{sp_prefix} {' '.join(meta_tokens)}"
             f"{_format_protein_score_header_tokens(p.peptide_summary)}"
-            f"{germline_hdr}"
+            f"{germline_hdr} OS=Custom GN={gn_tok} PE=1 SV=1"
         )
         prot_fasta.append((hdr, p.sequence))
         row: dict[str, str] = {
@@ -209,25 +258,37 @@ def _write_sample_files(
             pipes = ",".join(pr.pipelines)
             self_flags: list[str] = []
             if pr.in_canonical_wt:
-                self_flags.append("in_canonical_wt=True")
+                self_flags.append("in_canonical_wt:True")
             if pr.in_germline_self:
-                self_flags.append("in_germline_self=True")
+                self_flags.append("in_germline_self:True")
             if pr.germline_sv_overlap:
-                self_flags.append(f"germline_sv={_clean_token(';'.join(pr.germline_sv_overlap), 36)}")
+                self_flags.append(f"germline_sv:{_clean_token(';'.join(pr.germline_sv_overlap), 36)}")
             self_hdr = (" " + " ".join(self_flags)) if self_flags else ""
+            sample_tok = _id_token(sample, max_len=16, fallback="SAMPLE")
+            gene_tok = _id_token(_primary_gene(pr.genes), max_len=16, fallback="UNK")
+            pep_acc = f"{sample_tok}_{gene_tok}_{idx:04d}"
+            sp_prefix, gn_tok = _uniprot_sp_prefix(
+                pep_acc, pr.genes, pr.antigen_class.value, pr.mutation_summary, pr.protein_change,
+            )
+            pep_meta = [
+                f"group:{pr.antigen_class.group.value}",
+                f"class:{pr.antigen_class.value}",
+                f"wt_lower_mut_UPPER:{ann.peptide_wt_lower_mut_UPPER}",
+            ]
+            if ann.mutant_positions_1based:
+                pep_meta.append(f"mut_pos:{_clean_token(ann.mutant_positions_1based, 24)}")
+            pep_meta.append(f"n_mut:{ann.n_mutant_residues}")
+            if ann.wt_peptide:
+                pep_meta.append(f"wt:{_clean_token(ann.wt_peptide, 28)}")
+            if pr.mutation_summary:
+                pep_meta.append(f"mut:{_clean_token(pr.mutation_summary, 36)}")
+            if pr.genomic_variant:
+                pep_meta.append(f"variant:{_clean_token(pr.genomic_variant, 36)}")
+            pep_meta.append(f"pipelines:{pipes}")
             hdr = (
-                f"{sample}_PEP_{idx:04d} gene={_clean_token(genes_str, 32)} "
-                f"wt_lower_mut_UPPER={ann.peptide_wt_lower_mut_UPPER} "
-                f"mut_pos={_clean_token(ann.mutant_positions_1based, 24)} "
-                f"n_mut={ann.n_mutant_residues} "
-                f"wt={_clean_token(ann.wt_peptide, 28)} "
-                f"group={pr.antigen_class.group.value} "
-                f"class={_clean_token(pr.antigen_class.display_name, 28)} "
-                f"mutation={_clean_token(pr.mutation_summary, 36)} "
-                f"variant={_clean_token(pr.genomic_variant, 36)} "
-                f"pipelines={pipes}"
+                f"{sp_prefix} {' '.join(pep_meta)}"
                 f"{_format_peptide_score_header_tokens(pr.scores)}"
-                f"{self_hdr}"
+                f"{self_hdr} OS=Custom GN={gn_tok} PE=1 SV=1"
             )
             pep_fasta.append((hdr, pr.peptide))
             row = {

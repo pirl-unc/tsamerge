@@ -53,7 +53,16 @@ def test_cli_classes_and_merge_mutant_only_vs_all_tsa(tmp_path, capsys):
     assert len(excl) == 1 and excl[0]["genes"] == "HLA-DRB1"
 
     pep_fasta = (mut_dir / "COLO829_clean_peptides.fasta").read_text()
-    assert "wt_lower_mut_UPPER=" in pep_fasta
+    assert ">sp|COLO829_FZD7_0001|FZD7_pP285S " in pep_fasta
+    assert "wt_lower_mut_UPPER:" in pep_fasta
+    assert "OS=Custom GN=FZD7 PE=1 SV=1" in pep_fasta
+    # Ensure no bare '=' occurs before OS=Custom (UniProt parser safety) and no free-text spaces
+    for line in pep_fasta.splitlines():
+        if line.startswith(">"):
+            before_os, _sep, _after = line.partition(" OS=")
+            assert "=" not in before_os, line
+            acc, entry = line.split()[0].split("|")[1:3]
+            assert acc != entry, line
     assert (mut_dir / "SHA256SUMS.txt").is_file()
     zip_path = mut_dir.with_suffix(".zip")
     assert zip_path.is_file()

@@ -156,7 +156,7 @@ def test_cli_germline_mark_default_and_filter_mode(tmp_path: Path) -> None:
     rows_m = {r["peptide"]: r for r in csv.DictReader((out_mark / "S1_clean_peptides.tsv").open(), delimiter="\t")}
     assert rows_m["AAPRVAPAP"]["in_germline_self"] == "True"
     assert rows_m["LATEKSRWS"]["in_germline_self"] == "False"
-    assert "in_germline_self=True" in (out_mark / "S1_clean_peptides.fasta").read_text()
+    assert "in_germline_self:True" in (out_mark / "S1_clean_peptides.fasta").read_text()
 
     # 2. Strict filter mode (--germline-action filter): excludes TP53 into audit/S1_excluded_germline_self.tsv
     out_flt = tmp_path / "out_filter"

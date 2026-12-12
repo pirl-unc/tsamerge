@@ -332,15 +332,17 @@ def test_cli_merge_with_precomputed_scores_multi_args_and_standalone_score(tmp_p
     assert rc == 0
 
     pep_fa_text = (out_dir / "COLO829_clean_peptides.fasta").read_text()
-    assert "netmhcpan_allele=HLA-C*03:04" in pep_fa_text
-    assert "netmhcpan_rank_el_pct=0.085" in pep_fa_text
-    assert "mhcflurry_allele=HLA-C*03:04" in pep_fa_text
-    assert "mhcflurry_pres_pct=0.0747" in pep_fa_text
+    assert "netmhcpan_allele:HLA-C*03:04" in pep_fa_text
+    assert "netmhcpan_rank_el_pct:0.085" in pep_fa_text
+    assert "mhcflurry_allele:HLA-C*03:04" in pep_fa_text
+    assert "mhcflurry_pres_pct:0.0747" in pep_fa_text
+    assert "OS=Custom GN=" in pep_fa_text
     assert "ALAEAATLY" not in pep_fa_text
 
     prot_fa_text = (out_dir / "COLO829_clean_nonredundant_proteins.fasta").read_text()
-    assert "peps=1" in prot_fa_text
-    assert "netmhcpan_rank_el_pct=0.085" in prot_fa_text
+    assert "peps:1" in prot_fa_text
+    assert "netmhcpan_rank_el_pct:0.085" in prot_fa_text
+    assert "OS=Custom GN=" in prot_fa_text
 
     # Standalone `tsamerge score` CLI
     pep_in = tmp_path / "peps.txt"
