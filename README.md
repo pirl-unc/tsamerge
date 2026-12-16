@@ -91,6 +91,13 @@ tsamerge score \
   --predictor NetMHCpan42 MHCflurry \
   --output-tsv scored_peptides.tsv
 
+# Verify post-MS Spectronaut/DIA detections for mutant-residue spanning & WT flanking artifacts
+tsamerge verify-ms \
+  --ms-results spectronaut_results.xlsx \
+  --candidates COLO829_clean_peptides.tsv HCC1395_clean_peptides.tsv \
+  --ensembl-release 87 107 115 \
+  --output-dir ms_qc_audit
+
 # Include viral and CTA antigens alongside canonical mutants
 tsamerge merge \
   --sample-id HCC1395 \
