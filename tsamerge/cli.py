@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from .export import _fmt_score_value, export_bundle
 from .germline import GermlineSelfContext, apply_germline_checks
 from .merge import collapse_alt_isoforms, merge_sources
 from .models import PeptideAnnotation, PeptideRecord, SourceRecord
+from .ms_fp import MSFalsePositivePredictor
 from .ms_qc import (
     export_ms_verification_report,
     load_ms_detections,
@@ -340,6 +342,28 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Require exact I vs L distinction during WT checking (default: I/L-indistinguishable for MS proteomics)",
     )
+
+    fp = sub.add_parser(
+        "score-ms-fp",
+        help="Score DIA-MS immunopeptidomics detections for calibrated posterior P(False Positive)",
+    )
+    fp.add_argument("--input", required=True, help="Input TSV/CSV with RNA TPM, MHCflurry %%Rank, optional NetMHCpan BA %%Rank & intensity")
+    fp.add_argument("--output", required=True, help="Output TSV with appended fp_* posterior and attribution columns")
+    fp.add_argument("--model", default=None, help="Optional custom Empirical-Bayes model JSON path (default: bundled tsamerge v1 model)")
+    fp.add_argument("--n-alleles", type=int, default=6, help="Number of active/expressed HLA-I alleles in sample (default: 6)")
+    fp.add_argument(
+        "--mode",
+        choices=("single", "paired"),
+        default="single",
+        help="Use single-search intensity prior ('single') or paired-search stability x intensity prior ('paired')",
+    )
+    fp.add_argument("--tpm-col", default="rna_tpm_sum", help="RNA TPM column name (default: rna_tpm_sum)")
+    fp.add_argument("--mf-col", default="mf_presentation_pct", help="MHCflurry presentation %%Rank column (default: mf_presentation_pct)")
+    fp.add_argument("--ba-col", default="nm_rank_ba_pct", help="Optional NetMHCpan BA %%Rank column (default: nm_rank_ba_pct)")
+    fp.add_argument("--intensity-col", default="ref_intensity", help="Mean DIA intensity column (default: ref_intensity)")
+    fp.add_argument("--status-col", default="status", help="Stability column for paired mode ('shared' vs flipped; default: status)")
+    fp.add_argument("--prior-override", type=float, default=None, help="Optional explicit prior P(FP) in (0, 1)")
+    fp.add_argument("--summary-json", default=None, help="Optional path to write JSON tier/reason audit summary")
     return parser
 
 
@@ -725,6 +749,35 @@ def _cmd_verify_ms(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_score_ms_fp(args: argparse.Namespace) -> int:
+    predictor = (
+        MSFalsePositivePredictor.from_json(args.model)
+        if args.model
+        else MSFalsePositivePredictor.default()
+    )
+    summary = predictor.score_table(
+        args.input,
+        args.output,
+        n_alleles=args.n_alleles,
+        mode=args.mode,
+        tpm_col=args.tpm_col,
+        mf_col=args.mf_col,
+        ba_col=args.ba_col,
+        intensity_col=args.intensity_col,
+        status_col=args.status_col,
+        prior_override=args.prior_override,
+    )
+    if args.summary_json:
+        sp = Path(args.summary_json)
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        sp.write_text(json.dumps(summary, indent=2) + "\n")
+    print(
+        f"Scored {summary['total_rows']} MS detections (mode={summary['mode']}, K={summary['n_alleles']}) -> "
+        f"{summary['flagged_rows']} flagged ({summary['tier_counts']}) -> {args.output}"
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
@@ -734,6 +787,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_score(args)
     if args.command == "verify-ms":
         return _cmd_verify_ms(args)
+    if args.command == "score-ms-fp":
+        return _cmd_score_ms_fp(args)
     return _cmd_merge(args)
 
 

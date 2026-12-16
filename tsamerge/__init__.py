@@ -35,6 +35,7 @@ from .models import (
     ResidueAlignment,
     SourceRecord,
 )
+from .ms_fp import FPPrediction, MSFalsePositivePredictor, sidak_effective_rank
 from .ms_qc import (
     MSDetectionRow,
     MSVerificationRecord,
@@ -74,11 +75,13 @@ __all__ = [
     "AntigenFilter",
     "AntigenGroup",
     "CanonicalProtein",
+    "FPPrediction",
     "GermlineSV",
     "GermlineSelfContext",
     "MHCflurryScorer",
     "MHCToolsScorer",
     "MSDetectionRow",
+    "MSFalsePositivePredictor",
     "MSVerificationRecord",
     "MSVerificationResult",
     "MergeResult",
@@ -130,6 +133,7 @@ __all__ = [
     "normalize_hla_allele",
     "save_scores_tsv",
     "score_and_filter_peptides",
+    "sidak_effective_rank",
     "slice_wt_lower_mut_UPPER",
     "strip_peptide_modifications",
     "summarize_proteins_from_peptides",

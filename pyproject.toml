@@ -28,6 +28,9 @@ tsamerge = "tsamerge.cli:main"
 [tool.setuptools.packages.find]
 include = ["tsamerge*"]
 
+[tool.setuptools.package-data]
+"tsamerge.data" = ["*.json"]
+
 [tool.ruff]
 line-length = 110
 target-version = "py39"
