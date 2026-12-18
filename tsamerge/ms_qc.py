@@ -93,6 +93,7 @@ class SubmittedCandidate:
     mutation_summary: str = ""
     pipelines: str = ""
     sample: str = ""
+    annotation_issue: str = ""
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,10 @@ class MSVerificationRecord:
     n_replicates_detected: int
     mean_intensity: float | None
     intensities: dict[str, float | None] = field(default_factory=dict)
+    candidate_samples: tuple[str, ...] = ()
+    mutant_spanning_ids: tuple[str, ...] = ()
+    wt_only_ids: tuple[str, ...] = ()
+    unverified_ids: tuple[str, ...] = ()
 
     @property
     def is_confirmed_mutant(self) -> bool:
@@ -160,6 +165,12 @@ class MSVerificationResult:
         flag_counts = Counter(flag for r in self.records for flag in r.qc_flags)
         confirmed = self.confirmed_mutant
         excluded = self.excluded_artifacts
+        # A submitted sample identifies the source of the candidate, not
+        # necessarily the sample in which the MS signal was measured.
+        by_sample: dict[str, list[MSVerificationRecord]] = {}
+        for record in self.records:
+            key = ";".join(record.candidate_samples) or "(unassigned)"
+            by_sample.setdefault(key, []).append(record)
         return {
             "total_ms_rows": self.total_ms_rows,
             "custom_ms_rows": self.custom_ms_rows,
@@ -168,6 +179,17 @@ class MSVerificationResult:
             "excluded_artifact_rows": len(excluded),
             "status_counts": dict(sorted(status_counts.items())),
             "flag_counts": dict(sorted(flag_counts.items())),
+            "by_candidate_sample": {
+                sample: {
+                    "custom_ms_rows": len(rows),
+                    "confirmed_mutant_peptidoforms": sum(r.is_confirmed_mutant for r in rows),
+                    "confirmed_mutant_unique_peptides": len({
+                        r.bare_peptide for r in rows if r.is_confirmed_mutant
+                    }),
+                    "status_counts": dict(sorted(Counter(r.qc_status for r in rows).items())),
+                }
+                for sample, rows in sorted(by_sample.items())
+            },
         }
 
 
@@ -189,10 +211,9 @@ def slice_wt_lower_mut_UPPER(
     spanned only when it lies strictly interior to the detected peptide (at least one
     residue on both sides of the junction).
 
-    Returns ``(sliced_wt_mut, n_mutant_residues, spans_junction)`` for the first
-    occurrence (preferring any occurrence that spans a mutant residue/junction if
-    repeated, or returning ``None`` if ``sub_peptide`` is not a substring of
-    ``parent_sequence`` or ``parent_wt_mut`` letter length mismatches).
+    Returns ``(sliced_wt_mut, n_mutant_residues, spans_junction)``, preferring a
+    WT-only occurrence for repeated sequences. Returns ``None`` for a missing
+    substring or mismatched annotation.
     """
     pseq = parent_sequence.strip().upper()
     sub = sub_peptide.strip().upper()
@@ -378,7 +399,8 @@ def load_ms_detections(
     header_lower = {h.lower(): idx for idx, h in enumerate(header)}
     pep_idx = _pick_col(
         header_lower,
-        ("peptide id", "eg.modifiedsequence", "modified.sequence", "peptide", "stripped.sequence", "bare_peptide"),
+        ("peptide id", "eg.modifiedsequence", "modified.sequence", "peptide", "stripped.sequence",
+         "eg.strippedsequence", "pep.strippedsequence", "bare_peptide"),
     )
     if pep_idx is None:
         raise ValueError(f"Could not find peptide column in {p} (columns: {header})")
@@ -412,7 +434,7 @@ def load_ms_detections(
         accs = tuple(tok.strip() for tok in re.split(r"[;,]", accs_raw) if tok.strip())
         genes = row[gene_idx].strip() if gene_idx is not None else ""
         org_raw = row[org_idx].strip() if org_idx is not None else ""
-        orgs = tuple(tok.strip() for tok in org_raw.split(";") if tok.strip())
+        orgs = tuple(tok.strip() for tok in re.split(r"[;,]", org_raw) if tok.strip())
         desc = row[desc_idx].strip() if desc_idx is not None else ""
         intensities = {col: _parse_float(row[ci]) for col, ci in int_cols}
         detections.append(
@@ -454,6 +476,14 @@ def load_submitted_candidates(paths: Sequence[str | Path]) -> list[SubmittedCand
                     or ""
                 ).strip()
                 genes = (row.get("primary_gene") or row.get("genes") or "").strip()
+                # The exporter also uses uppercase as a placeholder for an
+                # unaligned target or a foreign protein. Neither proves a mutation.
+                issue = ""
+                group = (row.get("antigen_group") or "").strip().lower()
+                if group and group != "mutant":
+                    issue = "non_mutant_antigen_group"
+                elif (row.get("wt_peptide") or "").strip().lower().startswith("none_"):
+                    issue = "no_wt_alignment"
                 candidates.append(
                     SubmittedCandidate(
                         candidate_id=cid,
@@ -464,6 +494,7 @@ def load_submitted_candidates(paths: Sequence[str | Path]) -> list[SubmittedCand
                         mutation_summary=(row.get("mutation_summary") or "").strip(),
                         pipelines=(row.get("pipelines") or "").strip(),
                         sample=(row.get("sample") or "").strip(),
+                        annotation_issue=issue,
                     )
                 )
     return candidates
@@ -520,10 +551,10 @@ def verify_ms_detections(
         submitted candidate ID or a non-reference organism). Set ``True`` to evaluate
         every row in ``detections``.
     """
-    by_id: dict[str, SubmittedCandidate] = {}
+    by_id: dict[str, list[SubmittedCandidate]] = {}
     by_seq: dict[str, list[SubmittedCandidate]] = {}
     for c in candidates:
-        by_id.setdefault(c.candidate_id, c)
+        by_id.setdefault(c.candidate_id, []).append(c)
         by_seq.setdefault(c.sequence, []).append(c)
 
     candidate_id_set = set(by_id.keys())
@@ -567,7 +598,7 @@ def verify_ms_detections(
             flags.append("matches_wt_proteome")
 
         # Match mapped accessions first; fall back to exact sequence lookup
-        mapped_cands = [by_id[acc] for acc in row.accessions if acc in by_id]
+        mapped_cands = [c for acc in dict.fromkeys(row.accessions) for c in by_id.get(acc, [])]
         if not mapped_cands and bare in by_seq:
             mapped_cands = list(by_seq[bare])
 
@@ -602,37 +633,40 @@ def verify_ms_detections(
             )
             continue
 
-        # Evaluate exact vs sub-peptide slices across all mapped candidates
-        exact_matches: list[tuple[SubmittedCandidate, tuple[str, int, bool] | None]] = []
-        sub_matches: list[tuple[SubmittedCandidate, tuple[str, int, bool] | None]] = []
+        # Check every submitted parent before selecting a representative for
+        # display. An exact match must not hide a WT slice in a longer parent.
+        matches: list[tuple[SubmittedCandidate, tuple[str, int, bool] | None]] = []
+        spanning_ids: list[str] = []
+        wt_ids: list[str] = []
+        unknown_ids: list[str] = []
         for cand in mapped_cands:
-            sl = slice_wt_lower_mut_UPPER(cand.sequence, cand.wt_lower_mut_UPPER, bare)
-            if cand.sequence == bare:
-                exact_matches.append((cand, sl))
-            elif bare in cand.sequence:
-                sub_matches.append((cand, sl))
-
-        is_exact = bool(exact_matches)
-        pool = exact_matches if is_exact else sub_matches
-        if not pool:
-            # Mapped by accession ID, but bare peptide isn't a direct substring (e.g. I/L mismatch)
-            chosen_cand = mapped_cands[0]
-            chosen_slice: tuple[str, int, bool] | None = None
-            flags.append("sequence_not_in_mapped_parent")
-        else:
-            if not is_exact:
-                flags.append("cleaved_subpeptide")
-            # Prefer shortest parent with valid annotation (and mutant-spanning if available)
-            annotated = [(c, s) for c, s in pool if s is not None]
-            if annotated:
-                spanning = [(c, s) for c, s in annotated if s[1] > 0 or s[2]]
-                chosen_list = spanning if spanning else annotated
-                chosen_cand, chosen_slice = min(chosen_list, key=lambda x: len(x[0].sequence))
+            if cand.annotation_issue:
+                flags.append(cand.annotation_issue)
+                sl = None
             else:
-                chosen_cand, chosen_slice = min(pool, key=lambda x: len(x[0].sequence))
+                sl = slice_wt_lower_mut_UPPER(cand.sequence, cand.wt_lower_mut_UPPER, bare)
+            matches.append((cand, sl))
+            if sl is None:
+                unknown_ids.append(cand.candidate_id)
+                if bare not in cand.sequence:
+                    flags.append("sequence_not_in_mapped_parent")
+                else:
+                    flags.append("no_wt_mut_annotation")
+            elif sl[1] or sl[2]:
+                spanning_ids.append(cand.candidate_id)
+            else:
+                wt_ids.append(cand.candidate_id)
+
+        chosen_cand, chosen_slice = min(
+            matches,
+            key=lambda pair: (pair[1] is None, bare not in pair[0].sequence,
+                              len(pair[0].sequence), pair[0].candidate_id),
+        )
+        is_exact = chosen_cand.sequence == bare
+        if not is_exact and bare in chosen_cand.sequence:
+            flags.append("cleaved_subpeptide")
 
         if chosen_slice is None:
-            flags.append("no_wt_mut_annotation")
             det_wt_mut = ""
             n_mut = 0
             spans_junc = False
@@ -644,7 +678,13 @@ def verify_ms_detections(
                 flags.append("spans_no_mutant_residue")
 
         # Determine final explicit QC status (strictly prioritizing WT-artifact detection)
-        if chosen_slice is not None and not spans_any_mut:
+        if spanning_ids and (wt_ids or unknown_ids):
+            qc_status = "ambiguous_mapping"
+            if wt_ids:
+                flags.append("conflicting_wt_mutant_mappings")
+            if unknown_ids:
+                flags.append("unverified_alternative_mapping")
+        elif chosen_slice is not None and not spans_any_mut:
             qc_status = "wt_flanking_subpeptide"
         elif in_wt_proteome or co_mapped_ref:
             qc_status = "wt_proteome_match"
@@ -667,7 +707,11 @@ def verify_ms_detections(
                 mutation_summary=chosen_cand.mutation_summary,
                 pipelines=chosen_cand.pipelines,
                 qc_status=qc_status,
-                qc_flags=tuple(flags),
+                qc_flags=tuple(dict.fromkeys(flags)),
+                candidate_samples=tuple(sorted({c.sample for c in mapped_cands if c.sample})),
+                mutant_spanning_ids=tuple(spanning_ids),
+                wt_only_ids=tuple(wt_ids),
+                unverified_ids=tuple(unknown_ids),
                 matched_parent_sequence=chosen_cand.sequence,
                 matched_parent_wt_mut=chosen_cand.wt_lower_mut_UPPER,
                 detected_wt_lower_mut_UPPER=det_wt_mut,
@@ -708,6 +752,10 @@ def _write_records_tsv(
         "matched_parent_sequence",
         "matched_parent_wt_mut",
         "matched_candidate_ids",
+        "candidate_samples",
+        "mutant_spanning_ids",
+        "wt_only_ids",
+        "unverified_ids",
         "accessions",
         "organisms",
         "n_replicates_detected",
@@ -734,6 +782,10 @@ def _write_records_tsv(
                 "matched_parent_sequence": r.matched_parent_sequence,
                 "matched_parent_wt_mut": r.matched_parent_wt_mut,
                 "matched_candidate_ids": ";".join(r.matched_candidate_ids),
+                "candidate_samples": ";".join(r.candidate_samples),
+                "mutant_spanning_ids": ";".join(r.mutant_spanning_ids),
+                "wt_only_ids": ";".join(r.wt_only_ids),
+                "unverified_ids": ";".join(r.unverified_ids),
                 "accessions": ";".join(r.accessions),
                 "organisms": ";".join(r.organisms),
                 "n_replicates_detected": str(r.n_replicates_detected),

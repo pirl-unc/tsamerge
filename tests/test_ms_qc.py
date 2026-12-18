@@ -443,3 +443,71 @@ def test_xlsx_loader_and_cli_verify_ms_end_to_end(tmp_path: Path) -> None:
     res = verify_ms_detections(dets, cands, intensity_columns=int_cols)
     out2 = export_ms_verification_report(res, tmp_path / "verify_out_2")
     assert (out2 / "ms_verification_all_custom.tsv").exists()
+
+
+def test_conflicting_parents_preserve_evidence_and_never_confirm(tmp_path: Path) -> None:
+    wt = SubmittedCandidate("WT", "ACDEFGHIKL", "acdefghikL")
+    for mut in (
+        SubmittedCandidate("M", "CDEFGHIK", "cdeFghik"),
+        SubmittedCandidate("M", "CDEFGHIK", "cde|fghik"),
+        SubmittedCandidate("M", "CDEFGHIKL", "cdeFghikl"),
+    ):
+        for ids in (("WT", "M"), ("M", "WT")):
+            row = MSDetectionRow("CDEFGHIK", "CDEFGHIK", ids)
+            result = verify_ms_detections([row], [wt, mut])
+            assert not result.confirmed_mutant
+            record, = result.excluded_artifacts
+            assert record.qc_status == "ambiguous_mapping"
+            assert "conflicting_wt_mutant_mappings" in record.qc_flags
+            assert record.mutant_spanning_ids == ("M",)
+            assert record.wt_only_ids == ("WT",)
+    export_ms_verification_report(result, tmp_path)
+    with (tmp_path / "ms_excluded_artifacts.tsv").open() as handle:
+        audit, = csv.DictReader(handle, delimiter="\t")
+    assert audit["mutant_spanning_ids"] == "M"
+    assert audit["wt_only_ids"] == "WT"
+
+
+def test_missing_annotation_and_accession_collisions_cannot_hide_ambiguity() -> None:
+    mutant = SubmittedCandidate("shared", "CDEFGHIK", "cdeFghik")
+    detection = MSDetectionRow("CDEFGHIK", "CDEFGHIK", ("shared",))
+    for annotation in ("cdefghik", "", "invalid"):
+        alternative = SubmittedCandidate("shared", "CDEFGHIK", annotation)
+        for inputs in ([mutant, alternative], [alternative, mutant]):
+            rec, = verify_ms_detections([detection], inputs).records
+            assert rec.qc_status == "ambiguous_mapping"
+            assert rec.mutant_spanning_ids == ("shared",)
+            assert rec.wt_only_ids or rec.unverified_ids
+
+
+def test_counts_distinguish_custom_rows_peptidoforms_and_sequences() -> None:
+    candidates = [
+        SubmittedCandidate("fusion", "AEMLGDLSA", "aemlgdls|a", sample="sample1"),
+        SubmittedCandidate("other", "HSEYQSIVLP", "Hseyqsivlp", sample="sample1"),
+    ]
+    rows = [
+        MSDetectionRow("AEM[OX]LGDLSA", "AEMLGDLSA", ("fusion",)),
+        MSDetectionRow("AEMLGDLSA", "AEMLGDLSA", ("fusion",)),
+        MSDetectionRow("SEYQSIVLP", "SEYQSIVLP", ("other",)),
+    ]
+    summary = verify_ms_detections(rows, candidates).summary_dict()
+    assert summary["by_candidate_sample"]["sample1"] == {
+        "custom_ms_rows": 3,
+        "confirmed_mutant_peptidoforms": 2,
+        "confirmed_mutant_unique_peptides": 1,
+        "status_counts": {"confirmed_mutant_exact": 2, "wt_flanking_subpeptide": 1},
+    }
+
+
+def test_non_mutant_and_unaligned_uppercase_are_not_evidence(tmp_path: Path) -> None:
+    path = tmp_path / "candidates.tsv"
+    path.write_text(
+        "epitope_id\tpeptide\tpeptide_wt_lower_mut_UPPER\tantigen_group\twt_peptide\n"
+        "V\tCDEFGHIK\tCDEFGHIK\tviral\tnone_viral\n"
+        "U\tCDEFGHIK\tCDEFGHIK\tmutant\tnone_novel_ORF\n"
+    )
+    detections = [MSDetectionRow("CDEFGHIK", "CDEFGHIK", (key,)) for key in ("V", "U")]
+    result = verify_ms_detections(detections, load_submitted_candidates([path]))
+    assert not result.confirmed_mutant
+    assert "non_mutant_antigen_group" in result.records[0].qc_flags
+    assert "no_wt_alignment" in result.records[1].qc_flags
