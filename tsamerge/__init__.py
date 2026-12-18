@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.6.13"
+__version__ = "0.7.0"
 
 from .adapters import (
     load_exacto_fasta,
@@ -35,6 +35,7 @@ from .models import (
     ResidueAlignment,
     SourceRecord,
 )
+from .ms_fp import MSPlausibilityScore, MSPlausibilityScorer, sidak_effective_rank
 from .ms_qc import (
     MSDetectionRow,
     MSVerificationRecord,
@@ -79,6 +80,8 @@ __all__ = [
     "MHCflurryScorer",
     "MHCToolsScorer",
     "MSDetectionRow",
+    "MSPlausibilityScore",
+    "MSPlausibilityScorer",
     "MSVerificationRecord",
     "MSVerificationResult",
     "MergeResult",
@@ -130,6 +133,7 @@ __all__ = [
     "normalize_hla_allele",
     "save_scores_tsv",
     "score_and_filter_peptides",
+    "sidak_effective_rank",
     "slice_wt_lower_mut_UPPER",
     "strip_peptide_modifications",
     "summarize_proteins_from_peptides",
