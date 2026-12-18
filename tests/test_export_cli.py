@@ -3,6 +3,7 @@
 import csv
 import zipfile
 
+from tsamerge import MSDetectionRow, load_submitted_candidates, verify_ms_detections
 from tsamerge.cli import main
 
 
@@ -56,6 +57,20 @@ def test_cli_classes_and_merge_mutant_only_vs_all_tsa(tmp_path, capsys):
     assert ">sp|COLO829_FZD7_0001|FZD7_pP285S " in pep_fasta
     assert "wt_lower_mut_UPPER:" in pep_fasta
     assert "OS=Custom GN=FZD7 PE=1 SV=1" in pep_fasta
+    candidates = load_submitted_candidates([mut_dir / "COLO829_clean_peptides.tsv"])
+    assert [c.candidate_id for c in candidates] == [
+        line.split("|")[1] for line in pep_fasta.splitlines() if line.startswith(">")
+    ]
+    assert {c.sample for c in candidates} == {"COLO829"}
+    # This cleaved detection is traceable by accession even without an organism
+    # label. The input was exported without a WT reference.
+    parent = candidates[0]
+    sub = parent.sequence[:-1]
+    detection = MSDetectionRow(sub, sub, (parent.candidate_id,))
+    record = verify_ms_detections([detection], candidates).records[0]
+    assert record.matched_candidate_ids == (parent.candidate_id,)
+    assert record.qc_status == "unverified_no_annotation"
+    assert "no_wt_alignment" in record.qc_flags
     # Ensure no bare '=' occurs before OS=Custom (UniProt parser safety) and no free-text spaces
     for line in pep_fasta.splitlines():
         if line.startswith(">"):

@@ -292,6 +292,8 @@ def _write_sample_files(
             )
             pep_fasta.append((hdr, pr.peptide))
             row = {
+                "epitope_id": pep_acc,
+                "sample": sample,
                 "peptide": pr.peptide,
                 "length": str(pr.length),
                 "genes": genes_str,
