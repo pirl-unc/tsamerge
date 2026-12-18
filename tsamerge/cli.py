@@ -33,6 +33,12 @@ from .export import _fmt_score_value, export_bundle
 from .germline import GermlineSelfContext, apply_germline_checks
 from .merge import collapse_alt_isoforms, merge_sources
 from .models import PeptideAnnotation, PeptideRecord, SourceRecord
+from .ms_qc import (
+    export_ms_verification_report,
+    load_ms_detections,
+    load_submitted_candidates,
+    verify_ms_detections,
+)
 from .peptides import extract_target_peptides
 from .qc import flag_artifacts
 from .scoring import (
@@ -297,6 +303,43 @@ def make_parser() -> argparse.ArgumentParser:
     s.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length to predict (default: 8)")
     s.add_argument("--max-peptide-length", type=int, default=15, help="Maximum peptide length to predict (default: 15)")
     _add_scoring_args(s)
+
+    v = sub.add_parser(
+        "verify-ms",
+        help="Verify post-MS Spectronaut/DIA detections for mutant-residue spanning and WT flanking sub-peptide artifacts",
+    )
+    v.add_argument(
+        "--ms-results",
+        required=True,
+        help="MS results export (.xlsx Spectronaut workbook, or .tsv/.csv peptide table)",
+    )
+    v.add_argument(
+        "--candidates",
+        action="append",
+        nargs="+",
+        required=True,
+        help="Submitted tsamerge candidate TSV file(s) containing peptide and wt_lower_mut_UPPER columns",
+    )
+    v.add_argument("--output-dir", required=True, help="Output directory for verified mutant hits, excluded artifacts, and JSON summary")
+    v.add_argument("--sheet", default=None, help="Excel sheet name for .xlsx inputs (default: auto-detect 'Peptide Intensities')")
+    v.add_argument(
+        "--wt-fasta",
+        action="append",
+        default=[],
+        help="Optional WT reference protein FASTA(s) (e.g. Ensembl + UniProt isoforms) for independent WT checking (repeatable)",
+    )
+    v.add_argument(
+        "--ensembl-release",
+        action="append",
+        nargs="+",
+        default=None,
+        help="Optional local PyEnsembl GRCh38 release(s) for independent WT checking",
+    )
+    v.add_argument(
+        "--exact-il",
+        action="store_true",
+        help="Require exact I vs L distinction during WT checking (default: I/L-indistinguishable for MS proteomics)",
+    )
     return parser
 
 
@@ -657,6 +700,31 @@ def _cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_verify_ms(args: argparse.Namespace) -> int:
+    cand_paths = _split_csv_arg(args.candidates) or []
+    candidates = load_submitted_candidates(cand_paths)
+    detections, int_cols = load_ms_detections(args.ms_results, sheet_name=args.sheet)
+    ensembl_releases = _parse_int_list_arg(args.ensembl_release)
+    proteome = ReferenceProteome.from_pyensembl(ensembl_releases) if ensembl_releases else None
+    result = verify_ms_detections(
+        detections,
+        candidates,
+        proteome=proteome,
+        wt_fastas=args.wt_fasta,
+        il_indistinguishable=not args.exact_il,
+        intensity_columns=int_cols,
+    )
+    out = export_ms_verification_report(result, args.output_dir)
+    summary = result.summary_dict()
+    print(
+        f"Verified {summary['custom_ms_rows']} custom MS rows (of {summary['total_ms_rows']} total) -> "
+        f"{summary['confirmed_mutant_peptidoforms']} confirmed mutant peptidoforms "
+        f"({summary['confirmed_mutant_unique_peptides']} unique peptides), "
+        f"{summary['excluded_artifact_rows']} excluded artifacts -> {out}"
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
@@ -664,6 +732,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_classes()
     if args.command == "score":
         return _cmd_score(args)
+    if args.command == "verify-ms":
+        return _cmd_verify_ms(args)
     return _cmd_merge(args)
 
 

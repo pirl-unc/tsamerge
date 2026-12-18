@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.6.12"
+__version__ = "0.6.13"
 
 from .adapters import (
     load_exacto_fasta,
@@ -35,6 +35,18 @@ from .models import (
     ResidueAlignment,
     SourceRecord,
 )
+from .ms_qc import (
+    MSDetectionRow,
+    MSVerificationRecord,
+    MSVerificationResult,
+    SubmittedCandidate,
+    export_ms_verification_report,
+    load_ms_detections,
+    load_submitted_candidates,
+    slice_wt_lower_mut_UPPER,
+    strip_peptide_modifications,
+    verify_ms_detections,
+)
 from .peptides import extract_target_peptides
 from .qc import flag_artifacts
 from .report import generate_sample_pdf_report
@@ -66,6 +78,9 @@ __all__ = [
     "GermlineSelfContext",
     "MHCflurryScorer",
     "MHCToolsScorer",
+    "MSDetectionRow",
+    "MSVerificationRecord",
+    "MSVerificationResult",
     "MergeResult",
     "NetMHCpanScorer",
     "PRESETS",
@@ -79,11 +94,13 @@ __all__ = [
     "SQLiteScoreCache",
     "SelectionCriteria",
     "SourceRecord",
+    "SubmittedCandidate",
     "align_protein_to_wt",
     "annotate_peptide",
     "apply_germline_checks",
     "collapse_alt_isoforms",
     "export_bundle",
+    "export_ms_verification_report",
     "export_multi_sample_bundle",
     "extract_target_peptides",
     "flag_artifacts",
@@ -97,6 +114,7 @@ __all__ = [
     "load_isovar_fasta",
     "load_isovar_hypotheses",
     "load_lens_report",
+    "load_ms_detections",
     "load_nextneopi",
     "load_nfcore_epitopeprediction",
     "load_oncoanalyser",
@@ -105,11 +123,15 @@ __all__ = [
     "load_scanneo2",
     "load_scores_tsv",
     "load_snaf",
+    "load_submitted_candidates",
     "load_topiary_fragments",
     "load_vaxrank_csv",
     "merge_sources",
     "normalize_hla_allele",
     "save_scores_tsv",
     "score_and_filter_peptides",
+    "slice_wt_lower_mut_UPPER",
+    "strip_peptide_modifications",
     "summarize_proteins_from_peptides",
+    "verify_ms_detections",
 ]

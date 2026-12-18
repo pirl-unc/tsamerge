@@ -91,6 +91,13 @@ tsamerge score \
   --predictor NetMHCpan42 MHCflurry \
   --output-tsv scored_peptides.tsv
 
+# Verify post-MS Spectronaut/DIA detections for mutant-residue spanning & WT flanking artifacts
+tsamerge verify-ms \
+  --ms-results spectronaut_results.xlsx \
+  --candidates COLO829_clean_peptides.tsv HCC1395_clean_peptides.tsv \
+  --ensembl-release 87 107 115 \
+  --output-dir ms_qc_audit
+
 # Include viral and CTA antigens alongside canonical mutants
 tsamerge merge \
   --sample-id HCC1395 \
@@ -99,6 +106,23 @@ tsamerge merge \
   --preset mutant-plus-cta-viral \
   --output-dir HCC1395_all_tsa
 ```
+
+### Interpreting post-MS verification
+
+Use the `*_clean_peptides.tsv` exported alongside the submitted FASTA. Its
+`epitope_id` is the FASTA accession, including for a shorter detection cleaved from
+the submitted sequence. Earlier exports without accessions support exact sequence
+lookup for custom rows but cannot reliably identify cleaved parents.
+
+`verify-ms` records all custom rows and separates confirmed hits from excluded or
+unverified rows. A detection that spans a mutation in one parent and maps to a
+WT or unverified region in another receives `ambiguous_mapping`. The audit tables
+list the supporting, WT-only and unverified candidate IDs. Uppercase placeholders
+from unaligned or non-mutant exports do not establish a mutation.
+
+The summary separates custom rows, confirmed peptidoform rows and distinct
+unmodified sequences. `by_candidate_sample` groups by the submitted candidate's
+sample label. Use the intensity columns to check which samples detected it.
 
 ### Custom `PeptideScorer` Hook (Python API)
 
