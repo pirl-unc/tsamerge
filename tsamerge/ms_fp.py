@@ -1,28 +1,9 @@
-"""Empirical-Bayes DIA immunopeptidomics false-positive posterior predictor.
+"""Experimental DIA-MS plausibility scoring for review of reported HLA-I peptides.
 
-Estimates the calibrated posterior probability ``P(FP | x)`` that an MS-reported
-HLA-I peptide identification is a false positive using MS-independent biological
-evidence combined with an intensity- and stability-dependent MS prior:
-
-.. math::
-
-    \\mathrm{logit}\\,P(\\mathrm{FP} \\mid \\mathbf{x}, I, s)
-        = \\mathrm{logit}\\,\\pi(I, s)
-        + \\log \\frac{p(\\mathbf{x} \\mid \\mathrm{FP})}{p(\\mathbf{x} \\mid \\mathrm{TP})}
-
-where:
-  - ``x`` comprises source-gene RNA abundance (TPM) and active-HLA binding/presentation
-    percentile ranks (MHCflurry presentation %Rank and optional NetMHCpan BA %Rank),
-    normalized across patient HLA counts ``K`` via the exact Šidák transformation
-    ``r_eff = 100 * (1 - (1 - r_min / 100) ** K)``.
-  - The biological log-Bayes-factor surface is trained via Positive-Unlabeled /
-    Empirical-Bayes density-ratio modeling (40,000 length-matched canonical human
-    proteome background peptides vs. out-of-fold EM-refined high-confidence MS anchor
-    ligands) and exported as compact monotonic lookup grids so inference requires only
-    the Python standard library.
-  - Every scored record preserves full audit attribution (``p_fp``, ``prior_fp``,
-    ``log10_bf_bio``, ``log10_bf_rna``, ``log10_bf_mhc``, ``tier``, and diagnostic
-    ``reasons``), never silently dropping detections.
+The bundled model compares ligands from COLO829 and HCC1395 with 40,000
+length-matched proteome peptides. Its negative examples do not establish the
+distribution of incorrect MS identifications. Keep the scores on a log scale
+and report missing evidence separately. No row is accepted or excluded here.
 """
 
 from __future__ import annotations
@@ -40,23 +21,22 @@ from typing import Any
 
 DEFAULT_MODEL_RESOURCE = "eb_fp_predictor_v1.json"
 
-TIER_HIGH_CONF = "PASS_HIGH_CONF"
-TIER_BORDERLINE = "PASS_BORDERLINE"
-TIER_SUSPECT = "FLAG_SUSPECT"
-TIER_LIKELY_FP = "FLAG_LIKELY_FP"
+SCORED = "SCORED"
+PARTIAL = "PARTIAL_EVIDENCE"
+INSUFFICIENT = "INSUFFICIENT_EVIDENCE"
+_MISSING = {"", "nan", "na", "n/a", "none", "null", "#n/a", "#num!", "#value!"}
+_STABILITY = {
+    "single": "single_run", "shared": "shared", "reconfirmed": "shared",
+    "flipped": "flipped", "only_dec9": "flipped", "only_dec15": "flipped",
+}
 
 
 def sidak_effective_rank(min_rank_pct: float, n_alleles: int) -> float:
-    """Convert minimum %Rank across ``n_alleles`` active HLA-I alleles into an
-    allele-count-invariant effective %Rank in ``(0, 100]``.
-
-    Under a uniform null per allele, ``r_eff ~ Uniform(0, 100)`` identically
-    regardless of patient HLA homozygosity or HLA LOH (e.g. ``K = 3`` vs ``K = 6``).
-    """
-    r = min(max(float(min_rank_pct), 1e-4), 100.0) / 100.0
-    k = max(int(n_alleles), 1)
-    r_eff = 100.0 * (1.0 - math.pow(1.0 - r, k))
-    return min(max(r_eff, 1e-4), 100.0)
+    """Šidák transform used by the fitted grids, assuming independent allele ranks."""
+    if not 0 <= min_rank_pct <= 100 or n_alleles < 1:
+        raise ValueError("Expected a percentile in [0, 100] and a positive allele count")
+    r = max(float(min_rank_pct), 1e-4) / 100.0
+    return max(1e-4, 100.0 * (1.0 - (1.0 - r) ** n_alleles))
 
 
 def _interp1d(x: float, xs: list[float], ys: list[float]) -> float:
@@ -122,54 +102,62 @@ def _interp3d(
     return c0 * (1.0 - tz) + c1 * tz
 
 
-def _sigmoid(z: float) -> float:
-    zc = min(max(z, -30.0), 30.0)
-    return 1.0 / (1.0 + math.exp(-zc))
-
-
-def _try_float(value: str | None) -> float | None:
-    if value is None:
-        return None
-    cleaned = value.strip()
-    if not cleaned or cleaned.lower() in ("nan", "na", "n/a", "none", "#n/a", "#num!", "#value!"):
+def _number(value: str | None) -> float | None:
+    if value is None or value.strip().lower() in _MISSING:
         return None
     try:
-        parsed = float(cleaned)
+        return float(value)
     except ValueError:
-        return None
-    return None if math.isnan(parsed) else parsed
+        return math.nan  # keep parse failures distinct from absent values
+
+
+def _validate_options(n_alleles: int, prior_override: float | None) -> None:
+    if not isinstance(n_alleles, int) or n_alleles < 1:
+        raise ValueError("n_alleles must be a positive integer")
+    if prior_override is not None and not 0 < prior_override < 1:
+        raise ValueError("prior_override must be strictly between zero and one")
 
 
 @dataclass(frozen=True)
-class FPPrediction:
-    """Calibrated posterior false-positive prediction with decomposed attribution."""
+class MSPlausibilityScore:
+    """Positive scores favor the observed ligand distribution over background."""
 
-    p_fp: float
-    prior_fp: float
-    log10_bf_bio: float
-    log10_bf_rna: float
-    log10_bf_mhc: float
-    tier: str
+    model_version: str
+    n_alleles: int
+    status: str
     reasons: tuple[str, ...]
+    log10_support: float | None = None
+    log10_rna: float | None = None
+    log10_mhc: float | None = None
+    log10_prior_odds: float | None = None
+    prior_source: str = ""
 
     @property
-    def is_flagged(self) -> bool:
-        return self.tier in (TIER_SUSPECT, TIER_LIKELY_FP)
+    def adjusted_support(self) -> float | None:
+        if self.log10_support is None or self.log10_prior_odds is None:
+            return None
+        return self.log10_support + self.log10_prior_odds
 
     def to_dict(self) -> dict[str, Any]:
+        def fmt(value: float | None) -> str:
+            return "" if value is None else f"{value:.6f}"
+
         return {
-            "fp_prob": round(self.p_fp, 5),
-            "fp_prior": round(self.prior_fp, 5),
-            "fp_log10_bf_bio": round(self.log10_bf_bio, 3),
-            "fp_log10_bf_rna": round(self.log10_bf_rna, 3),
-            "fp_log10_bf_mhc": round(self.log10_bf_mhc, 3),
-            "fp_tier": self.tier,
-            "fp_reasons": ";".join(self.reasons) if self.reasons else "CLEAN",
+            "ms_model_version": self.model_version,
+            "ms_n_alleles": self.n_alleles,
+            "ms_evidence_status": self.status,
+            "ms_evidence_reasons": ";".join(self.reasons),
+            "ms_log10_support": fmt(self.log10_support),
+            "ms_log10_rna": fmt(self.log10_rna),
+            "ms_log10_mhc": fmt(self.log10_mhc),
+            "ms_prior_source": self.prior_source,
+            "ms_log10_prior_odds": fmt(self.log10_prior_odds),
+            "ms_log10_adjusted_support": fmt(self.adjusted_support),
         }
 
 
-class MSFalsePositivePredictor:
-    """Zero-dependency Empirical-Bayes false-positive posterior predictor for DIA-MS detections."""
+class MSPlausibilityScorer:
+    """Opt-in empirical Bayes scores for comparing rows with similar evidence."""
 
     def __init__(self, artifact: Mapping[str, Any]) -> None:
         self.artifact: dict[str, Any] = dict(artifact)
@@ -189,13 +177,13 @@ class MSFalsePositivePredictor:
         return str(self.artifact.get("version", "unknown"))
 
     @classmethod
-    def from_json(cls, path: str | Path) -> MSFalsePositivePredictor:
+    def from_json(cls, path: str | Path) -> MSPlausibilityScorer:
         """Load a serialized Empirical-Bayes model JSON artifact from disk."""
         return cls(json.loads(Path(path).read_text()))
 
     @classmethod
-    def default(cls) -> MSFalsePositivePredictor:
-        """Load the default calibrated model bundled inside ``tsamerge.data``."""
+    def default(cls) -> MSPlausibilityScorer:
+        """Load the experimental model bundled inside ``tsamerge.data``."""
         raw = (
             importlib_resources.files("tsamerge.data")
             .joinpath(DEFAULT_MODEL_RESOURCE)
@@ -213,33 +201,40 @@ class MSFalsePositivePredictor:
         intensity: float | None = None,
         stability: str | None = None,
         prior_override: float | None = None,
-    ) -> FPPrediction:
-        """Compute calibrated ``P(FP)`` and decomposed ``log10`` Bayes factors for one detection.
+    ) -> MSPlausibilityScore:
+        """Score available RNA and presentation evidence, with optional MS context.
 
-        Parameters
-        ----------
-        rna_tpm:
-            Source-gene RNA expression (TPM, summed across mapped genes). ``None`` is neutral.
-        mf_rank_pct:
-            Minimum active-HLA MHCflurry presentation %Rank in ``(0, 100]``. ``None`` is neutral.
-        ba_rank_pct:
-            Optional minimum active-HLA NetMHCpan BA %Rank in ``(0, 100]``. When omitted,
-            uses the calibrated 2D ``(RNA, MHCflurry)`` surface.
-        n_alleles:
-            Number of expressed/active HLA-I alleles in the sample (e.g. 3 under HLA LOH,
-            6 for a fully heterozygous diploid sample).
-        intensity:
-            Mean DIA-MS peptide intensity used to interpolate the empirical prior ``pi(I)``.
-        stability:
-            ``None`` / ``"single"`` for single-search mode; ``"shared"`` for detections
-            confirmed across paired searches; any other non-empty token (e.g. ``"flipped"``,
-            ``"only_dec9"``, ``"only_dec15"``) for discordant paired-search detections.
-        prior_override:
-            Optional explicit prior FP probability in ``(0, 1)``.
+        BA rank is usable only alongside MHCflurry. Intensity and search status
+        alone never yield a score. A supplied background fraction overrides the
+        intensity prior. A blank or unknown paired status disables that prior.
         """
-        has_rna = rna_tpm is not None and not math.isnan(rna_tpm)
-        has_mf = mf_rank_pct is not None and not math.isnan(mf_rank_pct)
-        has_ba = ba_rank_pct is not None and not math.isnan(ba_rank_pct)
+        _validate_options(n_alleles, prior_override)
+        reasons: list[str] = []
+
+        def usable(value: float | None, label: str, *, rank: bool = False) -> bool:
+            if value is None:
+                reasons.append(f"MISSING_{label}")
+            elif not math.isfinite(value) or value < 0 or (rank and value > 100):
+                reasons.append(f"INVALID_{label}")
+            else:
+                return True
+            return False
+
+        has_rna = usable(rna_tpm, "RNA")
+        has_mf = usable(mf_rank_pct, "MF", rank=True)
+        has_ba = usable(ba_rank_pct, "BA", rank=True)
+        has_intensity = usable(intensity, "INTENSITY")
+        if intensity == 0:
+            reasons.append("ZERO_INTENSITY")
+            has_intensity = False
+        if has_ba and not has_mf:
+            reasons.append("BA_REQUIRES_MF")
+        token = "single" if stability is None else stability.strip().lower()
+        mode = _STABILITY.get(token)
+        if mode is None:
+            reasons.append("INVALID_STATUS" if token else "MISSING_STATUS")
+        if not (has_rna or has_mf):
+            return MSPlausibilityScore(self.version, n_alleles, INSUFFICIENT, tuple(reasons))
 
         log_bf_rna = 0.0
         x_rna = 0.0
@@ -282,64 +277,33 @@ class MSFalsePositivePredictor:
         else:
             log_bf_bio = log_bf_rna + log_bf_mhc
 
-        is_flipped = False
-        if prior_override is not None:
-            prior = min(max(float(prior_override), 1e-4), 0.99)
-        else:
-            st_norm = "" if stability is None else str(stability).strip().lower()
-            if st_norm in ("", "none", "single"):
-                mode_key = "single_run"
-            elif st_norm in ("shared", "reconfirmed"):
-                mode_key = "shared"
-            else:
-                mode_key = "flipped"
-                is_flipped = True
-            pspec = self._priors[mode_key]
-            l_int = (
-                math.log10(max(float(intensity), 1.0))
-                if (intensity is not None and not math.isnan(intensity))
-                else 2.7
+        prior = prior_override
+        source = ""
+        if prior is not None:
+            source = "override"
+        elif has_intensity and mode is not None:
+            assert intensity is not None
+            pspec = self._priors[mode]
+            prior = _interp1d(
+                math.log10(max(intensity, 1.0)), pspec["log10_int_knots"], pspec["pi_mono"]
             )
-            prior = _interp1d(l_int, pspec["log10_int_knots"], pspec["pi_mono"])
-            prior = min(max(prior, 1e-4), 0.99)
+            source = mode
 
-        logit_prior = math.log(prior / (1.0 - prior))
-        p_fp = _sigmoid(logit_prior + log_bf_bio)
-
-        ln10 = math.log(10.0)
-        l10_rna = log_bf_rna / ln10
-        l10_mhc = log_bf_mhc / ln10
-        l10_bio = log_bf_bio / ln10
-
-        if p_fp >= 0.60:
-            tier = TIER_LIKELY_FP
-        elif p_fp >= 0.25:
-            tier = TIER_SUSPECT
-        elif p_fp >= 0.05:
-            tier = TIER_BORDERLINE
-        else:
-            tier = TIER_HIGH_CONF
-
-        reasons: list[str] = []
-        if l10_rna >= 0.7:
+        scale = -1.0 / math.log(10.0)  # artifact stores ln(background / ligand)
+        if has_rna and log_bf_rna * scale <= -0.7:
             reasons.append("LOW_RNA")
-        if l10_mhc >= 0.7:
+        if has_mf and log_bf_mhc * scale <= -0.7:
             reasons.append("WEAK_MHC")
-        if l10_rna >= 0.7 and l10_mhc <= -0.3:
-            reasons.append("0TPM_STRONG_BINDER_CONTAM_OR_ISOFORM")
-        if is_flipped and intensity is not None and not math.isnan(intensity) and intensity >= 1500.0:
-            reasons.append("BRIGHT_FLIPPED")
-        elif is_flipped:
-            reasons.append("DIM_FLIPPED")
-
-        return FPPrediction(
-            p_fp=p_fp,
-            prior_fp=prior,
-            log10_bf_bio=l10_bio,
-            log10_bf_rna=l10_rna,
-            log10_bf_mhc=l10_mhc,
-            tier=tier,
+        return MSPlausibilityScore(
+            model_version=self.version,
+            n_alleles=n_alleles,
+            status=SCORED if has_rna and has_mf and prior is not None else PARTIAL,
             reasons=tuple(reasons),
+            log10_support=log_bf_bio * scale,
+            log10_rna=log_bf_rna * scale if has_rna else None,
+            log10_mhc=log_bf_mhc * scale if has_mf else None,
+            log10_prior_odds=math.log10(1 - prior) - math.log10(prior) if prior is not None else None,
+            prior_source=source,
         )
 
     def score_table(
@@ -356,64 +320,52 @@ class MSFalsePositivePredictor:
         status_col: str = "status",
         prior_override: float | None = None,
     ) -> dict[str, Any]:
-        """Score every row in a TSV/CSV detection table and write an audit-complete output TSV.
-
-        All input rows are preserved verbatim with ``fp_*`` audit columns appended.
-        """
-        in_p = Path(input_path)
-        out_p = Path(output_path)
-        out_p.parent.mkdir(parents=True, exist_ok=True)
-        in_delim = "," if in_p.suffix.lower() == ".csv" else "\t"
-
-        tier_counts: Counter[str] = Counter()
+        """Append experimental evidence columns to a copy of every source row."""
+        _validate_options(n_alleles, prior_override)
+        if mode not in ("single", "paired"):
+            raise ValueError("mode must be single or paired")
+        in_p, out_p = Path(input_path), Path(output_path)
+        if in_p.resolve() == out_p.resolve() or (out_p.exists() and in_p.samefile(out_p)):
+            raise ValueError("Use a separate output path to preserve the input table")
+        status_counts: Counter[str] = Counter()
         reason_counts: Counter[str] = Counter()
-        total = 0
-        flagged = 0
-
-        with in_p.open(newline="") as fh_in:
-            reader = csv.DictReader(fh_in, delimiter=in_delim)
-            if reader.fieldnames is None:
+        cols = list(MSPlausibilityScore(self.version, n_alleles, INSUFFICIENT, ()).to_dict())
+        with in_p.open(newline="", encoding="utf-8-sig") as fh_in:
+            reader = csv.DictReader(fh_in, delimiter="," if in_p.suffix.lower() == ".csv" else "\t")
+            fields = reader.fieldnames
+            if not fields:
                 raise ValueError(f"Empty input table: {in_p}")
-            fp_cols = [
-                "fp_prob",
-                "fp_prior",
-                "fp_log10_bf_bio",
-                "fp_log10_bf_rna",
-                "fp_log10_bf_mhc",
-                "fp_tier",
-                "fp_reasons",
-            ]
-            out_fields = list(reader.fieldnames) + [c for c in fp_cols if c not in reader.fieldnames]
-            with out_p.open("w", newline="") as fh_out:
-                writer = csv.DictWriter(fh_out, fieldnames=out_fields, delimiter="\t", lineterminator="\n")
+            if len(fields) != len(set(fields)) or set(fields).intersection(cols):
+                raise ValueError("Duplicate input or pre-existing MS evidence columns")
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            with out_p.open("w", newline="", encoding="utf-8") as fh_out:
+                writer = csv.DictWriter(fh_out, fieldnames=[*fields, *cols], delimiter="\t", lineterminator="\n")
                 writer.writeheader()
                 for row in reader:
-                    total += 1
+                    status = (row.get(status_col) or "").strip().lower()
+                    # Paired mode must not silently use a single-search prior.
+                    if mode == "paired" and status == "single":
+                        status = "invalid"
                     pred = self.score_one(
-                        rna_tpm=_try_float(row.get(tpm_col)),
-                        mf_rank_pct=_try_float(row.get(mf_col)),
-                        ba_rank_pct=_try_float(row.get(ba_col)),
+                        rna_tpm=_number(row.get(tpm_col)),
+                        mf_rank_pct=_number(row.get(mf_col)),
+                        ba_rank_pct=_number(row.get(ba_col)),
                         n_alleles=n_alleles,
-                        intensity=_try_float(row.get(intensity_col)),
-                        stability=row.get(status_col) if mode == "paired" else None,
+                        intensity=_number(row.get(intensity_col)),
+                        stability=status if mode == "paired" else None,
                         prior_override=prior_override,
                     )
-                    tier_counts[pred.tier] += 1
-                    if pred.is_flagged:
-                        flagged += 1
-                    for rsn in pred.reasons:
-                        reason_counts[rsn] += 1
-                    d = pred.to_dict()
-                    for k, v in d.items():
-                        row[k] = str(v)
-                    writer.writerow(row)
-
+                    status_counts[pred.status] += 1
+                    reason_counts.update(pred.reasons)
+                    writer.writerow({**row, **pred.to_dict()})
         return {
+            "experimental": True,
+            "interpretation": "Uncalibrated log10 support for review only. All input rows are retained.",
             "model_version": self.version,
             "mode": mode,
             "n_alleles": n_alleles,
-            "total_rows": total,
-            "flagged_rows": flagged,
-            "tier_counts": dict(sorted(tier_counts.items())),
+            "prior_override": prior_override,
+            "total_rows": sum(status_counts.values()),
+            "status_counts": dict(sorted(status_counts.items())),
             "reason_counts": dict(sorted(reason_counts.items())),
         }

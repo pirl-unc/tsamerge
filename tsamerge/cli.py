@@ -34,7 +34,7 @@ from .export import _fmt_score_value, export_bundle
 from .germline import GermlineSelfContext, apply_germline_checks
 from .merge import collapse_alt_isoforms, merge_sources
 from .models import PeptideAnnotation, PeptideRecord, SourceRecord
-from .ms_fp import MSFalsePositivePredictor
+from .ms_fp import MSPlausibilityScorer
 from .ms_qc import (
     export_ms_verification_report,
     load_ms_detections,
@@ -344,11 +344,12 @@ def make_parser() -> argparse.ArgumentParser:
     )
 
     fp = sub.add_parser(
-        "score-ms-fp",
-        help="Score DIA-MS immunopeptidomics detections for calibrated posterior P(False Positive)",
+        "score-ms-plausibility",
+        help="Experimental DIA-MS biological plausibility scores for review only",
+        description="Experimental log10 support scores for manual review. No false-positive calibration or filtering.",
     )
     fp.add_argument("--input", required=True, help="Input TSV/CSV with RNA TPM, MHCflurry %%Rank, optional NetMHCpan BA %%Rank & intensity")
-    fp.add_argument("--output", required=True, help="Output TSV with appended fp_* posterior and attribution columns")
+    fp.add_argument("--output", required=True, help="Output TSV with experimental log10 support and missing evidence flags")
     fp.add_argument("--model", default=None, help="Optional custom Empirical-Bayes model JSON path (default: bundled tsamerge v1 model)")
     fp.add_argument("--n-alleles", type=int, default=6, help="Number of active/expressed HLA-I alleles in sample (default: 6)")
     fp.add_argument(
@@ -362,7 +363,7 @@ def make_parser() -> argparse.ArgumentParser:
     fp.add_argument("--ba-col", default="nm_rank_ba_pct", help="Optional NetMHCpan BA %%Rank column (default: nm_rank_ba_pct)")
     fp.add_argument("--intensity-col", default="ref_intensity", help="Mean DIA intensity column (default: ref_intensity)")
     fp.add_argument("--status-col", default="status", help="Stability column for paired mode ('shared' vs flipped; default: status)")
-    fp.add_argument("--prior-override", type=float, default=None, help="Optional explicit prior P(FP) in (0, 1)")
+    fp.add_argument("--prior-override", type=float, default=None, help="Optional background fraction for the experimental prior, strictly between 0 and 1")
     fp.add_argument("--summary-json", default=None, help="Optional path to write JSON tier/reason audit summary")
     return parser
 
@@ -749,11 +750,22 @@ def _cmd_verify_ms(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_score_ms_fp(args: argparse.Namespace) -> int:
+def _cmd_score_ms_plausibility(args: argparse.Namespace) -> int:
+    inputs = [Path(args.input)]
+    if args.model:
+        inputs.append(Path(args.model))
+    for output in (args.output, args.summary_json):
+        if not output:
+            continue
+        path = Path(output)
+        if any(path.resolve() == p.resolve() or (path.exists() and p.exists() and path.samefile(p))
+               for p in inputs):
+            raise ValueError("Choose separate input, model, output and summary paths")
+        inputs.append(path)
     predictor = (
-        MSFalsePositivePredictor.from_json(args.model)
+        MSPlausibilityScorer.from_json(args.model)
         if args.model
-        else MSFalsePositivePredictor.default()
+        else MSPlausibilityScorer.default()
     )
     summary = predictor.score_table(
         args.input,
@@ -772,8 +784,8 @@ def _cmd_score_ms_fp(args: argparse.Namespace) -> int:
         sp.parent.mkdir(parents=True, exist_ok=True)
         sp.write_text(json.dumps(summary, indent=2) + "\n")
     print(
-        f"Scored {summary['total_rows']} MS detections (mode={summary['mode']}, K={summary['n_alleles']}) -> "
-        f"{summary['flagged_rows']} flagged ({summary['tier_counts']}) -> {args.output}"
+        f"Experimental plausibility review of {summary['total_rows']} MS detections (mode={summary['mode']}, K={summary['n_alleles']}) -> "
+        f"{summary['status_counts']} -> {args.output}. Uncalibrated scores. All rows retained."
     )
     return 0
 
@@ -787,8 +799,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_score(args)
     if args.command == "verify-ms":
         return _cmd_verify_ms(args)
-    if args.command == "score-ms-fp":
-        return _cmd_score_ms_fp(args)
+    if args.command == "score-ms-plausibility":
+        return _cmd_score_ms_plausibility(args)
     return _cmd_merge(args)
 
 

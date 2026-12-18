@@ -124,6 +124,40 @@ The summary separates custom rows, confirmed peptidoform rows and distinct
 unmodified sequences. `by_candidate_sample` groups by the submitted candidate's
 sample label. Use the intensity columns to check which samples detected it.
 
+### Experimental MS plausibility scoring
+
+`score-ms-plausibility` is a separate, opt-in review step. It leaves the
+`verify-ms` decisions and all original rows intact. Provide a TSV or CSV with
+source-gene RNA expression (`rna_tpm_sum`), minimum MHCflurry presentation
+percentile (`mf_presentation_pct`), optional NetMHCpan BA percentile
+(`nm_rank_ba_pct`) and mean DIA intensity (`ref_intensity`). Column names are
+configurable. Use one sample per invocation and set its active allele count.
+
+```bash
+tsamerge score-ms-plausibility --input detections_with_evidence.tsv \
+  --n-alleles 3 --output reviewed.tsv --summary-json review_summary.json
+```
+
+- `ms_log10_support` compares the observed ligand distribution with proteome
+  background. Larger values favor observed ligands. The RNA and MHC columns
+  describe each signal alone. Their sum can differ from the joint score.
+- `ms_log10_adjusted_support` also includes the model's intensity prior.
+  For two searches, use `--mode paired` and a `status` column containing
+  `shared`, `reconfirmed`, `flipped`, `only_dec9` or `only_dec15`. Missing or
+  unknown paired status leaves the adjusted score blank. An explicit
+  `--prior-override` supplies a background fraction in (0, 1) instead.
+- `SCORED` means RNA, presentation rank and a prior were available.
+  `PARTIAL_EVIDENCE` identifies missing components. With neither usable RNA
+  nor presentation rank, `INSUFFICIENT_EVIDENCE` leaves scores blank, even
+  with an intensity or prior. BA alone is unsupported. A measured RNA value
+  of zero is distinct from missing RNA. Inspect `ms_evidence_reasons` before
+  comparing rows with different available inputs.
+
+The bundled model used COLO829 and HCC1395 detections and 40,000 length-matched
+proteome background peptides. Its scores are uncalibrated for incorrect MS
+identifications. Use them for review only. Independent labeled MS data are
+needed to estimate false-positive probabilities or set exclusion thresholds.
+
 ### Custom `PeptideScorer` Hook (Python API)
 
 ```python

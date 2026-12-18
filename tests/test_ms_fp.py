@@ -1,4 +1,4 @@
-"""Tests for the Empirical-Bayes DIA immunopeptidomics false-positive posterior predictor."""
+"""Tests for the experimental MS plausibility scorer."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from tsamerge import FPPrediction, MSFalsePositivePredictor, sidak_effective_rank
+from tsamerge import MSPlausibilityScore, MSPlausibilityScorer, sidak_effective_rank
 from tsamerge.cli import main as cli_main
-from tsamerge.ms_fp import TIER_HIGH_CONF, TIER_LIKELY_FP, TIER_SUSPECT
+from tsamerge.ms_fp import INSUFFICIENT, PARTIAL, SCORED
 
 
 def test_sidak_effective_rank_properties() -> None:
@@ -24,150 +24,155 @@ def test_sidak_effective_rank_properties() -> None:
     assert r5 > r3 > 2.0
     # Extreme clipping remains bounded inside (0, 100]
     assert 0.0 < sidak_effective_rank(0.0, 6) < 0.01
-    assert sidak_effective_rank(120.0, 6) == pytest.approx(100.0)
+    with pytest.raises(ValueError):
+        sidak_effective_rank(120.0, 6)
 
 
 def test_default_model_loads_and_validates_monotone_behavior() -> None:
-    pred = MSFalsePositivePredictor.default()
+    pred = MSPlausibilityScorer.default()
     assert pred.version == "1.0.0"
 
-    # 1. Higher RNA TPM -> monotonically lower or equal P(FP) at fixed MHC & intensity
+    # 1. Higher RNA TPM -> monotonically higher or equal support at fixed MHC & intensity
     tpms = [0.0, 0.1, 1.0, 10.0, 100.0, 500.0]
     p_by_tpm = [
-        pred.score_one(rna_tpm=t, mf_rank_pct=1.0, ba_rank_pct=1.5, n_alleles=3, intensity=500.0).p_fp
+        pred.score_one(rna_tpm=t, mf_rank_pct=1.0, ba_rank_pct=1.5, n_alleles=3, intensity=500.0).log10_support
         for t in tpms
     ]
     for a, b in zip(p_by_tpm, p_by_tpm[1:]):
-        assert a >= b - 1e-6
-    assert p_by_tpm[0] > p_by_tpm[-1]
+        assert a <= b + 1e-6
+    assert p_by_tpm[0] < p_by_tpm[-1]
 
-    # 2. Worse MHCflurry %Rank -> monotonically higher or equal P(FP)
+    # 2. Worse MHCflurry %Rank -> monotonically lower or equal support
     mfs = [0.01, 0.1, 0.5, 2.0, 10.0, 30.0]
     p_by_mf = [
-        pred.score_one(rna_tpm=20.0, mf_rank_pct=m, ba_rank_pct=1.0, n_alleles=3, intensity=500.0).p_fp
+        pred.score_one(rna_tpm=20.0, mf_rank_pct=m, ba_rank_pct=1.0, n_alleles=3, intensity=500.0).log10_support
         for m in mfs
     ]
     for a, b in zip(p_by_mf, p_by_mf[1:]):
-        assert b >= a - 1e-6
-    assert p_by_mf[-1] > p_by_mf[0]
+        assert b <= a + 1e-6
+    assert p_by_mf[-1] < p_by_mf[0]
 
-    # 3. Worse NetMHCpan BA %Rank -> monotonically higher or equal P(FP)
+    # 3. Worse NetMHCpan BA %Rank -> monotonically lower or equal support
     bas = [0.01, 0.1, 0.5, 2.0, 10.0, 30.0]
     p_by_ba = [
-        pred.score_one(rna_tpm=20.0, mf_rank_pct=1.0, ba_rank_pct=b, n_alleles=3, intensity=500.0).p_fp
+        pred.score_one(rna_tpm=20.0, mf_rank_pct=1.0, ba_rank_pct=b, n_alleles=3, intensity=500.0).log10_support
         for b in bas
     ]
     for a, b in zip(p_by_ba, p_by_ba[1:]):
-        assert b >= a - 1e-6
-    assert p_by_ba[-1] > p_by_ba[0]
+        assert b <= a + 1e-6
+    assert p_by_ba[-1] < p_by_ba[0]
 
 
-def test_dim_real_vs_bright_fp_prior_crossover() -> None:
-    pred = MSFalsePositivePredictor.default()
-    # Shared & single-search priors decrease with higher intensity
-    sh_dim = pred.score_one(rna_tpm=20.0, mf_rank_pct=0.2, ba_rank_pct=0.2, n_alleles=3, intensity=80.0, stability="shared")
-    sh_bri = pred.score_one(rna_tpm=20.0, mf_rank_pct=0.2, ba_rank_pct=0.2, n_alleles=3, intensity=8000.0, stability="shared")
-    assert sh_dim.prior_fp > sh_bri.prior_fp
+def test_stability_adjustment_leaves_biological_evidence_unchanged() -> None:
+    scorer = MSPlausibilityScorer.default()
 
-    # Flipped priors INCREASE sharply with higher intensity (the Dim-Real vs Bright-FP crossover!)
-    fl_dim = pred.score_one(rna_tpm=20.0, mf_rank_pct=0.2, ba_rank_pct=0.2, n_alleles=3, intensity=80.0, stability="flipped")
-    fl_bri = pred.score_one(rna_tpm=20.0, mf_rank_pct=0.2, ba_rank_pct=0.2, n_alleles=3, intensity=8000.0, stability="flipped")
-    assert fl_bri.prior_fp > fl_dim.prior_fp * 3.0
+    def score(mode: str, intensity: float) -> MSPlausibilityScore:
+        return scorer.score_one(rna_tpm=20, mf_rank_pct=0.2, intensity=intensity, stability=mode)
 
-
-def test_biological_benchmark_somatic_vs_purged_cta_ghosts() -> None:
-    pred = MSFalsePositivePredictor.default()
-
-    # Confirmed somatic neoantigens (single-run mode) must all score PASS_HIGH_CONF (<5%)
-    somatic_cases = [
-        # (rna_tpm, mf_pct, ba_pct, n_alleles, intensity)
-        (252.9, 0.020, 1.093, 3, 7755.0),  # COLO829 CDKN2A 12-mer FS
-        (19.76, 0.022, 0.017, 5, 7771.0),  # HCC1395 STK3 SV-FS
-        (27.95, 0.763, 0.068, 5, 11006.0),  # HCC1395 RING1 SNV
-        (24.47, 0.297, 4.029, 5, 126.0),   # HCC1395 GALK2 SNV
-    ]
-    for tpm, mf, ba, k, inten in somatic_cases:
-        res = pred.score_one(rna_tpm=tpm, mf_rank_pct=mf, ba_rank_pct=ba, n_alleles=k, intensity=inten)
-        assert isinstance(res, FPPrediction)
-        assert res.tier == TIER_HIGH_CONF
-        assert res.p_fp < 0.02
-        assert not res.is_flagged
-
-    # Purged 0-TPM Dec-9 CTA ghosts must be flagged with informative diagnostic reasons
-    spem3 = pred.score_one(rna_tpm=0.0, mf_rank_pct=23.1, ba_rank_pct=5.79, n_alleles=3, intensity=441.0, stability="only_dec9")
-    assert spem3.tier == TIER_LIKELY_FP
-    assert spem3.is_flagged
-    assert "LOW_RNA" in spem3.reasons
-    assert "WEAK_MHC" in spem3.reasons
-
-    tcp11x1 = pred.score_one(rna_tpm=0.0, mf_rank_pct=0.44, ba_rank_pct=1.03, n_alleles=5, intensity=9455.0, stability="only_dec9")
-    assert tcp11x1.tier == TIER_LIKELY_FP
-    assert "LOW_RNA" in tcp11x1.reasons
-    assert "BRIGHT_FLIPPED" in tcp11x1.reasons
-
-    # 0-TPM strong binder contaminant/ghost emits specific contaminant diagnostic reason
-    prdm9 = pred.score_one(rna_tpm=0.02, mf_rank_pct=0.20, ba_rank_pct=0.15, n_alleles=5, intensity=9891.0, stability="only_dec9")
-    assert prdm9.tier == TIER_SUSPECT
-    assert "0TPM_STRONG_BINDER_CONTAM_OR_ISOFORM" in prdm9.reasons
+    for mode in ("single", "shared", "flipped"):
+        dim, bright = score(mode, 80), score(mode, 8000)
+        assert dim.log10_support == bright.log10_support
+        assert (bright.adjusted_support > dim.adjusted_support) == (mode != "flipped")
+        assert "MISSING_BA" in dim.reasons
+        assert dim.status == SCORED
 
 
-def test_missing_modality_graceful_fallbacks() -> None:
-    pred = MSFalsePositivePredictor.default()
-    # Omitting NetMHCpan BA uses 2D (RNA x MF) grid cleanly
-    no_ba = pred.score_one(rna_tpm=0.0, mf_rank_pct=18.0, ba_rank_pct=None, n_alleles=3, intensity=500.0)
-    assert no_ba.p_fp > 0.40
-    assert no_ba.log10_bf_rna > 0.7
-    assert no_ba.log10_bf_mhc > 0.7
-
-    # Omitting RNA falls back cleanly to MHC-only (neutral RNA = 0.0)
-    no_rna = pred.score_one(rna_tpm=None, mf_rank_pct=0.05, ba_rank_pct=0.05, n_alleles=3, intensity=2000.0)
-    assert no_rna.log10_bf_rna == pytest.approx(0.0)
-    assert no_rna.log10_bf_mhc < -1.0
-    assert no_rna.tier == TIER_HIGH_CONF
-
-    # Omitting all biological covariates returns the prior cleanly
-    neutral = pred.score_one(rna_tpm=None, mf_rank_pct=None, ba_rank_pct=None, n_alleles=3, prior_override=0.12)
-    assert math.isclose(neutral.p_fp, 0.12, rel_tol=1e-5)
-    assert neutral.log10_bf_bio == pytest.approx(0.0)
+def test_reference_values_and_diagnostic_reasons() -> None:
+    # Regression against the frozen lookup tables, not a calibration test.
+    scorer = MSPlausibilityScorer.default()
+    strong = scorer.score_one(
+        rna_tpm=252.9, mf_rank_pct=0.02, ba_rank_pct=1.093, n_alleles=3, intensity=7755,
+    )
+    assert strong.log10_support == pytest.approx(1.8340853)
+    assert strong.adjusted_support == pytest.approx(4.0960799)
+    weak = scorer.score_one(
+        rna_tpm=0, mf_rank_pct=23.1, ba_rank_pct=5.79, n_alleles=3, intensity=441, stability="only_dec9",
+    )
+    assert weak.log10_support == pytest.approx(-2.1031448)
+    assert weak.reasons == ("LOW_RNA", "WEAK_MHC")
+    assert weak.prior_source == "flipped"
 
 
-def test_cli_score_ms_fp_audit_trail(tmp_path: Path) -> None:
-    in_tsv = tmp_path / "ms_input.tsv"
-    out_tsv = tmp_path / "ms_scored.tsv"
-    sum_json = tmp_path / "summary.json"
+@pytest.mark.parametrize("context", [{}, {"intensity": 500}, {"ba_rank_pct": 1}, {"prior_override": 0.01}])
+def test_no_biological_evidence_never_scores(context) -> None:
+    result = MSPlausibilityScorer.default().score_one(rna_tpm=None, mf_rank_pct=None, **context)
+    assert result.status == INSUFFICIENT
+    assert result.log10_support is result.adjusted_support is result.log10_prior_odds is None
+    assert {"MISSING_RNA", "MISSING_MF"} <= set(result.reasons)
+    if "ba_rank_pct" in context:
+        assert "BA_REQUIRES_MF" in result.reasons
 
-    rows = [
-        {"peptide": "AELLLLHGGAQL", "rna_tpm_sum": "252.9", "mf_presentation_pct": "0.02", "nm_rank_ba_pct": "1.09", "ref_intensity": "7755", "status": "shared"},
-        {"peptide": "GFTQDSGIY", "rna_tpm_sum": "0.0", "mf_presentation_pct": "23.1", "nm_rank_ba_pct": "5.79", "ref_intensity": "441", "status": "only_dec9"},
-        {"peptide": "MISSINGBA", "rna_tpm_sum": "50.0", "mf_presentation_pct": "0.05", "nm_rank_ba_pct": "", "ref_intensity": "1200", "status": "shared"},
-    ]
-    with in_tsv.open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), delimiter="\t", lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
 
-    rc = cli_main([
-        "score-ms-fp",
-        "--input", str(in_tsv),
-        "--output", str(out_tsv),
-        "--n-alleles", "3",
-        "--mode", "paired",
-        "--summary-json", str(sum_json),
-    ])
-    assert rc == 0
-    assert out_tsv.exists()
-    assert sum_json.exists()
+def test_partial_inputs_and_invalid_values_are_explicit() -> None:
+    scorer = MSPlausibilityScorer.default()
+    rna = scorer.score_one(rna_tpm=0, mf_rank_pct=None, intensity=math.inf)
+    assert rna.status == PARTIAL
+    assert rna.log10_rna == rna.log10_support < 0
+    assert rna.log10_mhc is rna.adjusted_support is None
+    assert "INVALID_INTENSITY" in rna.reasons
+    mhc = scorer.score_one(rna_tpm=None, mf_rank_pct=0.05, ba_rank_pct=0.05, intensity=2000)
+    assert mhc.status == PARTIAL
+    assert mhc.log10_mhc == mhc.log10_support > 1
+    assert mhc.log10_rna is None
+    invalid = scorer.score_one(rna_tpm=-1, mf_rank_pct=101, ba_rank_pct=math.nan, intensity=-3)
+    assert invalid.status == INSUFFICIENT
+    assert set(invalid.reasons) == {"INVALID_RNA", "INVALID_MF", "INVALID_BA", "INVALID_INTENSITY"}
+    both = scorer.score_one(rna_tpm=10, mf_rank_pct=1)
+    assert both.status == PARTIAL and both.adjusted_support is None
+    prior = scorer.score_one(rna_tpm=10, mf_rank_pct=1, prior_override=0.1)
+    assert prior.log10_prior_odds == pytest.approx(math.log10(9))
+    assert prior.prior_source == "override"
+    for options in ({"prior_override": 0}, {"prior_override": math.nan}, {"n_alleles": 0}):
+        with pytest.raises(ValueError):
+            scorer.score_one(rna_tpm=1, mf_rank_pct=1, **options)
 
-    with out_tsv.open(newline="") as fh:
-        scored = list(csv.DictReader(fh, delimiter="\t"))
-    # Strict audit trail: zero rows dropped
-    assert len(scored) == 3
-    assert scored[0]["fp_tier"] == TIER_HIGH_CONF
-    assert scored[1]["fp_tier"] == TIER_LIKELY_FP
-    assert scored[2]["fp_tier"] == TIER_HIGH_CONF
-    assert float(scored[1]["fp_prob"]) > 0.85
 
-    summary = json.loads(sum_json.read_text())
-    assert summary["total_rows"] == 3
-    assert summary["flagged_rows"] == 1
-    assert summary["tier_counts"][TIER_LIKELY_FP] == 1
+def test_cli_keeps_every_row_and_qc_field_including_missing_inputs(tmp_path: Path) -> None:
+    src = tmp_path / "input.csv"
+    out = tmp_path / "scored.tsv"
+    summary = tmp_path / "summary.json"
+    src.write_text(
+        "peptide,qc_status,rna_tpm_sum,mf_presentation_pct,ref_intensity,status\n"
+        "P,ambiguous_mapping,12,0.2,123,shared\n"
+        "Q,wt_flanking_subpeptide,0,32,456,only_dec15\n"
+        "R,confirmed_mutant_exact,NA,,,\n"
+        "S,unmapped_custom,bad,inf,10,wrong\n"
+        "T,unmapped_custom,3,2,100,typo\n"
+        "U,unmapped_custom,3,2,100,\n"
+    )
+    assert cli_main([
+        "score-ms-plausibility", "--input", str(src), "--output", str(out),
+        "--n-alleles", "3", "--mode", "paired", "--summary-json", str(summary),
+    ]) == 0
+    with src.open() as f:
+        original = list(csv.DictReader(f))
+    with out.open() as f:
+        scored = list(csv.DictReader(f, delimiter="\t"))
+    assert [{k: row[k] for k in original[0]} for row in scored] == original
+    assert "fp_prob" not in scored[0] and "fp_tier" not in scored[0]
+    assert scored[0]["ms_n_alleles"] == "3"
+    assert scored[1]["ms_prior_source"] == "flipped"
+    assert scored[2]["ms_log10_support"] == scored[3]["ms_log10_support"] == ""
+    assert "INVALID_RNA" in scored[3]["ms_evidence_reasons"]
+    assert "INVALID_STATUS" in scored[4]["ms_evidence_reasons"]
+    assert "MISSING_STATUS" in scored[5]["ms_evidence_reasons"]
+    assert scored[4]["ms_log10_adjusted_support"] == scored[5]["ms_log10_adjusted_support"] == ""
+    report = json.loads(summary.read_text())
+    assert report["experimental"] is True
+    assert report["total_rows"] == 6
+    assert report["status_counts"] == {SCORED: 2, PARTIAL: 2, INSUFFICIENT: 2}
+
+
+def test_preserves_input_on_collisions_and_handles_absent_columns(tmp_path: Path) -> None:
+    src = tmp_path / "input.tsv"
+    out = tmp_path / "output.tsv"
+    src.write_text("peptide\nX\nY\n")
+    scorer = MSPlausibilityScorer.default()
+    assert scorer.score_table(src, out)["status_counts"] == {INSUFFICIENT: 2}
+    for input_path, output_path in ((src, src), (out, src)):
+        with pytest.raises(ValueError):
+            scorer.score_table(input_path, output_path)
+    with pytest.raises(ValueError):
+        cli_main(["score-ms-plausibility", "--input", str(src), "--output", str(out),
+                  "--summary-json", str(src)])
+    assert src.read_text() == "peptide\nX\nY\n"
