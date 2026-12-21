@@ -21,7 +21,7 @@ Harmonizing candidate neoantigens and tumor-specific antigens across heterogeneo
 | Pipeline | Inputs | Core Engine & Scope | Native Formats & CLI Flags |
 |---|---|---|---|
 | [**Isovar**](https://openvax.github.io/isovar/) | Somatic VCF + tumor RNA BAM | RNA read-backed assembly & phasing (SNV, cis-MNV, indel, frameshift, mitochondrial, ncORF) | FASTA/CSV & `isovar-protein-hypotheses` JSON(`.gz`)/TSV (`--isovar`, `--isovar-tsv`, `--isovar-csv`, `--isovar-hypotheses`) |
-| [**Topiary**](https://openvax.github.io/topiary/) | Somatic VCF + HLA alleles | DNA-only [`varcode`](https://openvax.github.io/varcode/) translation + [`mhctools`](https://openvax.github.io/mhctools/) (SNV, indel, frameshift, CTA/FASTA) | `ProteinFragment` TSV (`--topiary-fragments`) |
+| [**Topiary**](https://openvax.github.io/topiary/) | Somatic VCF (+ optional `oncoref` cancer type or tumor RNA BAM) + HLA alleles | Unified MHC/epitope orchestrator across **`varcode`** (DNA-only), **`varcode+oncoref`** (representative bulk RNA + canonical isoform), **`isovar`** (patient RNA assembly), and **`Exacto`** proteoforms via [`mhctools`](https://openvax.github.io/mhctools/) | `ProteinFragment` & MHC predictions TSV (`--topiary-fragments`, `--topiary-predictions`, or `--runs`) |
 | [**Vaxrank**](https://openvax.github.io/vaxrank/) | Somatic VCF + tumor RNA BAM + HLA alleles | Vaccine window ranking built on Isovar + `mhctools` | `vaccine_peptides.csv` (`--vaxrank-csv`) |
 | [**Exacto**](https://pirl.unc.edu/exacto/) | Tumor/normal WGS + RNA-seq | Proteoform reconstruction integrating somatic DNA (`S*`) & RNA (SNV, cis-MNV, indel, frameshift, fusion, splice, novel ORF) | Proteoform TSV & FASTA (`--exacto`, `--exacto-tsv`) |
 | [**pVACtools**](https://pvactools.readthedocs.io/en/latest/) | VEP VCF / fusions / splice junctions + HLA alleles | VEP isoform translation + multi-predictor scoring (`pVACseq`, `pVACfuse`, `pVACsplice`) | `MT.*` FASTAs + `*.all_epitopes.tsv` (`--pvacseq`, `--pvacseq-epitopes-tsv`, `--pvacfuse`, `--pvacsplice`) |
@@ -105,7 +105,30 @@ tsamerge merge \
   --lens lens_base_report.tsv \
   --preset mutant-plus-cta-viral \
   --output-dir HCC1395_all_tsa
+
+# Merge multiple runs via a formal relational runs manifest (timepoints T0/T1/T0+T1,
+# sequencing ILMN/PacBio/ONT/hybrids, genomics immunoNX/Magnetar/Nexus/LENS, ORF & epitope methods)
+tsamerge merge \
+  --sample-id PAT01 \
+  --runs PAT01_runs_manifest.tsv \
+  --extract-peptides --collapse-alt-isoforms \
+  --output-dir PAT01_bundle
+
+# Compare & isolate slices across any provenance dimension (pre-MS or post-MS verify-ms)
+tsamerge compare-runs --input PAT01_bundle --output-dir PAT01_comparison
+tsamerge isolate --input PAT01_bundle --timepoint joint --exclude-timepoint single --output-tsv joint_t0t1_rescued.tsv
+tsamerge isolate --input PAT01_bundle --sequencing PacBio,ILMN+PacBio --exclude-sequencing ILMN --output-tsv longread_gained.tsv
 ```
+
+## Formal Run Provenance Registry (`runs.tsv`) & Longitudinal Support
+
+Instead of encoding multi-dimensional metadata into FASTA headers, `tsamerge` keeps FASTA
+headers compact and models multi-pipeline provenance relationally:
+
+- **Dimension table (`<sample>_runs.tsv` / `<sample>_runs.json`)**: registers each run (`run_id`) with structured `timepoints` (`T0`, `T1`, `T0+T1`), `sequencing` (`ILMN`, `PacBio`, `ONT`, `ILMN+PacBio`, `ILMN+ONT`), `genomics` (`immunoNX`, `Magnetar`, `Nexus`, `LENS`, …), `orf_method` (`varcode`, `varcode+oncoref`, `isovar`, `Exacto`, `LENS`, …), `epitope_method` (`Topiary`, `LENS`, `pVACtools`, `tsamerge`, …), and open `metadata` (e.g. `cancer_type`).
+- **Bridge table (`audit/<sample>_peptide_run_links.tsv`)**: normalized `(epitope_id, peptide, run_id, ...)` table directly joinable in SQL/DuckDB/pandas.
+- **Longitudinal trajectory & faceted isolation**: automatically classifies peptides into `shared`, `T0_only`, `T1_only`, or `joint_only:T0+T1`, and isolates any slice cleanly via `tsamerge isolate` / `tsamerge compare-runs` (including post-MS `verify-ms` hits via `--runs <sample>_runs.tsv`).
+- See [docs/provenance_and_orchestration.md](docs/provenance_and_orchestration.md) for the schema contract and ecosystem orchestration architecture.
 
 ### Interpreting post-MS verification
 

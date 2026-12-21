@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from .runs import RunRegistry, SourceRun, isolate_merge_result
+from .runs import compare_runs as _compare_runs
 from .taxonomy import AntigenClass
+
+if TYPE_CHECKING:
+    from .runs import RunComparisonReport
 
 
 @dataclass(frozen=True)
@@ -147,6 +153,7 @@ class MergeResult:
     excluded_germline_peptides: list[PeptideRecord] = field(default_factory=list)
     excluded_no_passing_peptides: list[CanonicalProtein] = field(default_factory=list)
     allele_scores: list[Any] = field(default_factory=list)
+    runs: list[SourceRun] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -156,3 +163,52 @@ class MergeResult:
     @property
     def flagged_proteins(self) -> list[CanonicalProtein]:
         return [p for p in self.proteins if not p.is_clean]
+
+    @property
+    def run_registry(self) -> RunRegistry:
+        return RunRegistry(self.runs)
+
+    def isolate_runs(
+        self,
+        *,
+        include_runs: Sequence[str] | None = None,
+        exclude_runs: Sequence[str] | None = None,
+        timepoints: Sequence[str] | None = None,
+        exclude_timepoints: Sequence[str] | None = None,
+        sequencing: Sequence[str] | None = None,
+        exclude_sequencing: Sequence[str] | None = None,
+        genomics: Sequence[str] | None = None,
+        exclude_genomics: Sequence[str] | None = None,
+        orf_methods: Sequence[str] | None = None,
+        exclude_orf_methods: Sequence[str] | None = None,
+        epitope_methods: Sequence[str] | None = None,
+        exclude_epitope_methods: Sequence[str] | None = None,
+        evidence_tiers: Sequence[str] | None = None,
+        metadata_filters: Mapping[str, str] | None = None,
+        match_mode: str = "any",
+        exclusive: bool = False,
+    ) -> MergeResult:
+        """Return a non-mutating ``MergeResult`` isolated to matching ``SourceRun`` criteria."""
+        return isolate_merge_result(
+            self,
+            include_runs=include_runs,
+            exclude_runs=exclude_runs,
+            timepoints=timepoints,
+            exclude_timepoints=exclude_timepoints,
+            sequencing=sequencing,
+            exclude_sequencing=exclude_sequencing,
+            genomics=genomics,
+            exclude_genomics=exclude_genomics,
+            orf_methods=orf_methods,
+            exclude_orf_methods=exclude_orf_methods,
+            epitope_methods=epitope_methods,
+            exclude_epitope_methods=exclude_epitope_methods,
+            evidence_tiers=evidence_tiers,
+            metadata_filters=metadata_filters,
+            match_mode=match_mode,
+            exclusive=exclusive,
+        )
+
+    def compare_runs(self) -> RunComparisonReport:
+        """Compute a structured provenance comparison across runs, timepoints, and all axes."""
+        return _compare_runs(self)

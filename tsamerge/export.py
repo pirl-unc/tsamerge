@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import MergeResult
+from .runs import RunRegistry
 
 
 def _clean_token(val: str, max_len: int = 44) -> str:
@@ -136,6 +137,13 @@ def _write_sample_files(
     sample = result.sample_id
     clean_prots = result.clean_proteins
     flagged_prots = result.flagged_proteins
+    has_runs = bool(result.runs)
+    run_reg = RunRegistry(result.runs) if has_runs else None
+    run_facet_cols = (
+        ["timepoints", "timepoint_status", "sequencing", "genomics", "orf_methods", "epitope_methods"]
+        if has_runs
+        else []
+    )
 
     # Discover extra protein summary score columns across clean proteins
     extra_prot_score_cols: list[str] = []
@@ -213,6 +221,8 @@ def _write_sample_files(
             ),
             "raw_pipeline_events": p.raw_pipeline_events,
         }
+        if run_reg is not None:
+            row.update(run_reg.summarize_item_facets(p.pipelines))
         if has_pep_summary:
             ps = p.peptide_summary
             row["n_passing_peptides"] = str(ps.get("n_passing_peptides", 0))
@@ -228,7 +238,7 @@ def _write_sample_files(
     prot_fields = [
         "seq_id", "sample", "genes", "antigen_group", "antigen_class",
         "mutation_summary", "genomic_variant", "protein_change", "mutant_span_aa",
-        "wt_reference_protein_id", "length_aa", "pipelines", "n_pipelines",
+        "wt_reference_protein_id", "length_aa", "pipelines", *run_facet_cols, "n_pipelines",
         "n_exact_records", "n_collapsed_substring_records", "n_collapsed_alt_isoforms",
         "germline_flags",
         "exact_member_ids", "collapsed_substring_ids", "collapsed_alt_isoform_ids",
@@ -312,6 +322,7 @@ def _write_sample_files(
                 "genomic_variant": pr.genomic_variant,
                 "protein_change": pr.protein_change,
                 "pipelines": pipes,
+                **(run_reg.summarize_item_facets(pr.pipelines) if run_reg is not None else {}),
                 "canonical_protein_ids": ";".join(pr.canonical_protein_ids),
                 "raw_pipeline_events": pr.raw_pipeline_events,
             }
@@ -538,6 +549,39 @@ def _write_sample_files(
                 "length_aa": str(entry.length_aa),
                 "event": entry.event,
             })
+
+    # 4. Formal relational provenance dimension table (<sample>_runs.tsv/.json) + peptide_run_links
+    if run_reg is not None:
+        run_reg.to_tsv(out / f"{sample}_runs.tsv")
+        run_reg.to_json(out / f"{sample}_runs.json")
+        if result.peptides:
+            link_fields = [
+                "epitope_id", "peptide", "run_id", "timepoints", "sequencing",
+                "genomics", "orf_method", "epitope_method", "evidence_tier",
+            ]
+            with (out / "audit" / f"{sample}_peptide_run_links.tsv").open("w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=link_fields, delimiter="\t", lineterminator="\n")
+                w.writeheader()
+                for idx, pr in enumerate(result.peptides, 1):
+                    sample_tok = _id_token(sample, max_len=16, fallback="SAMPLE")
+                    gene_tok = _id_token(_primary_gene(pr.genes), max_len=16, fallback="UNK")
+                    pep_acc = f"{sample_tok}_{gene_tok}_{idx:04d}"
+                    for rid in pr.pipelines:
+                        r = run_reg.get_or_infer(rid)
+                        w.writerow({
+                            "epitope_id": pep_acc,
+                            "peptide": pr.peptide,
+                            "run_id": rid,
+                            "timepoints": r.timepoints_label,
+                            "sequencing": r.sequencing_label,
+                            "genomics": r.genomics,
+                            "orf_method": r.orf_method,
+                            "epitope_method": r.epitope_method,
+                            "evidence_tier": r.evidence_tier,
+                        })
+        run_report = result.compare_runs()
+        if len(run_report.runs) >= 2:
+            run_report.write_reports(out / "audit", prefix=f"{sample}_run_comparison")
 
     if generate_pdf_report:
         from .report import generate_sample_pdf_report

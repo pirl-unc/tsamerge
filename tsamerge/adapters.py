@@ -23,6 +23,15 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from .models import SourceRecord
+from .runs import (
+    SourceRun,
+    infer_orf_method_from_topiary_meta,
+    normalize_epitope_method,
+    normalize_genomics,
+    normalize_orf_method,
+    normalize_sequencing,
+    normalize_timepoints,
+)
 from .taxonomy import AntigenClass, parse_antigen_class
 
 # Exacto and LENS TSVs can contain >128 KB read-name or transcript-sequence columns
@@ -786,16 +795,36 @@ def _parse_json_intervals(raw: str | None, seq_len: int) -> tuple[tuple[int, int
     return tuple(sorted(set(ivs)))
 
 
-def _open_table_lines(path: Path) -> tuple[list[str], str]:
-    """Read a CSV/TSV (plain or ``.gz``) stripping ``#key=value`` comment headers (e.g. Topiary)."""
+def _open_table_lines_with_metadata(path: Path) -> tuple[list[str], str, dict[str, str]]:
+    """Read a CSV/TSV (plain or ``.gz``), capturing ``#key=value`` comment headers (e.g. Topiary)."""
     opener = gzip.open if path.suffix == ".gz" else open
+    lines: list[str] = []
+    meta: dict[str, str] = {}
     with opener(path, "rt", encoding="utf-8", errors="replace") as handle:
-        lines = [ln for ln in handle if ln.strip() and not ln.startswith("#")]
+        for raw_ln in handle:
+            stripped = raw_ln.strip()
+            if not stripped:
+                continue
+            if stripped.startswith("#"):
+                body = stripped.lstrip("#").strip()
+                if "=" in body:
+                    k, v = body.split("=", 1)
+                    k_clean = k.strip().lower()
+                    if k_clean:
+                        meta[k_clean] = v.strip()
+                continue
+            lines.append(raw_ln)
     delim = "," if path.name.lower().endswith((".csv", ".csv.gz")) else "\t"
     if lines and "\t" in lines[0]:
         delim = "\t"
     elif lines and "," in lines[0] and "\t" not in lines[0]:
         delim = ","
+    return lines, delim, meta
+
+
+def _open_table_lines(path: Path) -> tuple[list[str], str]:
+    """Read a CSV/TSV (plain or ``.gz``) stripping ``#key=value`` comment headers (e.g. Topiary)."""
+    lines, delim, _meta = _open_table_lines_with_metadata(path)
     return lines, delim
 
 
@@ -982,9 +1011,23 @@ def _normalize_variant_coord(raw: str) -> str:
     return f"{c_norm}:{start}:{ref or '-'}>{alt or '-'}"
 
 
+def _collect_topiary_row_meta(row: Mapping[str, str], header_meta: Mapping[str, str]) -> dict[str, str]:
+    meta: dict[str, str] = dict(header_meta)
+    for col in (
+        "source_type", "timepoints", "timepoint", "sequencing", "sequencing_type",
+        "genomics", "genomics_pipeline", "upstream_pipeline", "orf_method", "input_mode",
+        "reconstruction_mode", "epitope_method", "cancer_type", "representative_cancer_type",
+        "expression_source", "isoform_selection", "transcript_id", "oncoref_tpm",
+    ):
+        val = _first_non_na(row.get(col))
+        if val:
+            meta[col] = val
+    return meta
+
+
 def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
     """Load native Topiary ``ProteinFragment`` TSV (``topiary.io_protein_fragment``)."""
-    lines, delim = _open_table_lines(Path(path))
+    lines, delim, header_meta = _open_table_lines_with_metadata(Path(path))
     if not lines:
         return []
     records: list[SourceRecord] = []
@@ -1012,6 +1055,50 @@ def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[Sou
                 protein_change=shorten_hgvsp(effect) if effect else "",
                 sample_id=sample_id or _first_non_na(row.get("sample_name")),
                 somatic_intervals=somatic_ivs,
+                metadata=_collect_topiary_row_meta(row, header_meta),
+            )
+        )
+    return records
+
+
+def load_topiary_predictions(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+    """Load peptide-level MHC-ligand predictions exported by Topiary (deduplicating across alleles)."""
+    lines, delim, header_meta = _open_table_lines_with_metadata(Path(path))
+    if not lines:
+        return []
+    records: list[SourceRecord] = []
+    seen_keys: set[tuple[str, str, str]] = set()
+    for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        seq = _first_non_na(
+            row.get("peptide"),
+            row.get("mt_peptide"),
+            row.get("mutant_peptide"),
+            row.get("sequence"),
+        ).upper().rstrip("*")
+        if not seq or "*" in seq:
+            continue
+        gene = _first_non_na(row.get("gene"), row.get("gene_name"), row.get("source_sequence_name"), f"topiary_pep_{idx}")
+        variant = _normalize_variant_coord(_first_non_na(row.get("variant"), row.get("genomic_variant")))
+        if (seq, gene, variant) in seen_keys:
+            continue
+        seen_keys.add((seq, gene, variant))
+        effect = _first_non_na(row.get("effect"), row.get("protein_change"), row.get("mutation"))
+        effect_type = _first_non_na(row.get("effect_type"))
+        src_type = _first_non_na(row.get("source_type"))
+        acls = _infer_class_from_effect(gene, f"{effect_type} {effect}", variant, src_type)
+        fid = _first_non_na(row.get("fragment_id"), row.get("prediction_id"), f"topiary_pred:{idx}:{gene}")
+        records.append(
+            SourceRecord(
+                pipeline="Topiary",
+                source_id=fid,
+                sequence=seq,
+                gene=gene,
+                antigen_class=acls,
+                event=f"{variant} ({effect})".strip() if (variant or effect) else fid,
+                genomic_variant=variant,
+                protein_change=shorten_hgvsp(effect) if effect else "",
+                sample_id=sample_id or _first_non_na(row.get("sample_name")),
+                metadata=_collect_topiary_row_meta(row, header_meta),
             )
         )
     return records
@@ -2032,3 +2119,268 @@ def load_oncoanalyser(
 
 
 load_hmftools_neo = load_oncoanalyser
+
+
+_FORMAT_ROLE_DEFAULTS: dict[str, tuple[str, str, str]] = {
+    # format -> (default_genomics, default_orf_method, default_epitope_method)
+    "topiary": ("", "", "Topiary"),
+    "topiary_fragments": ("", "", "Topiary"),
+    "topiary_fragment": ("", "", "Topiary"),
+    "topiary_predictions": ("", "", "Topiary"),
+    "topiary_prediction": ("", "", "Topiary"),
+    "topiary_peptides": ("", "", "Topiary"),
+    "lens": ("", "LENS", "LENS"),
+    "lens_report": ("", "LENS", "LENS"),
+    "exacto": ("", "Exacto", ""),
+    "exacto_fasta": ("", "Exacto", ""),
+    "exacto_tsv": ("", "Exacto", ""),
+    "exacto_proteoform_tsv": ("", "Exacto", ""),
+    "isovar": ("", "isovar", ""),
+    "isovar_fasta": ("", "isovar", ""),
+    "isovar_csv": ("", "isovar", ""),
+    "isovar_hypotheses": ("", "isovar", ""),
+    "vaxrank": ("", "isovar", "Vaxrank"),
+    "vaxrank_csv": ("", "isovar", "Vaxrank"),
+    "pvacseq": ("", "pVACseq", "pVACtools"),
+    "pvacfuse": ("", "pVACfuse", "pVACtools"),
+    "pvacsplice": ("", "pVACsplice", "pVACtools"),
+    "nfcore_epitopeprediction": ("", "", "nf-core/epitopeprediction"),
+    "nf_core_epitopeprediction": ("", "", "nf-core/epitopeprediction"),
+    "oncoanalyser": ("oncoanalyser", "hmftools-NEO", "hmftools-NEO"),
+    "hmftools_neo": ("oncoanalyser", "hmftools-NEO", "hmftools-NEO"),
+    "nextneopi": ("nextNEOpi", "", "nextNEOpi"),
+    "snaf": ("", "SNAF", "SNAF"),
+    "scanneo2": ("", "ScanNeo2", "ScanNeo2"),
+    "ipepgen": ("", "iPepGen", "iPepGen"),
+}
+
+
+def _parse_manifest_bool(val: object, default: bool = False) -> bool:
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    s = str(val).strip().lower()
+    return default if not s else s in {"1", "true", "yes", "y"}
+
+
+def load_runs_manifest(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+) -> tuple[list[SourceRecord], list[SourceRun]]:
+    """Load materialized pipeline outputs and their formal :class:`SourceRun` registry from TSV/CSV/JSON.
+
+    Each manifest row/object describes one run:
+    - ``file`` (required): path to materialized output (relative paths resolve against manifest dir)
+    - ``format`` (required): adapter format (``topiary_fragments``, ``topiary_predictions``, ``lens``,
+      ``exacto_tsv``, ``exacto``, ``isovar``, ``isovar_csv``, ``isovar_hypotheses``, ``vaxrank_csv``,
+      ``pvacseq``, ``pvacfuse``, ``pvacsplice``, ``nfcore_epitopeprediction``, ``oncoanalyser``,
+      ``nextneopi``, ``snaf``, ``scanneo2``, ``ipepgen``, ``fasta``)
+    - ``run_id`` (optional): short unique run identifier (auto-generated if omitted)
+    - ``timepoints`` / ``timepoint`` (optional): e.g. ``T0``, ``T1``, ``T0+T1``
+    - ``sequencing`` (optional): e.g. ``ILMN``, ``PacBio``, ``ONT``, ``ILMN+PacBio``, ``ILMN+ONT``
+    - ``genomics`` (optional): e.g. ``immunoNX``, ``Magnetar``, ``Nexus``, ``LENS``, ``oncoanalyser``
+    - ``orf_method`` (optional): e.g. ``varcode``, ``varcode+oncoref``, ``isovar``, ``Exacto``, ``LENS``
+    - ``epitope_method`` (optional): e.g. ``Topiary``, ``LENS``, ``pVACtools``, ``Vaxrank``, ``tsamerge``
+    - Optional format/extra fields: ``cancer_type``, ``expression_source``, ``metadata_file``,
+      ``antigen_class``, ``min_rna_depth``, ``min_rna_vaf``, ``include_unfiltered``, ``metadata``
+
+    Returns ``(records, runs)`` where every ``SourceRecord.pipeline`` is stamped with its ``run.run_id``.
+    """
+    mpath = Path(path)
+    base_dir = mpath.parent
+    entries: list[Mapping[str, object]]
+    if mpath.suffix.lower() == ".json":
+        payload = json.loads(mpath.read_text(encoding="utf-8"))
+        if isinstance(payload, list):
+            entries = payload
+        elif isinstance(payload, dict) and isinstance(payload.get("runs") or payload.get("sources"), list):
+            raw_list = payload.get("runs") if isinstance(payload.get("runs"), list) else payload.get("sources")
+            assert isinstance(raw_list, list)
+            entries = raw_list
+            if not sample_id and payload.get("sample_id"):
+                sample_id = str(payload["sample_id"])
+        else:
+            raise ValueError(f"Manifest JSON {mpath} must be a list or an object with a 'runs'/'sources' list")
+    else:
+        lines, delim = _open_table_lines(mpath)
+        entries = list(csv.DictReader(lines, delimiter=delim)) if lines else []
+
+    all_records: list[SourceRecord] = []
+    all_runs: list[SourceRun] = []
+    seen_run_ids: set[str] = set()
+
+    for idx, entry in enumerate(entries, 1):
+        def _s(*keys: str) -> str:
+            for k in keys:
+                v = entry.get(k)
+                if v is not None and str(v).strip() and str(v).strip().upper() != "NA":
+                    return str(v).strip()
+            return ""
+
+        raw_file = _s("file", "source_file", "input")
+        fmt = _s("format", "adapter", "type").lower().replace("-", "_")
+        if not raw_file or not fmt:
+            raise ValueError(f"Manifest entry #{idx} in {mpath} requires non-empty 'file' and 'format'")
+        fpath = Path(raw_file) if Path(raw_file).is_absolute() else (base_dir / raw_file)
+        row_sample = _s("sample_id", "sample") or sample_id
+        meta_file_raw = _s("metadata_file", "epitopes_tsv")
+        meta_file = (
+            (Path(meta_file_raw) if Path(meta_file_raw).is_absolute() else (base_dir / meta_file_raw))
+            if meta_file_raw
+            else None
+        )
+        default_cls_raw = _s("antigen_class", "default_class")
+        default_cls = parse_antigen_class(default_cls_raw) if default_cls_raw else None
+
+        # Dispatch cleanly to the existing thin format adapter
+        loaded: list[SourceRecord]
+        if fmt in {"topiary", "topiary_fragments", "topiary_fragment"}:
+            loaded = load_topiary_fragments(fpath, sample_id=row_sample)
+        elif fmt in {"topiary_predictions", "topiary_prediction", "topiary_peptides"}:
+            loaded = load_topiary_predictions(fpath, sample_id=row_sample)
+        elif fmt in {"isovar", "isovar_fasta"}:
+            loaded = load_isovar_fasta(fpath, metadata_tsv=meta_file, default_class=default_cls, sample_id=row_sample)
+        elif fmt == "isovar_csv":
+            loaded = load_isovar_csv(fpath, sample_id=row_sample)
+        elif fmt == "isovar_hypotheses":
+            loaded = load_isovar_hypotheses(fpath, sample_id=row_sample)
+        elif fmt in {"vaxrank", "vaxrank_csv"}:
+            loaded = load_vaxrank_csv(fpath, sample_id=row_sample)
+        elif fmt in {"lens", "lens_report"}:
+            loaded = load_lens_report(fpath, sample_id=row_sample)
+        elif fmt in {"exacto", "exacto_fasta"}:
+            loaded = load_exacto_fasta(fpath, sample_id=row_sample)
+        elif fmt in {"exacto_tsv", "exacto_proteoform_tsv"}:
+            loaded = load_exacto_proteoform_tsv(fpath, sample_id=row_sample)
+        elif fmt == "pvacseq":
+            loaded = load_pvacseq_fasta(
+                fpath,
+                sample_id=row_sample,
+                is_fusion=False,
+                epitopes_tsv=meta_file,
+                min_rna_depth=_parse_optional_float(_s("min_rna_depth")),
+                min_rna_vaf=_parse_optional_float(_s("min_rna_vaf")),
+            )
+        elif fmt == "pvacfuse":
+            loaded = load_pvacseq_fasta(fpath, sample_id=row_sample, is_fusion=True)
+        elif fmt == "pvacsplice":
+            loaded = load_pvacsplice_fasta(fpath, sample_id=row_sample)
+        elif fmt in {"nfcore_epitopeprediction", "nf_core_epitopeprediction"}:
+            loaded = load_nfcore_epitopeprediction(fpath, sample_id=row_sample, fasta_path=meta_file)
+        elif fmt in {"oncoanalyser", "hmftools_neo"}:
+            loaded = load_oncoanalyser(fpath, sample_id=row_sample)
+        elif fmt == "nextneopi":
+            loaded = load_nextneopi(
+                fpath,
+                sample_id=row_sample,
+                include_unfiltered=_parse_manifest_bool(entry.get("include_unfiltered"), False),
+                min_rna_depth=_parse_optional_float(_s("min_rna_depth")),
+                min_rna_vaf=_parse_optional_float(_s("min_rna_vaf")),
+            )
+        elif fmt == "snaf":
+            loaded = load_snaf(fpath, sample_id=row_sample)
+        elif fmt == "scanneo2":
+            loaded = load_scanneo2(fpath, sample_id=row_sample)
+        elif fmt == "ipepgen":
+            loaded = load_ipepgen(fpath, sample_id=row_sample)
+        elif fmt in {"fasta", "generic_fasta"}:
+            loaded = load_generic_fasta(
+                fpath,
+                pipeline=_s("run_id", "pipeline") or f"run_{idx:02d}",
+                default_class=default_cls or AntigenClass.OTHER,
+                sample_id=row_sample,
+            )
+        else:
+            raise ValueError(f"Unsupported manifest format {fmt!r} in {mpath} entry #{idx}")
+
+        # Enrich omitted metadata from Topiary file headers if present
+        file_meta: dict[str, str] = {}
+        if loaded and loaded[0].metadata:
+            file_meta = {str(k): str(v) for k, v in loaded[0].metadata.items() if v}
+
+        def _seq_arg(val: object) -> str | list[str] | None:
+            if val is None:
+                return None
+            if isinstance(val, str):
+                return val
+            if isinstance(val, (list, tuple)):
+                return [str(x) for x in val]
+            return str(val)
+
+        def_gen, def_orf, def_epi = _FORMAT_ROLE_DEFAULTS.get(fmt, ("", "", ""))
+        tps = normalize_timepoints(
+            _seq_arg(entry.get("timepoints"))
+            or _seq_arg(entry.get("timepoint"))
+            or file_meta.get("timepoints")
+            or file_meta.get("timepoint")
+        )
+        seq = normalize_sequencing(
+            _seq_arg(entry.get("sequencing"))
+            or _seq_arg(entry.get("sequencing_type"))
+            or file_meta.get("sequencing")
+            or file_meta.get("sequencing_type")
+        )
+        gen = normalize_genomics(
+            _s("genomics", "genomics_pipeline", "upstream", "upstream_pipeline")
+            or file_meta.get("genomics_pipeline")
+            or file_meta.get("genomics")
+            or file_meta.get("upstream_pipeline")
+            or def_gen
+        )
+        orf = normalize_orf_method(
+            _s("orf_method", "orf", "mode", "input_mode", "reconstruction_mode")
+            or (infer_orf_method_from_topiary_meta(file_meta) if fmt.startswith("topiary") else "")
+            or def_orf
+        )
+        epi = normalize_epitope_method(
+            _s("epitope_method", "epitope", "epitope_selection")
+            or file_meta.get("epitope_method")
+            or def_epi
+        )
+
+        run_meta: dict[str, str] = {}
+        raw_meta = entry.get("metadata")
+        if isinstance(raw_meta, Mapping):
+            run_meta.update({str(k): str(v) for k, v in raw_meta.items() if v is not None and str(v).strip()})
+        elif _s("metadata_json"):
+            parsed_m = json.loads(_s("metadata_json"))
+            if isinstance(parsed_m, dict):
+                run_meta.update({str(k): str(v) for k, v in parsed_m.items() if v is not None and str(v).strip()})
+        for mk in ("cancer_type", "expression_source", "isoform_selection"):
+            val = _s(mk) or file_meta.get(mk, "")
+            if val:
+                run_meta[mk] = val
+
+        explicit_rid = _s("run_id", "pipeline")
+        if explicit_rid:
+            run_id = explicit_rid
+            if run_id in seen_run_ids:
+                raise ValueError(f"Duplicate run_id {run_id!r} in manifest {mpath}")
+        else:
+            slug_parts = [p for p in (gen, orf, epi, "+".join(seq), "+".join(tps)) if p]
+            base_rid = "_".join(slug_parts).lower() if slug_parts else f"run_{idx:02d}"
+            run_id = base_rid
+            suffix = 2
+            while run_id in seen_run_ids:
+                run_id = f"{base_rid}_{suffix}"
+                suffix += 1
+        seen_run_ids.add(run_id)
+
+        run = SourceRun(
+            run_id=run_id,
+            sample_id=row_sample,
+            timepoints=tps,
+            sequencing=seq,
+            genomics=gen,
+            orf_method=orf,
+            epitope_method=epi,
+            format=fmt,
+            source_file=fpath.name,
+            metadata=run_meta,
+        )
+        all_runs.append(run)
+        all_records.extend(replace(r, pipeline=run.run_id) for r in loaded)
+
+    return all_records, all_runs

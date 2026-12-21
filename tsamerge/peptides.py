@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .alignment import ReferenceProteome, annotate_peptide
-from .merge import _sort_pipelines, _summarize_mutations
+from .merge import _sort_pipelines, _summarize_mutations, member_supports_peptide
 from .models import CanonicalProtein, PeptideRecord
 from .taxonomy import pick_primary_class
 
@@ -304,14 +304,18 @@ def extract_target_peptides(
         n_flank = primary.sequence[max(0, idx - flank_length):idx] if idx >= 0 and flank_length > 0 else ""
         c_flank = primary.sequence[idx + len(pep):idx + len(pep) + flank_length] if idx >= 0 and flank_length > 0 else ""
 
-        # Attribute peptide-level pipelines and mutation metadata strictly to
-        # SourceRecord members whose sequence actually contains `pep` (preventing
-        # a short window covering mutation A from being credited on mutation B).
+        # Attribute peptide-level runs and mutation metadata strictly to
+        # SourceRecord members whose sequence (and somatic intervals, if declared)
+        # actually support `pep` (preventing cross-mutation or cross-run leakage).
         supporting_members = [
             m
             for o in owners
             for m in (o.exact_members + o.collapsed_substrings + o.collapsed_alt_isoforms)
-            if pep in m.sequence
+            if member_supports_peptide(
+                m,
+                pep,
+                restrict_to_somatic_intervals=restrict_to_somatic_intervals,
+            )
         ]
         if supporting_members:
             genes = tuple(dict.fromkeys(g for m in supporting_members for g in m.gene.split(";") if g))

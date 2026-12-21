@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -22,9 +23,11 @@ from .adapters import (
     load_oncoanalyser,
     load_pvacseq_fasta,
     load_pvacsplice_fasta,
+    load_runs_manifest,
     load_scanneo2,
     load_snaf,
     load_topiary_fragments,
+    load_topiary_predictions,
     load_vaxrank_csv,
     read_fasta,
 )
@@ -41,6 +44,13 @@ from .ms_qc import (
 )
 from .peptides import extract_target_peptides
 from .qc import flag_artifacts
+from .runs import (
+    SourceRun,
+    compare_runs_from_tsv,
+    discover_runs_registry,
+    isolate_tsv_rows,
+    load_tsv_rows,
+)
 from .scoring import (
     MHCflurryScorer,
     MHCToolsScorer,
@@ -206,11 +216,20 @@ def make_parser() -> argparse.ArgumentParser:
     m = sub.add_parser("merge", help="Merge multi-pipeline TSA predictions and export a delivery bundle")
     m.add_argument("--sample-id", required=True, help="Sample / cell-line identifier (e.g. COLO829)")
     m.add_argument("--output-dir", required=True, help="Output directory for FASTAs, TSVs, audit ledgers, and zip")
+    m.add_argument(
+        "--runs",
+        "--sources-manifest",
+        dest="runs_manifest",
+        action="append",
+        default=[],
+        help="Formal runs manifest TSV/CSV/JSON registering materialized outputs with timepoints, sequencing, genomics, orf_method, and epitope_method (repeatable)",
+    )
     m.add_argument("--isovar", action="append", default=[], help="Isovar protein FASTA (repeatable)")
     m.add_argument("--isovar-tsv", action="append", default=[], help="Optional paired Isovar proteins.tsv matching --isovar order")
     m.add_argument("--isovar-csv", action="append", default=[], help="Native Isovar protein-sequences CSV/TSV (repeatable)")
     m.add_argument("--isovar-hypotheses", action="append", default=[], help="Native isovar-protein-hypotheses JSON(.gz) or TSV (repeatable)")
     m.add_argument("--topiary-fragments", action="append", default=[], help="Native Topiary ProteinFragment TSV (repeatable)")
+    m.add_argument("--topiary-predictions", action="append", default=[], help="Native Topiary MHC-ligand predictions TSV/CSV (repeatable)")
     m.add_argument("--vaxrank-csv", action="append", default=[], help="Native Vaxrank vaccine_peptides.csv (repeatable)")
     m.add_argument("--exacto", action="append", default=[], help="Exacto protein FASTA (repeatable)")
     m.add_argument("--exacto-tsv", action="append", default=[], help="Exacto proteoform list TSV (repeatable)")
@@ -246,9 +265,33 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument(
         "--collapse-alt-isoforms",
         action="store_true",
-        help="Collapse redundant pVACseq alternate isoforms covering the same target peptides via greedy set-cover",
+        help="Collapse redundant multi-isoform DNA-only proteins (pVACseq and varcode-alone runs) covering the same target peptides via greedy set-cover",
+    )
+    m.add_argument(
+        "--isoform-pipelines",
+        action="append",
+        default=None,
+        help="Optional run/pipeline ID(s) eligible for --collapse-alt-isoforms (default: pVACseq + varcode-alone runs)",
+    )
+    m.add_argument(
+        "--isoform-orf-methods",
+        action="append",
+        default=None,
+        help="Optional ORF method(s) eligible for --collapse-alt-isoforms (default: pVACseq,varcode)",
     )
     m.add_argument("--no-qc-flags", action="store_true", help="Disable MHC/paralog noise and unphased single-SNV flagging")
+    m.add_argument(
+        "--unphased-pipelines",
+        action="append",
+        default=None,
+        help="Optional run/pipeline ID(s) eligible for unphased_single_snv QC flagging (default: pVACseq)",
+    )
+    m.add_argument(
+        "--unphased-orf-methods",
+        action="append",
+        default=None,
+        help="Optional ORF method(s) to opt into unphased_single_snv QC flagging (e.g. varcode)",
+    )
     m.add_argument(
         "--ensembl-release",
         action="append",
@@ -340,6 +383,53 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Require exact I vs L distinction during WT checking (default: I/L-indistinguishable for MS proteomics)",
     )
+
+    iso = sub.add_parser(
+        "isolate",
+        help="Isolate peptides or proteins from a bundle, TSV, or verify-ms table via the runs provenance registry",
+    )
+    iso.add_argument(
+        "--input",
+        required=True,
+        help="Merged bundle directory, *_clean_peptides.tsv, *_clean_proteins.tsv, or verify-ms output dir/TSV",
+    )
+    iso.add_argument("--runs", default=None, help="Optional runs.tsv / runs.json registry (auto-discovered in bundle dirs)")
+    iso.add_argument("--include-run", action="append", default=None, help="Include run_id pattern(s) (repeatable/CSV)")
+    iso.add_argument("--exclude-run", action="append", default=None, help="Exclude run_id pattern(s) (repeatable/CSV)")
+    iso.add_argument("--timepoint", action="append", default=None, help="Include timepoint(s): T0, T1, T0+T1, single, joint, has:T1 (repeatable/CSV)")
+    iso.add_argument("--exclude-timepoint", action="append", default=None, help="Exclude rows supported by these timepoint(s) (repeatable/CSV)")
+    iso.add_argument("--sequencing", action="append", default=None, help="Include sequencing: ILMN, PacBio, ONT, ILMN+PacBio, ILMN+ONT, short_read, long_read, hybrid, has:PacBio (repeatable/CSV)")
+    iso.add_argument("--exclude-sequencing", action="append", default=None, help="Exclude rows supported by these sequencing type(s) (repeatable/CSV)")
+    iso.add_argument("--genomics", action="append", default=None, help="Include genomics pipeline(s): immunoNX, Magnetar, Nexus, LENS, etc. (repeatable/CSV)")
+    iso.add_argument("--exclude-genomics", action="append", default=None, help="Exclude rows supported by these genomics pipeline(s) (repeatable/CSV)")
+    iso.add_argument("--orf-method", action="append", default=None, help="Include ORF method(s): varcode, varcode+oncoref, isovar, Exacto, LENS, etc. (repeatable/CSV)")
+    iso.add_argument("--exclude-orf-method", action="append", default=None, help="Exclude rows supported by these ORF method(s) (repeatable/CSV)")
+    iso.add_argument("--epitope-method", action="append", default=None, help="Include epitope selection method(s): Topiary, LENS, pVACtools, Vaxrank, tsamerge (repeatable/CSV)")
+    iso.add_argument("--exclude-epitope-method", action="append", default=None, help="Exclude rows supported by these epitope method(s) (repeatable/CSV)")
+    iso.add_argument("--evidence-tier", action="append", default=None, help="Include evidence tier(s): patient_rna, reference_rna, dna_only (repeatable/CSV)")
+    iso.add_argument("--meta", action="append", default=[], metavar="KEY=VALUE", help="Filter on arbitrary run metadata key=value (repeatable)")
+    iso.add_argument("--match-mode", choices=("any", "all"), default="any", help="Combine --include-run patterns by 'any' (default) or 'all'")
+    iso.add_argument("--exclusive", action="store_true", help="Keep only rows whose supporting runs ALL satisfy the include filters")
+    iso.add_argument("--prefer", choices=("peptides", "proteins"), default="peptides", help="Preferred table when --input is a bundle dir")
+    iso.add_argument("--pipelines-col", default="pipelines", help="Column holding comma-separated run IDs (default: pipelines)")
+    iso.add_argument("--output-tsv", default=None, help="Output TSV path for isolated rows")
+    iso.add_argument("--output-fasta", default=None, help="Optional FASTA path for isolated sequences")
+    iso.add_argument("--summary-json", default=None, help="Optional JSON audit summary path")
+
+    cmp_r = sub.add_parser(
+        "compare-runs",
+        help="Compare runs across timepoints (T0/T1/T0+T1), sequencing, genomics, ORF method, and epitope selection method",
+    )
+    cmp_r.add_argument(
+        "--input",
+        required=True,
+        help="Merged bundle directory, *_clean_peptides.tsv, *_clean_proteins.tsv, or verify-ms output dir/TSV",
+    )
+    cmp_r.add_argument("--runs", default=None, help="Optional runs.tsv / runs.json registry (auto-discovered in bundle dirs)")
+    cmp_r.add_argument("--prefer", choices=("peptides", "proteins"), default="peptides", help="Preferred table when --input is a bundle dir")
+    cmp_r.add_argument("--pipelines-col", default="pipelines", help="Column holding comma-separated run IDs (default: pipelines)")
+    cmp_r.add_argument("--output-dir", default=None, help="Optional directory for summary, pairwise matrix, combinations TSVs, and JSON")
+    cmp_r.add_argument("--json", default=None, help="Optional JSON output path")
     return parser
 
 
@@ -356,6 +446,11 @@ def _cmd_classes() -> int:
 
 def _cmd_merge(args: argparse.Namespace) -> int:
     records: list[SourceRecord] = []
+    runs: list[SourceRun] = []
+    for manifest_path in args.runs_manifest:
+        m_recs, m_runs = load_runs_manifest(manifest_path, sample_id=args.sample_id)
+        records.extend(m_recs)
+        runs.extend(m_runs)
     for idx, path in enumerate(args.isovar):
         meta_tsv = args.isovar_tsv[idx] if idx < len(args.isovar_tsv) else None
         records.extend(load_isovar_fasta(path, metadata_tsv=meta_tsv, sample_id=args.sample_id))
@@ -365,6 +460,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         records.extend(load_isovar_hypotheses(path, sample_id=args.sample_id))
     for path in args.topiary_fragments:
         records.extend(load_topiary_fragments(path, sample_id=args.sample_id))
+    for path in args.topiary_predictions:
+        records.extend(load_topiary_predictions(path, sample_id=args.sample_id))
     for path in args.vaxrank_csv:
         records.extend(load_vaxrank_csv(path, sample_id=args.sample_id))
     for path in args.exacto:
@@ -423,9 +520,17 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         antigen_filter=antigen_filter,
         collapse_substrings=not args.no_collapse_substrings,
         min_sequence_length=args.min_peptide_length,
+        runs=runs,
     )
     if not args.no_qc_flags:
-        flag_artifacts(result.proteins)
+        unphased_pipes = _split_csv_arg(args.unphased_pipelines) or ["pVACseq"]
+        unphased_orfs = _split_csv_arg(args.unphased_orf_methods)
+        flag_artifacts(
+            result.proteins,
+            runs=runs,
+            unphased_pipelines=unphased_pipes,
+            unphased_orf_methods=unphased_orfs,
+        )
 
     ensembl_releases = _parse_int_list_arg(args.ensembl_release)
     proteome = ReferenceProteome.from_pyensembl(ensembl_releases) if ensembl_releases else None
@@ -435,10 +540,12 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     has_germline_inputs = bool(args.germline_vcf or args.germline_sv_vcf or args.self_proteome_fasta)
     input_files: dict[str, list[str]] = {}
     for label, paths in [
+        ("Runs manifest", args.runs_manifest),
         ("Isovar FASTA", args.isovar),
         ("Isovar CSV", args.isovar_csv),
         ("Isovar hypotheses", args.isovar_hypotheses),
         ("Topiary fragments", args.topiary_fragments),
+        ("Topiary predictions", args.topiary_predictions),
         ("Vaxrank CSV", args.vaxrank_csv),
         ("Exacto FASTA", args.exacto),
         ("Exacto TSV", args.exacto_tsv),
@@ -447,6 +554,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         ("pVACsplice FASTA", args.pvacsplice),
         ("LENS report", args.lens),
         ("nf-core/epitopeprediction", args.nfcore_epitopeprediction),
+        ("nf-core/oncoanalyser", args.oncoanalyser),
         ("nextNEOpi", args.nextneopi),
         ("SNAF", args.snaf),
         ("ScanNeo2", args.scanneo2),
@@ -557,7 +665,14 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             result.peptides = peptides
 
         if args.collapse_alt_isoforms:
-            collapse_alt_isoforms(result, result.peptides)
+            iso_pipes = _split_csv_arg(args.isoform_pipelines) or ["pVACseq"]
+            iso_orfs = _split_csv_arg(args.isoform_orf_methods)
+            collapse_alt_isoforms(
+                result,
+                result.peptides,
+                isoform_pipelines=iso_pipes,
+                isoform_orf_methods=iso_orfs,
+            )
 
         kept_prots, empty_prots = summarize_proteins_from_peptides(
             result.proteins,
@@ -725,6 +840,146 @@ def _cmd_verify_ms(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_kv_filters(items: Sequence[str] | None) -> dict[str, str] | None:
+    if not items:
+        return None
+    out: dict[str, str] = {}
+    for item in items:
+        if "=" not in item:
+            raise ValueError(f"--meta requires KEY=VALUE, got {item!r}")
+        k, v = item.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def _cmd_isolate(args: argparse.Namespace) -> int:
+    fields, rows, table_path = load_tsv_rows(args.input, prefer=args.prefer)
+    reg = discover_runs_registry(table_path, runs_path=args.runs)
+    inc_runs = _split_csv_arg(args.include_run)
+    exc_runs = _split_csv_arg(args.exclude_run)
+    tps = _split_csv_arg(args.timepoint)
+    exc_tps = _split_csv_arg(args.exclude_timepoint)
+    seqs = _split_csv_arg(args.sequencing)
+    exc_seqs = _split_csv_arg(args.exclude_sequencing)
+    gens = _split_csv_arg(args.genomics)
+    exc_gens = _split_csv_arg(args.exclude_genomics)
+    orfs = _split_csv_arg(args.orf_method)
+    exc_orfs = _split_csv_arg(args.exclude_orf_method)
+    epis = _split_csv_arg(args.epitope_method)
+    exc_epis = _split_csv_arg(args.exclude_epitope_method)
+    tiers = _split_csv_arg(args.evidence_tier)
+    meta_filters = _parse_kv_filters(args.meta)
+
+    kept = isolate_tsv_rows(
+        rows,
+        registry=reg,
+        include_runs=inc_runs,
+        exclude_runs=exc_runs,
+        timepoints=tps,
+        exclude_timepoints=exc_tps,
+        sequencing=seqs,
+        exclude_sequencing=exc_seqs,
+        genomics=gens,
+        exclude_genomics=exc_gens,
+        orf_methods=orfs,
+        exclude_orf_methods=exc_orfs,
+        epitope_methods=epis,
+        exclude_epitope_methods=exc_epis,
+        evidence_tiers=tiers,
+        metadata_filters=meta_filters,
+        match_mode=args.match_mode,
+        exclusive=args.exclusive,
+        pipelines_col=args.pipelines_col,
+    )
+
+    if args.output_tsv:
+        out_tsv = Path(args.output_tsv)
+        out_tsv.parent.mkdir(parents=True, exist_ok=True)
+        with out_tsv.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            w.writerows(kept)
+
+    if args.output_fasta:
+        out_fa = Path(args.output_fasta)
+        out_fa.parent.mkdir(parents=True, exist_ok=True)
+        prot_seq_by_id: dict[str, str] = {}
+        if kept and not any(
+            (r.get("peptide") or r.get("bare_peptide") or r.get("sequence") or "").strip() for r in kept
+        ):
+            for fa_path in sorted(table_path.parent.glob("*_clean_nonredundant_proteins.fasta")):
+                for hdr, seq in read_fasta(fa_path):
+                    first_tok = hdr.split()[0]
+                    acc = first_tok.split("|")[1] if first_tok.startswith("sp|") and len(first_tok.split("|")) >= 2 else first_tok
+                    prot_seq_by_id[acc] = seq.strip().upper()
+        with out_fa.open("w") as fh:
+            for idx, row in enumerate(kept, 1):
+                rec_id = (row.get("epitope_id") or row.get("seq_id") or row.get("peptide_id") or f"isolated_{idx:04d}").strip()
+                seq = (row.get("peptide") or row.get("bare_peptide") or row.get("sequence") or prot_seq_by_id.get(rec_id, "")).strip().upper()
+                if not seq:
+                    continue
+                genes = (row.get("genes") or "").strip()
+                pipes = (row.get(args.pipelines_col) or "").strip()
+                hdr = " ".join(p for p in (rec_id, f"genes:{genes}" if genes else "", f"runs:{pipes}" if pipes else "") if p)
+                fh.write(f">{hdr}\n{seq}\n")
+
+    active_filters: dict[str, object] = {}
+    for k, v in (
+        ("include_runs", inc_runs),
+        ("exclude_runs", exc_runs),
+        ("timepoints", tps),
+        ("exclude_timepoints", exc_tps),
+        ("sequencing", seqs),
+        ("exclude_sequencing", exc_seqs),
+        ("genomics", gens),
+        ("exclude_genomics", exc_gens),
+        ("orf_methods", orfs),
+        ("exclude_orf_methods", exc_orfs),
+        ("epitope_methods", epis),
+        ("exclude_epitope_methods", exc_epis),
+        ("evidence_tiers", tiers),
+        ("metadata_filters", meta_filters),
+    ):
+        if v:
+            active_filters[k] = v
+
+    if args.summary_json:
+        sp = Path(args.summary_json)
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        summary = {
+            "source_table": str(table_path),
+            "total_rows_before": len(rows),
+            "isolated_rows": len(kept),
+            "filters": active_filters,
+            "match_mode": args.match_mode,
+            "exclusive": bool(args.exclusive),
+        }
+        sp.write_text(json.dumps(summary, indent=2) + "\n")
+
+    dest = args.output_tsv or args.output_fasta or "stdout"
+    flt_desc = ", ".join(f"{k}={v}" for k, v in active_filters.items()) or "all"
+    print(f"Isolated {len(kept)} / {len(rows)} rows from {table_path.name} ({flt_desc}) -> {dest}")
+    return 0
+
+
+def _cmd_compare_runs(args: argparse.Namespace) -> int:
+    report = compare_runs_from_tsv(
+        args.input,
+        runs_path=args.runs,
+        pipelines_col=args.pipelines_col,
+        prefer=args.prefer,
+    )
+    print(report.format_text_summary())
+    if args.output_dir:
+        out_dir = report.write_reports(args.output_dir)
+        print(f"\nWrote run comparison tables -> {out_dir}")
+    if args.json:
+        jp = Path(args.json)
+        jp.parent.mkdir(parents=True, exist_ok=True)
+        jp.write_text(json.dumps(report.to_dict(), indent=2) + "\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
@@ -734,6 +989,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_score(args)
     if args.command == "verify-ms":
         return _cmd_verify_ms(args)
+    if args.command == "isolate":
+        return _cmd_isolate(args)
+    if args.command == "compare-runs":
+        return _cmd_compare_runs(args)
     return _cmd_merge(args)
 
 
