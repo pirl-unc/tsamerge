@@ -140,7 +140,7 @@ def _write_sample_files(
     has_runs = bool(result.runs)
     run_reg = RunRegistry(result.runs) if has_runs else None
     run_facet_cols = (
-        ["timepoints", "timepoint_status", "sequencing", "genomics", "orf_methods", "epitope_methods"]
+        ["timepoints", "timepoint_status", "sequencing", "data_sources", "genomics", "orf_methods", "epitope_methods"]
         if has_runs
         else []
     )
@@ -557,7 +557,7 @@ def _write_sample_files(
         if result.peptides:
             link_fields = [
                 "epitope_id", "peptide", "run_id", "timepoints", "sequencing",
-                "genomics", "orf_method", "epitope_method", "evidence_tier",
+                "data_source", "genomics", "orf_method", "epitope_method", "evidence_tier",
             ]
             with (out / "audit" / f"{sample}_peptide_run_links.tsv").open("w", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=link_fields, delimiter="\t", lineterminator="\n")
@@ -574,6 +574,7 @@ def _write_sample_files(
                             "run_id": rid,
                             "timepoints": r.timepoints_label,
                             "sequencing": r.sequencing_label,
+                            "data_source": r.data_source,
                             "genomics": r.genomics,
                             "orf_method": r.orf_method,
                             "epitope_method": r.epitope_method,

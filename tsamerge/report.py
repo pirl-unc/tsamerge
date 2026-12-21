@@ -652,12 +652,13 @@ def generate_sample_pdf_report(
             story.append(_styled_table(rna_breakdown_rows, col_widths=[200, 68, 236], align_right_cols={1}))
             story.append(Spacer(1, 6))
 
-        # 5a-ii. Structured run provenance breakdown (timepoints, sequencing, genomics, ORF, epitope)
+        # 5a-ii. Structured run provenance breakdown (timepoints, sequencing, data source, genomics, ORF, epitope)
         if result.runs and peptides:
             run_cmp = result.compare_runs()
             for heading_lbl, dim_map in (
                 ("By Timepoint", run_cmp.by_timepoint),
                 ("By Sequencing Type", run_cmp.by_sequencing),
+                ("By Data Source", run_cmp.by_data_source),
                 ("By Genomics Pipeline", run_cmp.by_genomics),
                 ("By ORF Method", run_cmp.by_orf_method),
                 ("By Epitope Selection Method", run_cmp.by_epitope_method),

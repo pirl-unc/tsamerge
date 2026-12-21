@@ -30,6 +30,8 @@ from tsamerge import (
     load_submitted_candidates,
     load_topiary_predictions,
     merge_sources,
+    normalize_data_source,
+    normalize_genomics,
     normalize_sequencing,
     normalize_timepoints,
     verify_ms_detections,
@@ -48,6 +50,40 @@ def test_source_run_normalization_registry_roundtrip_and_non_cartesian_filtering
     assert classify_sequencing_modality("ONT") == "long_read"
     assert classify_sequencing_modality("ILMN+PacBio") == "hybrid"
     assert classify_sequencing_modality("ILMN+ONT") == "hybrid"
+    assert normalize_data_source("smaht_dac_truthset") == "SMaHT_DAC_truthset"
+    assert normalize_data_source("SMaHT_DAC_truthset + CCLE_SRR8615617") == "SMaHT_DAC_truthset+CCLE_SRR8615617"
+    assert normalize_genomics("smaht-dac") == "SMaHT-DAC"
+    assert normalize_genomics("smaht") == "SMaHT-DAC"
+
+    r_ep = SourceRun(
+        run_id="nfcore_ep_t0",
+        sample_id="PAT01",
+        timepoints=("T0",),
+        sequencing=("ILMN",),
+        data_source="SMaHT_DAC_truthset",
+        genomics="",
+        orf_method="epytope",
+        epitope_method="nf-core/epitopeprediction",
+        metadata={"expression_source": "none"},
+    )
+    assert r_ep.data_source == "SMaHT_DAC_truthset"
+    assert r_ep.genomics == ""
+    assert r_ep.evidence_tier == EVIDENCE_TIER_DNA_ONLY
+
+    r_pvac_dna = SourceRun(
+        run_id="pvac_dna_t0",
+        orf_method="pVACseq",
+        epitope_method="pVACtools",
+        metadata={"expression_source": "none"},
+    )
+    assert r_pvac_dna.evidence_tier == EVIDENCE_TIER_DNA_ONLY
+    r_pvac_rna = SourceRun(
+        run_id="pvac_rna_t0",
+        orf_method="pVACseq",
+        epitope_method="pVACtools",
+        metadata={"expression_source": "patient_rna"},
+    )
+    assert r_pvac_rna.evidence_tier == EVIDENCE_TIER_PATIENT_RNA
 
     r_lens = SourceRun(
         run_id="lens_t0",
@@ -519,3 +555,101 @@ def test_pdf_report_with_formal_runs_and_timepoints(tmp_path: Path) -> None:
     assert "joint_only:T0+T1" in summary_txt
     recs, runs = load_runs_manifest(manifest_tsv, sample_id="PAT01")
     assert compare_runs(merge_sources(recs, sample_id="PAT01", runs=runs)).item_kind == "proteins"
+
+
+def test_data_source_axis_isolation_manifest_and_comparison(tmp_path: Path) -> None:
+    top_truth = tmp_path / "truth_vrc.tsv"
+    top_truth.write_text(
+        "#format=topiary_protein_fragment\n"
+        "#data_source=SMaHT_DAC_truthset\n"
+        "#orf_method=varcode\n"
+        "#sequencing=ILMN\n"
+        "#timepoints=T0\n"
+        "fragment_id\tsequence\tgene\tvariant\teffect\teffect_type\tsource_type\ttarget_intervals\n"
+        "f1\tGLATEKSRWSG\tBRAF\tchr7:140753336:A>T\tp.V600E\tSubstitution\tvariant:somatic\t[[5, 6]]\n"
+        "f2\tTAGQEEYSAMR\tNRAS\tchr1:114713908:T>C\tp.Q61R\tSubstitution\tvariant:somatic\t[[5, 6]]\n"
+    )
+    top_smaht_kinnex = tmp_path / "smaht_kinnex_iso.tsv"
+    top_smaht_kinnex.write_text(
+        "#format=topiary_protein_fragment\n"
+        "fragment_id\tsequence\tgene\tvariant\teffect\teffect_type\tsource_type\ttarget_intervals\n"
+        "f1\tGLATEKSRWSG\tBRAF\tchr7:140753336:A>T\tp.V600E\tSubstitution\tvariant:somatic\t[[5, 6]]\n"
+        "f3\tFFKGIRRLWKA\tKATNA1\tchr6:147467000:CC>TT\tp.P100L\tSubstitution\tvariant:somatic\t[[5, 6]]\n"
+    )
+    manifest = tmp_path / "colo_runs.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "sample_id": "COLO829",
+                "runs": [
+                    {
+                        "run_id": "truth_vrc_t0",
+                        "format": "topiary_fragments",
+                        "file": "truth_vrc.tsv",
+                        "source_kind": "truthset",
+                    },
+                    {
+                        "run_id": "smaht_kinnex_iso_t0",
+                        "timepoints": "T0",
+                        "sequencing": "PacBio",
+                        "data_source": "SMaHT_DAC_truthset+SMaHT_UW_Kinnex",
+                        "genomics": "smaht-dac",
+                        "orf_method": "isovar",
+                        "epitope_method": "Topiary",
+                        "format": "topiary_fragments",
+                        "file": "smaht_kinnex_iso.tsv",
+                    },
+                ],
+            },
+            indent=2,
+        )
+    )
+
+    recs, runs = load_runs_manifest(manifest, sample_id="COLO829")
+    reg = RunRegistry(runs)
+    r_truth = reg.get("truth_vrc_t0")
+    r_kinnex = reg.get("smaht_kinnex_iso_t0")
+    assert r_truth is not None and r_truth.data_source == "SMaHT_DAC_truthset" and r_truth.genomics == ""
+    assert r_truth.metadata["source_kind"] == "truthset"
+    assert r_kinnex is not None and r_kinnex.data_source == "SMaHT_DAC_truthset+SMaHT_UW_Kinnex"
+    assert r_kinnex.genomics == "SMaHT-DAC"
+
+    bundle = tmp_path / "colo_bundle"
+    assert main([
+        "merge",
+        "--sample-id", "COLO829",
+        "--runs", str(manifest),
+        "--extract-peptides",
+        "--min-peptide-length", "11",
+        "--max-peptide-length", "11",
+        "--no-zip",
+        "--output-dir", str(bundle),
+    ]) == 0
+
+    # Verify data_source column in runs.tsv, clean_peptides.tsv, and peptide_run_links.tsv
+    run_rows = {r["run_id"]: r for r in csv.DictReader((bundle / "COLO829_runs.tsv").open(), delimiter="\t")}
+    assert run_rows["truth_vrc_t0"]["data_source"] == "SMaHT_DAC_truthset"
+    assert run_rows["smaht_kinnex_iso_t0"]["genomics"] == "SMaHT-DAC"
+    pep_rows = {r["genes"]: r for r in csv.DictReader((bundle / "COLO829_clean_peptides.tsv").open(), delimiter="\t")}
+    assert "SMaHT_UW_Kinnex" in pep_rows["KATNA1"]["data_sources"]
+    links = list(csv.DictReader((bundle / "audit" / "COLO829_peptide_run_links.tsv").open(), delimiter="\t"))
+    assert {r["data_source"] for r in links if r["peptide"] == "FFKGIRRLWKA"} == {"SMaHT_DAC_truthset+SMaHT_UW_Kinnex"}
+
+    # CLI isolate --data-source with has:<token> and --exclude-data-source
+    kinnex_only = tmp_path / "kinnex_only.tsv"
+    assert main([
+        "isolate",
+        "--input", str(bundle),
+        "--data-source", "has:SMaHT_UW_Kinnex",
+        "--exclude-data-source", "SMaHT_DAC_truthset",
+        "--output-tsv", str(kinnex_only),
+    ]) == 0
+    assert [r["genes"] for r in csv.DictReader(kinnex_only.open(), delimiter="\t")] == ["KATNA1"]
+
+    # In-memory isolate_runs & compare_runs by_data_source
+    merged = merge_sources(recs, sample_id="COLO829", runs=runs)
+    iso = merged.isolate_runs(data_sources=["has:SMaHT_UW_Kinnex"], exclude_data_sources=["SMaHT_DAC_truthset"])
+    assert [p.genes for p in iso.proteins] == [("KATNA1",)]
+    cmp_rep = compare_runs_from_tsv(bundle)
+    assert set(cmp_rep.by_data_source) == {"SMaHT_DAC_truthset", "SMaHT_DAC_truthset+SMaHT_UW_Kinnex"}
+    assert "By Data Source:" in cmp_rep.format_text_summary()

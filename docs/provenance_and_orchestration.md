@@ -2,13 +2,14 @@
 
 ## 1. Why a Relational Run Registry Instead of Encoded FASTA Headers?
 
-A multi-pipeline TSA study spans at least five independent dimensions — plus open-ended metadata (`cancer_type`, `assay`, tool versions, `sha256`):
+A multi-pipeline TSA study spans six independent provenance dimensions — plus open-ended metadata (`cancer_type`, `source_kind`, `assay`, tool versions, `sha256`):
 
 | Dimension | Examples |
 |---|---|
 | **`timepoints`** | `T0`, `T1`, `T0+T1` (joint multi-timepoint calling/assembly), `T2`, … |
 | **`sequencing`** | `ILMN`, `PacBio`, `ONT`, `ILMN+PacBio`, `ILMN+ONT` (`short_read`, `long_read`, `hybrid`) |
-| **`genomics`** | `immunoNX` (LENS default), `Magnetar`, `Nexus`, `LENS`, `oncoanalyser`, `nextNEOpi` |
+| **`data_source`** | Curated truthsets, consortium releases, or clinical vendor deliverables — e.g. `SMaHT_DAC_truthset`, `SEQC2`, `CCLE_SRR8615617`, `SMaHT_UW_Kinnex`, `Tempus` (kept distinct from executable Stage-1 callers) |
+| **`genomics`** | Executable Stage-1 genomics pipelines: `SMaHT-DAC`, `immunoNX` (LENS default), `Magnetar`, `Nexus`, `LENS`, `nf-core/sarek`, `nf-core/pacsomatic`, `oncoanalyser`, `nextNEOpi` |
 | **`orf_method`** | `varcode` (`dna_only`), `varcode+oncoref` (`reference_rna`), `isovar` (`patient_rna`), `Exacto`, `LENS`, `pVACseq`, `pVACsplice`, `NeoFuse`, `SNAF`, `ScanNeo2` |
 | **`epitope_method`** | `Topiary`, `LENS` (LENS's own epitope table without Topiary), `pVACtools`, `Vaxrank`, `tsamerge` |
 
@@ -116,6 +117,9 @@ tsamerge isolate --input PAT01_bundle --epitope-method LENS --exclude-epitope-me
 
 # Exacto proteoforms fed by Nexus vs Magnetar:
 tsamerge isolate --input PAT01_bundle --genomics Nexus --orf-method Exacto --exclude-genomics Magnetar --output-tsv nexus_exacto_only.tsv
+
+# Curated truthset-backed runs vs de novo caller runs:
+tsamerge isolate --input PAT01_bundle --data-source has:SMaHT_DAC_truthset --output-tsv smaht_truthset.tsv
 
 # 4. Attribute post-MS confirmed DIA hits back to the runs registry:
 tsamerge compare-runs --input ms_qc_audit/ --runs PAT01_bundle/PAT01_runs.tsv --output-dir ms_run_attribution

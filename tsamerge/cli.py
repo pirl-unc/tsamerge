@@ -400,7 +400,9 @@ def make_parser() -> argparse.ArgumentParser:
     iso.add_argument("--exclude-timepoint", action="append", default=None, help="Exclude rows supported by these timepoint(s) (repeatable/CSV)")
     iso.add_argument("--sequencing", action="append", default=None, help="Include sequencing: ILMN, PacBio, ONT, ILMN+PacBio, ILMN+ONT, short_read, long_read, hybrid, has:PacBio (repeatable/CSV)")
     iso.add_argument("--exclude-sequencing", action="append", default=None, help="Exclude rows supported by these sequencing type(s) (repeatable/CSV)")
-    iso.add_argument("--genomics", action="append", default=None, help="Include genomics pipeline(s): immunoNX, Magnetar, Nexus, LENS, etc. (repeatable/CSV)")
+    iso.add_argument("--data-source", action="append", default=None, help="Include data/truthset/vendor source(s): SMaHT_DAC_truthset, CCLE_SRR8615617, SEQC2, Tempus, has:SMaHT_DAC_truthset (repeatable/CSV)")
+    iso.add_argument("--exclude-data-source", action="append", default=None, help="Exclude rows supported by these data source(s) (repeatable/CSV)")
+    iso.add_argument("--genomics", action="append", default=None, help="Include genomics pipeline(s): SMaHT-DAC, immunoNX, Magnetar, Nexus, LENS, etc. (repeatable/CSV)")
     iso.add_argument("--exclude-genomics", action="append", default=None, help="Exclude rows supported by these genomics pipeline(s) (repeatable/CSV)")
     iso.add_argument("--orf-method", action="append", default=None, help="Include ORF method(s): varcode, varcode+oncoref, isovar, Exacto, LENS, etc. (repeatable/CSV)")
     iso.add_argument("--exclude-orf-method", action="append", default=None, help="Exclude rows supported by these ORF method(s) (repeatable/CSV)")
@@ -861,6 +863,8 @@ def _cmd_isolate(args: argparse.Namespace) -> int:
     exc_tps = _split_csv_arg(args.exclude_timepoint)
     seqs = _split_csv_arg(args.sequencing)
     exc_seqs = _split_csv_arg(args.exclude_sequencing)
+    dsrcs = _split_csv_arg(args.data_source)
+    exc_dsrcs = _split_csv_arg(args.exclude_data_source)
     gens = _split_csv_arg(args.genomics)
     exc_gens = _split_csv_arg(args.exclude_genomics)
     orfs = _split_csv_arg(args.orf_method)
@@ -879,6 +883,8 @@ def _cmd_isolate(args: argparse.Namespace) -> int:
         exclude_timepoints=exc_tps,
         sequencing=seqs,
         exclude_sequencing=exc_seqs,
+        data_sources=dsrcs,
+        exclude_data_sources=exc_dsrcs,
         genomics=gens,
         exclude_genomics=exc_gens,
         orf_methods=orfs,
@@ -931,6 +937,8 @@ def _cmd_isolate(args: argparse.Namespace) -> int:
         ("exclude_timepoints", exc_tps),
         ("sequencing", seqs),
         ("exclude_sequencing", exc_seqs),
+        ("data_sources", dsrcs),
+        ("exclude_data_sources", exc_dsrcs),
         ("genomics", gens),
         ("exclude_genomics", exc_gens),
         ("orf_methods", orfs),

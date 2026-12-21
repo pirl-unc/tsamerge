@@ -57,6 +57,23 @@ _SEQ_ALIASES: dict[str, str] = {
     "oxford-nanopore": "ONT",
 }
 
+_DATA_SOURCE_ALIASES: dict[str, str] = {
+    "smaht": "SMaHT_DAC",
+    "smaht_dac": "SMaHT_DAC",
+    "smaht-dac": "SMaHT_DAC",
+    "smaht_dac_truthset": "SMaHT_DAC_truthset",
+    "smaht-dac-truthset": "SMaHT_DAC_truthset",
+    "smaht_truthset": "SMaHT_DAC_truthset",
+    "smaht_uw_kinnex": "SMaHT_UW_Kinnex",
+    "seqc2": "SEQC2",
+    "ccle": "CCLE",
+    "giab": "GIAB",
+    "tcga": "TCGA",
+    "tempus": "Tempus",
+    "foundationone": "FoundationOne",
+    "foundation_one": "FoundationOne",
+}
+
 _GENOMICS_ALIASES: dict[str, str] = {
     "immunonx": "immunoNX",
     "immuno_nx": "immunoNX",
@@ -64,6 +81,16 @@ _GENOMICS_ALIASES: dict[str, str] = {
     "magnetar": "Magnetar",
     "nexus": "Nexus",
     "lens": "LENS",
+    "smaht": "SMaHT-DAC",
+    "smaht-dac": "SMaHT-DAC",
+    "smaht_dac": "SMaHT-DAC",
+    "smaht-dac-rna": "SMaHT-DAC-RNA",
+    "smaht_dac_rna": "SMaHT-DAC-RNA",
+    "sarek": "nf-core/sarek",
+    "nf-core/sarek": "nf-core/sarek",
+    "pacsomatic": "nf-core/pacsomatic",
+    "nf-core/pacsomatic": "nf-core/pacsomatic",
+    "lrsomatic": "lrsomatic",
     "oncoanalyser": "oncoanalyser",
     "nf-core/oncoanalyser": "oncoanalyser",
     "nextneopi": "nextNEOpi",
@@ -139,6 +166,7 @@ RUN_TSV_FIELDS: tuple[str, ...] = (
     "timepoints",
     "sequencing",
     "sequencing_modality",
+    "data_source",
     "genomics",
     "orf_method",
     "epitope_method",
@@ -231,6 +259,17 @@ def classify_sequencing_modality(sequencing: str | Iterable[str] | None) -> str:
     return "other"
 
 
+def normalize_data_source(raw: str | None) -> str:
+    """Normalize an upstream data/truthset/vendor source label (supports ``A+B`` compound sources)."""
+    if _is_blank(raw):
+        return ""
+    tok = _clean_token(str(raw))
+    if "+" in tok:
+        parts = [_DATA_SOURCE_ALIASES.get(p.lower(), p) for p in tok.split("+") if p and not _is_blank(p)]
+        return "+".join(dict.fromkeys(parts))
+    return _DATA_SOURCE_ALIASES.get(tok.lower(), tok)
+
+
 def normalize_genomics(raw: str | None) -> str:
     if _is_blank(raw):
         return ""
@@ -282,6 +321,7 @@ class SourceRun:
     sample_id: str = ""
     timepoints: tuple[str, ...] = ()
     sequencing: tuple[str, ...] = ()
+    data_source: str = ""
     genomics: str = ""
     orf_method: str = ""
     epitope_method: str = ""
@@ -298,6 +338,7 @@ class SourceRun:
         object.__setattr__(self, "run_id", rid)
         object.__setattr__(self, "timepoints", normalize_timepoints(self.timepoints))
         object.__setattr__(self, "sequencing", normalize_sequencing(self.sequencing))
+        object.__setattr__(self, "data_source", normalize_data_source(self.data_source))
         object.__setattr__(self, "genomics", normalize_genomics(self.genomics))
         object.__setattr__(self, "orf_method", normalize_orf_method(self.orf_method))
         object.__setattr__(self, "epitope_method", normalize_epitope_method(self.epitope_method))
@@ -322,11 +363,16 @@ class SourceRun:
     @property
     def evidence_tier(self) -> str:
         orf = self.orf_method.lower()
+        expr = (self.metadata.get("expression_source") or "").strip().lower()
         if orf == "varcode+oncoref" or "oncoref" in orf or "representative_rna" in orf:
             return EVIDENCE_TIER_REFERENCE_RNA
-        if orf in {"varcode", "dna", "dna_only"}:
+        if orf in {"varcode", "dna", "dna_only", "epytope", "varlociraptor"}:
             return EVIDENCE_TIER_DNA_ONLY
-        if orf in {"isovar", "exacto", "lens", "pvacseq", "pvacfuse", "pvacsplice", "neofuse", "snaf", "scanneo2", "ipepgen", "hmftools-neo"}:
+        if orf in {"isovar", "exacto", "lens", "pvacfuse", "pvacsplice", "neofuse", "snaf", "scanneo2", "ipepgen", "hmftools-neo"}:
+            return EVIDENCE_TIER_PATIENT_RNA
+        if expr in {"none", "dna_only"}:
+            return EVIDENCE_TIER_DNA_ONLY
+        if orf == "pvacseq":
             return EVIDENCE_TIER_PATIENT_RNA
         if self.epitope_method in {"Topiary", "nf-core/epitopeprediction"} and not orf:
             return EVIDENCE_TIER_DNA_ONLY
@@ -355,6 +401,7 @@ class SourceRun:
             "timepoints": self.timepoints_label,
             "sequencing": self.sequencing_label,
             "sequencing_modality": self.sequencing_modality if self.sequencing else "",
+            "data_source": self.data_source,
             "genomics": self.genomics,
             "orf_method": self.orf_method,
             "epitope_method": self.epitope_method,
@@ -371,6 +418,7 @@ class SourceRun:
             "timepoints": list(self.timepoints),
             "sequencing": list(self.sequencing),
             "sequencing_modality": self.sequencing_modality,
+            "data_source": self.data_source,
             "genomics": self.genomics,
             "orf_method": self.orf_method,
             "epitope_method": self.epitope_method,
@@ -388,7 +436,7 @@ class SourceRun:
             parsed = json.loads(raw_meta)
             if isinstance(parsed, dict):
                 meta.update({str(k): str(v) for k, v in parsed.items() if not _is_blank(v)})
-        for extra_k in ("cancer_type", "expression_source", "isoform_selection"):
+        for extra_k in ("cancer_type", "expression_source", "isoform_selection", "source_kind"):
             if not _is_blank(row.get(extra_k)):
                 meta[extra_k] = str(row[extra_k]).strip()
         rid = (row.get("run_id") or row.get("pipeline") or "").strip()
@@ -397,6 +445,7 @@ class SourceRun:
             sample_id=(row.get("sample_id") or row.get("sample") or "").strip(),
             timepoints=normalize_timepoints(row.get("timepoints") or row.get("timepoint")),
             sequencing=normalize_sequencing(row.get("sequencing") or row.get("sequencing_type")),
+            data_source=(row.get("data_source") or row.get("source") or row.get("variant_source") or "").strip(),
             genomics=(row.get("genomics") or row.get("genomics_pipeline") or row.get("upstream") or "").strip(),
             orf_method=(row.get("orf_method") or row.get("orf") or row.get("mode") or row.get("input_mode") or "").strip(),
             epitope_method=(row.get("epitope_method") or row.get("epitope") or "").strip(),
@@ -409,7 +458,7 @@ class SourceRun:
     def from_dict(cls, data: Mapping[str, Any]) -> SourceRun:
         meta_raw = data.get("metadata")
         meta = {str(k): str(v) for k, v in meta_raw.items() if not _is_blank(v)} if isinstance(meta_raw, Mapping) else {}
-        for extra_k in ("cancer_type", "expression_source", "isoform_selection"):
+        for extra_k in ("cancer_type", "expression_source", "isoform_selection", "source_kind"):
             if not _is_blank(data.get(extra_k)):
                 meta[extra_k] = str(data[extra_k]).strip()
         return cls(
@@ -417,6 +466,7 @@ class SourceRun:
             sample_id=str(data.get("sample_id") or data.get("sample") or ""),
             timepoints=normalize_timepoints(data.get("timepoints") or data.get("timepoint")),
             sequencing=normalize_sequencing(data.get("sequencing") or data.get("sequencing_type")),
+            data_source=str(data.get("data_source") or data.get("source") or data.get("variant_source") or ""),
             genomics=str(data.get("genomics") or data.get("genomics_pipeline") or data.get("upstream") or ""),
             orf_method=str(data.get("orf_method") or data.get("orf") or data.get("mode") or data.get("input_mode") or ""),
             epitope_method=str(data.get("epitope_method") or data.get("epitope") or ""),
@@ -471,6 +521,24 @@ def _run_matches_sequencing(run: SourceRun, pattern: str) -> bool:
     if any(ch in pat for ch in ("*", "?", "[")):
         return bool(run.sequencing_label) and fnmatchcase(run.sequencing_label, _clean_token(pat))
     return run.sequencing == normalize_sequencing(pat)
+
+
+def _run_matches_data_source(run: SourceRun, pattern: str) -> bool:
+    pat = pattern.strip()
+    if not pat:
+        return False
+    low = pat.lower()
+    if low in {"none", "unspecified"} or pat == "-":
+        return run.data_source == ""
+    if low.startswith("has:"):
+        target = normalize_data_source(pat[4:].strip())
+        if not target or not run.data_source:
+            return False
+        parts = set(run.data_source.split("+"))
+        return set(target.split("+")).issubset(parts)
+    if any(ch in pat for ch in ("*", "?", "[")):
+        return bool(run.data_source) and fnmatchcase(run.data_source, pat)
+    return run.data_source == normalize_data_source(pat)
 
 
 class RunRegistry:
@@ -555,6 +623,7 @@ class RunRegistry:
         run_ids: Sequence[str] | None = None,
         timepoints: Sequence[str] | None = None,
         sequencing: Sequence[str] | None = None,
+        data_sources: Sequence[str] | None = None,
         genomics: Sequence[str] | None = None,
         orf_methods: Sequence[str] | None = None,
         epitope_methods: Sequence[str] | None = None,
@@ -567,6 +636,8 @@ class RunRegistry:
         if timepoints and not any(_run_matches_timepoint(run, p) for p in timepoints if p.strip()):
             return False
         if sequencing and not any(_run_matches_sequencing(run, p) for p in sequencing if p.strip()):
+            return False
+        if data_sources and not any(_run_matches_data_source(run, p) for p in data_sources if p.strip()):
             return False
         if genomics and not any(
             _match_text(run.genomics, normalize_genomics(p) if not any(c in p for c in "*?[") else p)
@@ -600,6 +671,7 @@ class RunRegistry:
         run_ids: Sequence[str] | None = None,
         timepoints: Sequence[str] | None = None,
         sequencing: Sequence[str] | None = None,
+        data_sources: Sequence[str] | None = None,
         genomics: Sequence[str] | None = None,
         orf_methods: Sequence[str] | None = None,
         epitope_methods: Sequence[str] | None = None,
@@ -614,6 +686,7 @@ class RunRegistry:
                 run_ids=run_ids,
                 timepoints=timepoints,
                 sequencing=sequencing,
+                data_sources=data_sources,
                 genomics=genomics,
                 orf_methods=orf_methods,
                 epitope_methods=epitope_methods,
@@ -632,6 +705,8 @@ class RunRegistry:
         exclude_timepoints: Sequence[str] | None = None,
         sequencing: Sequence[str] | None = None,
         exclude_sequencing: Sequence[str] | None = None,
+        data_sources: Sequence[str] | None = None,
+        exclude_data_sources: Sequence[str] | None = None,
         genomics: Sequence[str] | None = None,
         exclude_genomics: Sequence[str] | None = None,
         orf_methods: Sequence[str] | None = None,
@@ -652,7 +727,17 @@ class RunRegistry:
 
         has_inc = any(
             bool(x)
-            for x in (include_runs, timepoints, sequencing, genomics, orf_methods, epitope_methods, evidence_tiers, metadata_filters)
+            for x in (
+                include_runs,
+                timepoints,
+                sequencing,
+                data_sources,
+                genomics,
+                orf_methods,
+                epitope_methods,
+                evidence_tiers,
+                metadata_filters,
+            )
         )
         if has_inc:
             if not item_set:
@@ -661,6 +746,7 @@ class RunRegistry:
                 run_ids=include_runs,
                 timepoints=timepoints,
                 sequencing=sequencing,
+                data_sources=data_sources,
                 genomics=genomics,
                 orf_methods=orf_methods,
                 epitope_methods=epitope_methods,
@@ -673,6 +759,7 @@ class RunRegistry:
                         run_ids=[pat],
                         timepoints=timepoints,
                         sequencing=sequencing,
+                        data_sources=data_sources,
                         genomics=genomics,
                         orf_methods=orf_methods,
                         epitope_methods=epitope_methods,
@@ -694,6 +781,8 @@ class RunRegistry:
         if exclude_timepoints and (item_set & reg.matching_run_ids(timepoints=exclude_timepoints)):
             return False
         if exclude_sequencing and (item_set & reg.matching_run_ids(sequencing=exclude_sequencing)):
+            return False
+        if exclude_data_sources and (item_set & reg.matching_run_ids(data_sources=exclude_data_sources)):
             return False
         if exclude_genomics and (item_set & reg.matching_run_ids(genomics=exclude_genomics)):
             return False
@@ -736,6 +825,7 @@ class RunRegistry:
         runs = [self.get_or_infer(rid) for rid in item_run_ids if rid]
         tps = tuple(dict.fromkeys(r.timepoints_label for r in runs if r.timepoints_label))
         seqs = tuple(dict.fromkeys(r.sequencing_label for r in runs if r.sequencing_label))
+        dsrcs = tuple(dict.fromkeys(r.data_source for r in runs if r.data_source))
         gens = tuple(dict.fromkeys(r.genomics for r in runs if r.genomics))
         orfs = tuple(dict.fromkeys(r.orf_method for r in runs if r.orf_method))
         epis = tuple(dict.fromkeys(r.epitope_method for r in runs if r.epitope_method))
@@ -743,6 +833,7 @@ class RunRegistry:
             "timepoints": ",".join(tps),
             "timepoint_status": self.classify_timepoint_status(item_run_ids),
             "sequencing": ",".join(seqs),
+            "data_sources": ",".join(dsrcs),
             "genomics": ",".join(gens),
             "orf_methods": ",".join(orfs),
             "epitope_methods": ",".join(epis),
@@ -758,6 +849,8 @@ def isolate_merge_result(
     exclude_timepoints: Sequence[str] | None = None,
     sequencing: Sequence[str] | None = None,
     exclude_sequencing: Sequence[str] | None = None,
+    data_sources: Sequence[str] | None = None,
+    exclude_data_sources: Sequence[str] | None = None,
     genomics: Sequence[str] | None = None,
     exclude_genomics: Sequence[str] | None = None,
     orf_methods: Sequence[str] | None = None,
@@ -780,6 +873,8 @@ def isolate_merge_result(
         "exclude_timepoints": exclude_timepoints,
         "sequencing": sequencing,
         "exclude_sequencing": exclude_sequencing,
+        "data_sources": data_sources,
+        "exclude_data_sources": exclude_data_sources,
         "genomics": genomics,
         "exclude_genomics": exclude_genomics,
         "orf_methods": orf_methods,
@@ -847,7 +942,7 @@ class RunStats:
 
 @dataclass
 class RunComparisonReport:
-    """Structured provenance comparison across runs, timepoints, sequencing, genomics, ORF, and epitope methods."""
+    """Structured provenance comparison across runs, timepoints, sequencing, data sources, genomics, ORF, and epitope methods."""
 
     item_kind: str
     total_items: int
@@ -861,6 +956,7 @@ class RunComparisonReport:
     by_evidence_tier: dict[str, int]
     pairwise_shared: dict[str, dict[str, int]]
     combinations: dict[str, int]
+    by_data_source: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -879,6 +975,7 @@ class RunComparisonReport:
             "by_timepoint": self.by_timepoint,
             "by_timepoint_status": self.by_timepoint_status,
             "by_sequencing": self.by_sequencing,
+            "by_data_source": self.by_data_source,
             "by_genomics": self.by_genomics,
             "by_orf_method": self.by_orf_method,
             "by_epitope_method": self.by_epitope_method,
@@ -888,19 +985,35 @@ class RunComparisonReport:
         }
 
     def format_text_summary(self) -> str:
-        lines: list[str] = [
-            f"Run Provenance Comparison ({self.total_items:,} {self.item_kind})",
-            "",
-            f"{'Run ID':24s} {'TP':8s} {'Seq':12s} {'Genomics':11s} {'ORF':16s} {'Epitope':10s} {'Tier':13s} {'Total':>6s} {'Excl':>6s}",
-            "-" * 114,
-        ]
-        for rs in self.runs:
-            r = rs.run
-            lines.append(
-                f"{r.run_id:24s} {(r.timepoints_label or '-'):8s} {(r.sequencing_label or '-'):12s} "
-                f"{(r.genomics or '-'):11s} {(r.orf_method or '-'):16s} {(r.epitope_method or '-'):10s} "
-                f"{r.evidence_tier:13s} {rs.total:6d} {rs.exclusive:6d}"
-            )
+        has_dsrc = any(rs.run.data_source for rs in self.runs)
+        if has_dsrc:
+            lines: list[str] = [
+                f"Run Provenance Comparison ({self.total_items:,} {self.item_kind})",
+                "",
+                f"{'Run ID':24s} {'TP':6s} {'Seq':11s} {'DataSource':20s} {'Genomics':11s} {'ORF':15s} {'Epitope':10s} {'Tier':13s} {'Total':>6s} {'Excl':>6s}",
+                "-" * 131,
+            ]
+            for rs in self.runs:
+                r = rs.run
+                lines.append(
+                    f"{r.run_id:24s} {(r.timepoints_label or '-'):6s} {(r.sequencing_label or '-'):11s} "
+                    f"{(r.data_source or '-'):20s} {(r.genomics or '-'):11s} {(r.orf_method or '-'):15s} "
+                    f"{(r.epitope_method or '-'):10s} {r.evidence_tier:13s} {rs.total:6d} {rs.exclusive:6d}"
+                )
+        else:
+            lines = [
+                f"Run Provenance Comparison ({self.total_items:,} {self.item_kind})",
+                "",
+                f"{'Run ID':24s} {'TP':8s} {'Seq':12s} {'Genomics':11s} {'ORF':16s} {'Epitope':10s} {'Tier':13s} {'Total':>6s} {'Excl':>6s}",
+                "-" * 114,
+            ]
+            for rs in self.runs:
+                r = rs.run
+                lines.append(
+                    f"{r.run_id:24s} {(r.timepoints_label or '-'):8s} {(r.sequencing_label or '-'):12s} "
+                    f"{(r.genomics or '-'):11s} {(r.orf_method or '-'):16s} {(r.epitope_method or '-'):10s} "
+                    f"{r.evidence_tier:13s} {rs.total:6d} {rs.exclusive:6d}"
+                )
         if self.by_timepoint:
             lines.extend(["", "By Timepoint:"])
             for tp, info in self.by_timepoint.items():
@@ -915,6 +1028,10 @@ class RunComparisonReport:
                 lines.append(
                     f"  {seq:18s} ({info['modality']:11s}) total={info['total']:5d}  exclusive={info['exclusive']:5d}"
                 )
+        if self.by_data_source:
+            lines.extend(["", "By Data Source:"])
+            for dsrc, info in self.by_data_source.items():
+                lines.append(f"  {dsrc:24s} total={info['total']:5d}  exclusive={info['exclusive']:5d}")
         if self.by_genomics:
             lines.extend(["", "By Genomics Pipeline:"])
             for gen, info in self.by_genomics.items():
@@ -941,7 +1058,7 @@ class RunComparisonReport:
         out.mkdir(parents=True, exist_ok=True)
 
         summary_fields = [
-            "run_id", "timepoints", "sequencing", "genomics", "orf_method",
+            "run_id", "timepoints", "sequencing", "data_source", "genomics", "orf_method",
             "epitope_method", "evidence_tier", "total", "exclusive", "germline_marked",
         ]
         with (out / f"{prefix}_summary.tsv").open("w", newline="") as fh:
@@ -953,6 +1070,7 @@ class RunComparisonReport:
                     "run_id": r.run_id,
                     "timepoints": r.timepoints_label,
                     "sequencing": r.sequencing_label,
+                    "data_source": r.data_source,
                     "genomics": r.genomics,
                     "orf_method": r.orf_method,
                     "epitope_method": r.epitope_method,
@@ -1078,6 +1196,7 @@ def _compare_run_items(
     by_seq = _facet_breakdown(merged_runs, reg, lambda r: r.sequencing_label)
     for seq_lbl, info in by_seq.items():
         info["modality"] = classify_sequencing_modality(seq_lbl)
+    by_dsrc = _facet_breakdown(merged_runs, reg, lambda r: r.data_source)
     by_gen = _facet_breakdown(merged_runs, reg, lambda r: r.genomics)
     by_orf = _facet_breakdown(merged_runs, reg, lambda r: r.orf_method)
     by_epi = _facet_breakdown(merged_runs, reg, lambda r: r.epitope_method)
@@ -1101,6 +1220,7 @@ def _compare_run_items(
         by_timepoint=by_tp,
         by_timepoint_status=dict(sorted(tp_status_counts.items())),
         by_sequencing=by_seq,
+        by_data_source=by_dsrc,
         by_genomics=by_gen,
         by_orf_method=by_orf,
         by_epitope_method=by_epi,
@@ -1225,6 +1345,8 @@ def isolate_tsv_rows(
     exclude_timepoints: Sequence[str] | None = None,
     sequencing: Sequence[str] | None = None,
     exclude_sequencing: Sequence[str] | None = None,
+    data_sources: Sequence[str] | None = None,
+    exclude_data_sources: Sequence[str] | None = None,
     genomics: Sequence[str] | None = None,
     exclude_genomics: Sequence[str] | None = None,
     orf_methods: Sequence[str] | None = None,
@@ -1250,6 +1372,8 @@ def isolate_tsv_rows(
             exclude_timepoints=exclude_timepoints,
             sequencing=sequencing,
             exclude_sequencing=exclude_sequencing,
+            data_sources=data_sources,
+            exclude_data_sources=exclude_data_sources,
             genomics=genomics,
             exclude_genomics=exclude_genomics,
             orf_methods=orf_methods,

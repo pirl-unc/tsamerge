@@ -26,6 +26,7 @@ from .models import SourceRecord
 from .runs import (
     SourceRun,
     infer_orf_method_from_topiary_meta,
+    normalize_data_source,
     normalize_epitope_method,
     normalize_genomics,
     normalize_orf_method,
@@ -2180,7 +2181,8 @@ def load_runs_manifest(
     - ``run_id`` (optional): short unique run identifier (auto-generated if omitted)
     - ``timepoints`` / ``timepoint`` (optional): e.g. ``T0``, ``T1``, ``T0+T1``
     - ``sequencing`` (optional): e.g. ``ILMN``, ``PacBio``, ``ONT``, ``ILMN+PacBio``, ``ILMN+ONT``
-    - ``genomics`` (optional): e.g. ``immunoNX``, ``Magnetar``, ``Nexus``, ``LENS``, ``oncoanalyser``
+    - ``data_source`` (optional): curated dataset / truthset / vendor origin (e.g. ``SMaHT_DAC_truthset``, ``CCLE_SRR8615617``, ``SEQC2``, ``Tempus``)
+    - ``genomics`` (optional): executable Stage-1 genomics pipeline (e.g. ``SMaHT-DAC``, ``immunoNX``, ``Magnetar``, ``Nexus``, ``LENS``, ``oncoanalyser``)
     - ``orf_method`` (optional): e.g. ``varcode``, ``varcode+oncoref``, ``isovar``, ``Exacto``, ``LENS``
     - ``epitope_method`` (optional): e.g. ``Topiary``, ``LENS``, ``pVACtools``, ``Vaxrank``, ``tsamerge``
     - Optional format/extra fields: ``cancer_type``, ``expression_source``, ``metadata_file``,
@@ -2322,6 +2324,11 @@ def load_runs_manifest(
             or file_meta.get("sequencing")
             or file_meta.get("sequencing_type")
         )
+        dsrc = normalize_data_source(
+            _s("data_source", "source", "variant_source", "truthset")
+            or file_meta.get("data_source")
+            or file_meta.get("source")
+        )
         gen = normalize_genomics(
             _s("genomics", "genomics_pipeline", "upstream", "upstream_pipeline")
             or file_meta.get("genomics_pipeline")
@@ -2348,7 +2355,7 @@ def load_runs_manifest(
             parsed_m = json.loads(_s("metadata_json"))
             if isinstance(parsed_m, dict):
                 run_meta.update({str(k): str(v) for k, v in parsed_m.items() if v is not None and str(v).strip()})
-        for mk in ("cancer_type", "expression_source", "isoform_selection"):
+        for mk in ("cancer_type", "expression_source", "isoform_selection", "source_kind"):
             val = _s(mk) or file_meta.get(mk, "")
             if val:
                 run_meta[mk] = val
@@ -2359,7 +2366,7 @@ def load_runs_manifest(
             if run_id in seen_run_ids:
                 raise ValueError(f"Duplicate run_id {run_id!r} in manifest {mpath}")
         else:
-            slug_parts = [p for p in (gen, orf, epi, "+".join(seq), "+".join(tps)) if p]
+            slug_parts = [p for p in (gen or dsrc, orf, epi, "+".join(seq), "+".join(tps)) if p]
             base_rid = "_".join(slug_parts).lower() if slug_parts else f"run_{idx:02d}"
             run_id = base_rid
             suffix = 2
@@ -2373,6 +2380,7 @@ def load_runs_manifest(
             sample_id=row_sample,
             timepoints=tps,
             sequencing=seq,
+            data_source=dsrc,
             genomics=gen,
             orf_method=orf,
             epitope_method=epi,
