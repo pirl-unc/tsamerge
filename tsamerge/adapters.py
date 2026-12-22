@@ -845,6 +845,9 @@ def load_isovar_csv(
             pf = (row.get("passes_all_filters") or "").strip().lower()
             if pf == "false":
                 continue
+            cm = (row.get("contains_mutation") or "").strip().lower()
+            if cm == "false":
+                continue
         seq = _first_non_na(
             row.get("amino_acids"),
             row.get("protein_sequence"),
@@ -860,15 +863,17 @@ def load_isovar_csv(
         if not gv and chrom and pos and ref and alt:
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
             gv = f"{c_norm}:{pos}:{ref}>{alt}"
-        gene = _first_non_na(
+        gene_raw = _first_non_na(
             row.get("gene"),
             row.get("gene_name"),
+            row.get("gene_names"),
             row.get("protein_sequence_gene_names"),
             row.get("predicted_effect_gene_name"),
             row.get("overlapping_coding_gene_names"),
             gv,
             f"isovar_{idx}",
-        ).strip(";").split(";")[0]
+        )
+        gene = re.split(r"[;,]+", gene_raw.strip(";, "))[0].strip() or f"isovar_{idx}"
         pc = _first_non_na(
             row.get("protein_change"),
             row.get("predicted_effect"),
@@ -877,7 +882,26 @@ def load_isovar_csv(
         )
         eff_cls = _first_non_na(row.get("predicted_effect_class"))
         is_fs = (row.get("frameshift") or "").strip().lower() == "true" or "frameshift" in eff_cls.lower()
-        acls = AntigenClass.FRAMESHIFT if is_fs else _infer_class_from_effect(gene, f"{eff_cls} {pc}", gv)
+        if is_fs:
+            acls = AntigenClass.FRAMESHIFT
+        else:
+            acls = _infer_class_from_effect(gene, f"{eff_cls} {pc}", gv)
+            if acls is AntigenClass.OTHER:
+                chrom_low = chrom.lower().removeprefix("chr")
+                if chrom_low in {"m", "mt"}:
+                    acls = AntigenClass.MITOCHONDRIAL
+                elif ref or alt:
+                    r_clean = "" if ref in {"-", "."} else ref.upper()
+                    a_clean = "" if alt in {"-", "."} else alt.upper()
+                    if r_clean != a_clean:
+                        if len(r_clean) == len(a_clean) == 1:
+                            acls = AntigenClass.MISSENSE_SNV
+                        elif len(r_clean) == len(a_clean) > 1:
+                            acls = AntigenClass.CIS_MNV_PHASED
+                        elif abs(len(r_clean) - len(a_clean)) % 3 == 0:
+                            acls = AntigenClass.INFRAME_INDEL
+                        else:
+                            acls = AntigenClass.FRAMESHIFT
         s_start = _first_non_na(
             row.get("protein_sequence_mutation_start_idx"),
             row.get("mutation_start_idx"),
@@ -1018,7 +1042,7 @@ def _collect_topiary_row_meta(row: Mapping[str, str], header_meta: Mapping[str, 
         "source_type", "timepoints", "timepoint", "sequencing", "sequencing_type",
         "genomics", "genomics_pipeline", "upstream_pipeline", "orf_method", "input_mode",
         "reconstruction_mode", "epitope_method", "cancer_type", "representative_cancer_type",
-        "expression_source", "isoform_selection", "transcript_id", "oncoref_tpm",
+        "expression_source", "isoform_selection", "transcript_id", "gene_expression", "gene_tpm", "oncoref_tpm",
     ):
         val = _first_non_na(row.get(col))
         if val:
@@ -1026,13 +1050,33 @@ def _collect_topiary_row_meta(row: Mapping[str, str], header_meta: Mapping[str, 
     return meta
 
 
-def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+def _row_gene_expression(row: Mapping[str, str]) -> float | None:
+    raw = _first_non_na(row.get("gene_expression"), row.get("gene_tpm"), row.get("oncoref_tpm"))
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+    except ValueError:
+        return None
+    return val if val == val else None
+
+
+def load_topiary_fragments(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    min_gene_expression: float | None = None,
+) -> list[SourceRecord]:
     """Load native Topiary ``ProteinFragment`` TSV (``topiary.io_protein_fragment``)."""
     lines, delim, header_meta = _open_table_lines_with_metadata(Path(path))
     if not lines:
         return []
     records: list[SourceRecord] = []
     for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        if min_gene_expression is not None:
+            g_expr = _row_gene_expression(row)
+            if g_expr is None or g_expr < min_gene_expression:
+                continue
         seq = _first_non_na(row.get("sequence"), row.get("amino_acids")).upper().rstrip("*")
         if not seq or "*" in seq:
             continue
@@ -1062,7 +1106,12 @@ def load_topiary_fragments(path: str | Path, *, sample_id: str = "") -> list[Sou
     return records
 
 
-def load_topiary_predictions(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
+def load_topiary_predictions(
+    path: str | Path,
+    *,
+    sample_id: str = "",
+    min_gene_expression: float | None = None,
+) -> list[SourceRecord]:
     """Load peptide-level MHC-ligand predictions exported by Topiary (deduplicating across alleles)."""
     lines, delim, header_meta = _open_table_lines_with_metadata(Path(path))
     if not lines:
@@ -1070,6 +1119,10 @@ def load_topiary_predictions(path: str | Path, *, sample_id: str = "") -> list[S
     records: list[SourceRecord] = []
     seen_keys: set[tuple[str, str, str]] = set()
     for idx, row in enumerate(csv.DictReader(lines, delimiter=delim), 1):
+        if min_gene_expression is not None:
+            g_expr = _row_gene_expression(row)
+            if g_expr is None or g_expr < min_gene_expression:
+                continue
         seq = _first_non_na(
             row.get("peptide"),
             row.get("mt_peptide"),
@@ -2238,11 +2291,20 @@ def load_runs_manifest(
         default_cls = parse_antigen_class(default_cls_raw) if default_cls_raw else None
 
         # Dispatch cleanly to the existing thin format adapter
+        min_gene_expr = _parse_optional_float(_s("min_gene_expression"))
         loaded: list[SourceRecord]
         if fmt in {"topiary", "topiary_fragments", "topiary_fragment"}:
-            loaded = load_topiary_fragments(fpath, sample_id=row_sample)
+            loaded = load_topiary_fragments(
+                fpath,
+                sample_id=row_sample,
+                min_gene_expression=min_gene_expr,
+            )
         elif fmt in {"topiary_predictions", "topiary_prediction", "topiary_peptides"}:
-            loaded = load_topiary_predictions(fpath, sample_id=row_sample)
+            loaded = load_topiary_predictions(
+                fpath,
+                sample_id=row_sample,
+                min_gene_expression=min_gene_expr,
+            )
         elif fmt in {"isovar", "isovar_fasta"}:
             loaded = load_isovar_fasta(fpath, metadata_tsv=meta_file, default_class=default_cls, sample_id=row_sample)
         elif fmt == "isovar_csv":
@@ -2381,7 +2443,7 @@ def load_runs_manifest(
             parsed_m = json.loads(_s("metadata_json"))
             if isinstance(parsed_m, dict):
                 run_meta.update({str(k): str(v) for k, v in parsed_m.items() if v is not None and str(v).strip()})
-        for mk in ("cancer_type", "expression_source", "isoform_selection", "source_kind"):
+        for mk in ("cancer_type", "expression_source", "isoform_selection", "source_kind", "min_gene_expression"):
             val = _s(mk) or file_meta.get(mk, "")
             if val:
                 run_meta[mk] = val
