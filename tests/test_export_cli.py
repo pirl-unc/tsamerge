@@ -69,7 +69,7 @@ def test_cli_classes_and_merge_mutant_only_vs_all_tsa(tmp_path, capsys):
     detection = MSDetectionRow(sub, sub, (parent.candidate_id,))
     record = verify_ms_detections([detection], candidates).records[0]
     assert record.matched_candidate_ids == (parent.candidate_id,)
-    assert record.qc_status == "unverified_no_annotation"
+    assert record.qc_status == "missing_wt_alignment"
     assert "no_wt_alignment" in record.qc_flags
     # Ensure no bare '=' occurs before OS=Custom (UniProt parser safety) and no free-text spaces
     for line in pep_fasta.splitlines():

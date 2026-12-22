@@ -451,6 +451,27 @@ def load_ms_detections(
     return detections, tuple(col for col, _ in int_cols)
 
 
+# Placeholder ``wt_peptide`` values emitted when a candidate protein was NOT
+# collinearly aligned to a canonical WT reference (all-uppercase is only a
+# placeholder and does not prove a somatic mutation). By contrast, tokens such
+# as ``none_novel_tail``, ``none_frameshift_tail``, ``none_inframe_indel``, and
+# ``none_aligned_novel_splice`` come from WT-anchored alignments whose peptide
+# lies strictly within the verified novel frameshift/indel/splice sequence.
+_UNALIGNED_WT_PEPTIDES: frozenset[str] = frozenset({
+    "not_aligned",
+    "none_unaligned",
+    "none_novel_orf",
+    "none_novel_splice",
+    "none_unaligned_orf",
+    "none_unaligned_splice",
+})
+_NON_MUTANT_WT_PEPTIDES: frozenset[str] = frozenset({
+    "none_viral",
+    "none_erv",
+    "self_cta",
+})
+
+
 def load_submitted_candidates(paths: Sequence[str | Path]) -> list[SubmittedCandidate]:
     """Load submitted candidate peptides/proteins from one or more ``tsamerge`` TSV files."""
     csv.field_size_limit(min(sys.maxsize, 50_000_000))
@@ -478,11 +499,16 @@ def load_submitted_candidates(paths: Sequence[str | Path]) -> list[SubmittedCand
                 genes = (row.get("primary_gene") or row.get("genes") or "").strip()
                 # The exporter also uses uppercase as a placeholder for an
                 # unaligned target or a foreign protein. Neither proves a mutation.
+                # WT-aligned novel frameshift/indel/splice tails (`none_novel_tail`,
+                # `none_frameshift_tail`, `none_inframe_indel`,
+                # `none_aligned_novel_splice`) ARE collinearly anchored to WT and
+                # remain valid mutant evidence.
                 issue = ""
                 group = (row.get("antigen_group") or "").strip().lower()
-                if group and group != "mutant":
+                wt_pep_low = (row.get("wt_peptide") or "").strip().lower()
+                if (group and group != "mutant") or wt_pep_low in _NON_MUTANT_WT_PEPTIDES:
                     issue = "non_mutant_antigen_group"
-                elif (row.get("wt_peptide") or "").strip().lower().startswith("none_"):
+                elif wt_pep_low in _UNALIGNED_WT_PEPTIDES:
                     issue = "no_wt_alignment"
                 candidates.append(
                     SubmittedCandidate(
@@ -650,7 +676,7 @@ def verify_ms_detections(
                 unknown_ids.append(cand.candidate_id)
                 if bare not in cand.sequence:
                     flags.append("sequence_not_in_mapped_parent")
-                else:
+                elif not cand.annotation_issue:
                     flags.append("no_wt_mut_annotation")
             elif sl[1] or sl[2]:
                 spanning_ids.append(cand.candidate_id)
@@ -690,9 +716,11 @@ def verify_ms_detections(
             qc_status = "wt_proteome_match"
         elif spans_any_mut:
             qc_status = "confirmed_mutant_exact" if is_exact else "confirmed_mutant_subpeptide"
+        elif all(c.annotation_issue == "non_mutant_antigen_group" for c in mapped_cands):
+            qc_status = "non_mutant_target"
         else:
-            # Parent lacked wt_lower_mut_UPPER annotation; retain explicitly as unverified/exact
-            qc_status = "unverified_no_annotation"
+            # Parent lacked a collinear WT alignment or wt_lower_mut_UPPER annotation
+            qc_status = "missing_wt_alignment"
 
         records.append(
             MSVerificationRecord(

@@ -597,11 +597,11 @@ def annotate_peptide(
     if internal_fus:
         wt_pep = "".join(wt_parts) + " (fusion_junction)"
     elif n_mut == length and has_dash:
-        wt_pep = "none_novel_splice" if acls is AntigenClass.NOVEL_SPLICE else "none_novel_tail"
+        wt_pep = "none_aligned_novel_splice" if acls is AntigenClass.NOVEL_SPLICE else "none_novel_tail"
     elif has_dash:
         prefix_wt = "".join(c for c in wt_parts if c != "-")
         tag = (
-            "novel_splice" if acls is AntigenClass.NOVEL_SPLICE
+            "aligned_novel_splice" if acls is AntigenClass.NOVEL_SPLICE
             else "frameshift_tail" if acls is AntigenClass.FRAMESHIFT
             else "inframe_indel"
         )
