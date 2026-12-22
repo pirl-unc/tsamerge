@@ -2169,6 +2169,7 @@ def load_runs_manifest(
     path: str | Path,
     *,
     sample_id: str = "",
+    strict_provenance: bool = False,
 ) -> tuple[list[SourceRecord], list[SourceRun]]:
     """Load materialized pipeline outputs and their formal :class:`SourceRun` registry from TSV/CSV/JSON.
 
@@ -2312,40 +2313,65 @@ def load_runs_manifest(
             return str(val)
 
         def_gen, def_orf, def_epi = _FORMAT_ROLE_DEFAULTS.get(fmt, ("", "", ""))
-        tps = normalize_timepoints(
-            _seq_arg(entry.get("timepoints"))
-            or _seq_arg(entry.get("timepoint"))
-            or file_meta.get("timepoints")
-            or file_meta.get("timepoint")
-        )
-        seq = normalize_sequencing(
-            _seq_arg(entry.get("sequencing"))
-            or _seq_arg(entry.get("sequencing_type"))
-            or file_meta.get("sequencing")
-            or file_meta.get("sequencing_type")
-        )
-        dsrc = normalize_data_source(
-            _s("data_source", "source", "variant_source", "truthset")
-            or file_meta.get("data_source")
-            or file_meta.get("source")
-        )
-        gen = normalize_genomics(
-            _s("genomics", "genomics_pipeline", "upstream", "upstream_pipeline")
-            or file_meta.get("genomics_pipeline")
+        manifest_tps_raw = _seq_arg(entry.get("timepoints")) or _seq_arg(entry.get("timepoint"))
+        file_tps_raw = file_meta.get("timepoints") or file_meta.get("timepoint")
+        tps = normalize_timepoints(manifest_tps_raw or file_tps_raw)
+
+        manifest_seq_raw = _seq_arg(entry.get("sequencing")) or _seq_arg(entry.get("sequencing_type"))
+        file_seq_raw = file_meta.get("sequencing") or file_meta.get("sequencing_type")
+        seq = normalize_sequencing(manifest_seq_raw or file_seq_raw)
+
+        manifest_dsrc_raw = _s("data_source", "source", "variant_source", "truthset")
+        file_dsrc_raw = file_meta.get("data_source") or file_meta.get("source") or ""
+        dsrc = normalize_data_source(manifest_dsrc_raw or file_dsrc_raw)
+
+        manifest_gen_raw = _s("genomics", "genomics_pipeline", "upstream", "upstream_pipeline")
+        file_gen_raw = (
+            file_meta.get("genomics_pipeline")
             or file_meta.get("genomics")
             or file_meta.get("upstream_pipeline")
-            or def_gen
+            or ""
         )
-        orf = normalize_orf_method(
-            _s("orf_method", "orf", "mode", "input_mode", "reconstruction_mode")
-            or (infer_orf_method_from_topiary_meta(file_meta) if fmt.startswith("topiary") else "")
-            or def_orf
-        )
-        epi = normalize_epitope_method(
-            _s("epitope_method", "epitope", "epitope_selection")
-            or file_meta.get("epitope_method")
-            or def_epi
-        )
+        gen = normalize_genomics(manifest_gen_raw or file_gen_raw or def_gen)
+
+        manifest_orf_raw = _s("orf_method", "orf", "mode", "input_mode", "reconstruction_mode")
+        file_orf_raw = infer_orf_method_from_topiary_meta(file_meta) if fmt.startswith("topiary") else ""
+        orf = normalize_orf_method(manifest_orf_raw or file_orf_raw or def_orf)
+
+        manifest_epi_raw = _s("epitope_method", "epitope", "epitope_selection")
+        file_epi_raw = file_meta.get("epitope_method") or ""
+        epi = normalize_epitope_method(manifest_epi_raw or file_epi_raw or def_epi)
+
+        # Strict sanity check: detect & audit contradictions between explicit manifest values and file headers
+        conflicts: list[str] = []
+        if manifest_tps_raw and file_tps_raw and normalize_timepoints(manifest_tps_raw) != normalize_timepoints(file_tps_raw):
+            conflicts.append(
+                f"timepoints:manifest={'+'.join(normalize_timepoints(manifest_tps_raw))}!=file={'+'.join(normalize_timepoints(file_tps_raw))}"
+            )
+        if manifest_seq_raw and file_seq_raw and normalize_sequencing(manifest_seq_raw) != normalize_sequencing(file_seq_raw):
+            conflicts.append(
+                f"sequencing:manifest={'+'.join(normalize_sequencing(manifest_seq_raw))}!=file={'+'.join(normalize_sequencing(file_seq_raw))}"
+            )
+        if manifest_dsrc_raw and file_dsrc_raw and normalize_data_source(manifest_dsrc_raw) != normalize_data_source(file_dsrc_raw):
+            conflicts.append(
+                f"data_source:manifest={normalize_data_source(manifest_dsrc_raw)}!=file={normalize_data_source(file_dsrc_raw)}"
+            )
+        if manifest_gen_raw and file_gen_raw and normalize_genomics(manifest_gen_raw) != normalize_genomics(file_gen_raw):
+            conflicts.append(
+                f"genomics:manifest={normalize_genomics(manifest_gen_raw)}!=file={normalize_genomics(file_gen_raw)}"
+            )
+        if manifest_orf_raw and file_orf_raw and normalize_orf_method(manifest_orf_raw) != normalize_orf_method(file_orf_raw):
+            conflicts.append(
+                f"orf_method:manifest={normalize_orf_method(manifest_orf_raw)}!=file={normalize_orf_method(file_orf_raw)}"
+            )
+        if manifest_epi_raw and file_epi_raw and normalize_epitope_method(manifest_epi_raw) != normalize_epitope_method(file_epi_raw):
+            conflicts.append(
+                f"epitope_method:manifest={normalize_epitope_method(manifest_epi_raw)}!=file={normalize_epitope_method(file_epi_raw)}"
+            )
+        manifest_ct = _s("cancer_type")
+        file_ct = file_meta.get("cancer_type", "")
+        if manifest_ct and file_ct and manifest_ct.strip().upper() != file_ct.strip().upper():
+            conflicts.append(f"cancer_type:manifest={manifest_ct}!=file={file_ct}")
 
         run_meta: dict[str, str] = {}
         raw_meta = entry.get("metadata")
@@ -2359,6 +2385,13 @@ def load_runs_manifest(
             val = _s(mk) or file_meta.get(mk, "")
             if val:
                 run_meta[mk] = val
+        if conflicts:
+            run_meta["provenance_conflicts"] = ";".join(conflicts)
+            if strict_provenance:
+                raise ValueError(
+                    f"Provenance conflict in manifest {mpath} entry #{idx} ({_s('run_id', 'pipeline') or fpath.name}): "
+                    + "; ".join(conflicts)
+                )
 
         explicit_rid = _s("run_id", "pipeline")
         if explicit_rid:

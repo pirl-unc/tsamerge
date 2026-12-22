@@ -34,6 +34,7 @@ from tsamerge import (
     normalize_genomics,
     normalize_sequencing,
     normalize_timepoints,
+    validate_merge_provenance,
     verify_ms_detections,
 )
 from tsamerge.cli import main
@@ -653,3 +654,71 @@ def test_data_source_axis_isolation_manifest_and_comparison(tmp_path: Path) -> N
     cmp_rep = compare_runs_from_tsv(bundle)
     assert set(cmp_rep.by_data_source) == {"SMaHT_DAC_truthset", "SMaHT_DAC_truthset+SMaHT_UW_Kinnex"}
     assert "By Data Source:" in cmp_rep.format_text_summary()
+    assert validate_merge_provenance(merged) == []
+
+
+def test_adversarial_provenance_conflict_and_invariant_sanity_checks(tmp_path: Path) -> None:
+    # 1. Manifest contradicting file #orf_method and #sequencing headers
+    frag = tmp_path / "contradict.tsv"
+    frag.write_text(
+        "#format=topiary_protein_fragment\n"
+        "#orf_method=varcode\n"
+        "#sequencing=ILMN\n"
+        "#data_source=SMaHT_DAC_truthset\n"
+        "fragment_id\tsequence\tgene\tvariant\teffect\teffect_type\tsource_type\ttarget_intervals\n"
+        "f1\tGLATEKSRWSG\tBRAF\tchr7:140753336:A>T\tp.V600E\tSubstitution\tvariant:somatic\t[[5, 6]]\n"
+    )
+    bad_manifest = tmp_path / "bad_manifest.json"
+    bad_manifest.write_text(
+        json.dumps(
+            {
+                "sample_id": "PAT01",
+                "runs": [
+                    {
+                        "run_id": "conflicting_run",
+                        "timepoints": "T0",
+                        "sequencing": "PacBio",
+                        "orf_method": "isovar",
+                        "format": "topiary_fragments",
+                        "file": "contradict.tsv",
+                    }
+                ],
+            }
+        )
+    )
+    recs, runs = load_runs_manifest(bad_manifest)
+    assert "orf_method:manifest=isovar!=file=varcode" in runs[0].metadata["provenance_conflicts"]
+    assert "sequencing:manifest=PacBio!=file=ILMN" in runs[0].metadata["provenance_conflicts"]
+
+    with pytest.raises(ValueError, match="Provenance conflict"):
+        load_runs_manifest(bad_manifest, strict_provenance=True)
+
+    # 2. validate_merge_provenance catches conflicts, contradictions, orphan runs, and peptide leakage
+    bad_merged = merge_sources(recs, sample_id="PAT01", runs=runs)
+    issues = validate_merge_provenance(bad_merged)
+    assert any("provenance conflicts" in msg for msg in issues)
+
+    # Contradictory SourceRun metadata + phantom peptide run leakage
+    r_vrc = SourceRun("r_vrc", orf_method="varcode", metadata={"expression_source": "patient_rna"})
+    r_onc = SourceRun("r_onc", orf_method="varcode+oncoref")  # missing cancer_type
+    r_iso = SourceRun("r_iso", orf_method="isovar", metadata={"expression_source": "none"})
+    wt_p = ReferenceProteome.from_dict(wt_by_gene={"BRAF": [("E1", "GLATVKSRWSG")]})
+    m_bad = merge_sources(
+        [
+            SourceRecord("r_vrc", "s1", "GLATEKSRWSG", "BRAF", AntigenClass.MISSENSE_SNV),
+            SourceRecord("unregistered_run", "s2", "GLATEKSRWSG", "BRAF", AntigenClass.MISSENSE_SNV),
+        ],
+        sample_id="PAT01",
+        runs=[r_vrc, r_onc, r_iso],
+    )
+    for prot in m_bad.proteins:
+        prot.alignment = align_protein_to_wt(prot, wt_p)
+    m_bad.peptides = extract_target_peptides(m_bad.proteins, proteome=wt_p, min_length=11, max_length=11)
+    # Inject a phantom run_id onto the peptide that does not support it
+    m_bad.peptides[0].pipelines = (*m_bad.peptides[0].pipelines, "r_iso")
+    bad_issues = validate_merge_provenance(m_bad)
+    assert any("without cancer_type" in x for x in bad_issues)
+    assert any("DNA-only orf_method='varcode'" in x for x in bad_issues)
+    assert any("orf_method='isovar'" in x for x in bad_issues)
+    assert any("unregistered run_id" in x for x in bad_issues)
+    assert any("absent from owning proteins" in x for x in bad_issues)

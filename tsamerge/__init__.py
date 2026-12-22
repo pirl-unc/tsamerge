@@ -74,6 +74,7 @@ from .runs import (
     normalize_orf_method,
     normalize_sequencing,
     normalize_timepoints,
+    validate_merge_provenance,
 )
 from .scoring import (
     AlleleScore,
@@ -181,5 +182,6 @@ __all__ = [
     "slice_wt_lower_mut_UPPER",
     "strip_peptide_modifications",
     "summarize_proteins_from_peptides",
+    "validate_merge_provenance",
     "verify_ms_detections",
 ]

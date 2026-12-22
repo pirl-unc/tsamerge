@@ -1421,3 +1421,101 @@ def compare_runs_from_tsv(
         )
         items.append(_RunItem(key=key, run_ids=rids, antigen_class=cls_name, in_germline_self=germ))
     return _compare_run_items(items, reg, item_kind=kind)
+
+
+def validate_merge_provenance(result: MergeResult) -> list[str]:
+    """Audit relational provenance invariants on a completed :class:`MergeResult`.
+
+    Returns a list of human-readable provenance issue descriptions (empty when airtight).
+    Checks:
+    1. Unique ``run_id``s and internal metadata consistency on every registered :class:`SourceRun`
+       (e.g., flags ``provenance_conflicts``, ``varcode+oncoref`` without ``cancer_type``,
+       DNA-only ORFs claiming ``patient_rna``, or RNA-only ORFs claiming ``expression_source="none"``).
+    2. Zero orphan/unregistered ``run_id``s across proteins, peptides, and provenance entries
+       whenever ``result.runs`` is populated.
+    3. Exact protein-member pipeline agreement: ``set(prot.pipelines)`` matches its members.
+    4. Exact peptide-level attribution integrity: every attributed ``run_id`` on a peptide
+       belongs to its owning canonical protein(s) AND has >= 1 supporting ``SourceRecord`` member
+       carrying that peptide (respecting declared ``somatic_intervals``).
+    """
+    from .merge import member_supports_peptide
+
+    issues: list[str] = []
+    seen_rids: set[str] = set()
+    registered_rids: set[str] = set()
+    rna_inherent_orfs = {"isovar", "exacto", "lens", "pvacfuse", "pvacsplice", "neofuse", "snaf", "scanneo2", "ipepgen"}
+    dna_only_orfs = {"varcode", "epytope", "varlociraptor"}
+
+    for run in result.runs:
+        if run.run_id in seen_rids:
+            issues.append(f"Duplicate run_id in result.runs: {run.run_id!r}")
+        seen_rids.add(run.run_id)
+        registered_rids.add(run.run_id)
+
+        if run.metadata.get("provenance_conflicts"):
+            issues.append(f"Run {run.run_id!r} has manifest-vs-file provenance conflicts: {run.metadata['provenance_conflicts']}")
+
+        orf_low = run.orf_method.lower()
+        expr_low = (run.metadata.get("expression_source") or "").strip().lower()
+        if orf_low == "varcode+oncoref" and not run.metadata.get("cancer_type") and "oncoref:" not in expr_low:
+            issues.append(f"Run {run.run_id!r} uses orf_method='varcode+oncoref' without cancer_type metadata")
+        if orf_low in rna_inherent_orfs and expr_low in {"none", "dna_only"}:
+            issues.append(
+                f"Run {run.run_id!r} has contradictory provenance: orf_method={run.orf_method!r} with expression_source={expr_low!r}"
+            )
+        if orf_low in dna_only_orfs and expr_low == "patient_rna":
+            issues.append(
+                f"Run {run.run_id!r} has contradictory provenance: DNA-only orf_method={run.orf_method!r} with expression_source='patient_rna'"
+            )
+
+    all_prots = {p.seq_id: p for p in (*result.proteins, *result.excluded_no_passing_peptides)}
+    for prot in result.proteins:
+        members = prot.exact_members + prot.collapsed_substrings + prot.collapsed_alt_isoforms
+        if not prot.exact_members:
+            issues.append(f"Protein {prot.seq_id!r} has empty exact_members")
+        member_pipes = {m.pipeline for m in members}
+        if members and set(prot.pipelines) != member_pipes:
+            issues.append(
+                f"Protein {prot.seq_id!r} pipelines {sorted(prot.pipelines)} disagree with member pipelines {sorted(member_pipes)}"
+            )
+        if registered_rids:
+            orphans = set(prot.pipelines) - registered_rids
+            if orphans:
+                issues.append(f"Protein {prot.seq_id!r} references unregistered run_id(s): {sorted(orphans)}")
+
+    for pr in result.peptides:
+        if registered_rids:
+            orphans = set(pr.pipelines) - registered_rids
+            if orphans:
+                issues.append(f"Peptide {pr.peptide!r} references unregistered run_id(s): {sorted(orphans)}")
+        missing_cids = [cid for cid in pr.canonical_protein_ids if cid not in all_prots]
+        if missing_cids:
+            issues.append(f"Peptide {pr.peptide!r} references missing canonical_protein_id(s): {missing_cids}")
+            continue
+        owners = [all_prots[cid] for cid in pr.canonical_protein_ids]
+        owner_pipes = {pl for o in owners for pl in o.pipelines}
+        if owners and not set(pr.pipelines).issubset(owner_pipes):
+            issues.append(
+                f"Peptide {pr.peptide!r} attributes run(s) {sorted(set(pr.pipelines) - owner_pipes)} absent from owning proteins"
+            )
+        owner_members = [
+            m
+            for o in owners
+            for m in (o.exact_members + o.collapsed_substrings + o.collapsed_alt_isoforms)
+        ]
+        if owner_members:
+            supported_pipes = {m.pipeline for m in owner_members if member_supports_peptide(m, pr.peptide)}
+            if supported_pipes:
+                unsupported = set(pr.pipelines) - supported_pipes
+                if unsupported:
+                    issues.append(
+                        f"Peptide {pr.peptide!r} leaks unsupported run_id(s) {sorted(unsupported)} "
+                        f"(not supported by member sequences/somatic_intervals)"
+                    )
+
+    if registered_rids:
+        prov_orphans = sorted({e.pipeline for e in result.provenance if e.pipeline and e.pipeline not in registered_rids})
+        if prov_orphans:
+            issues.append(f"Provenance ledger references unregistered run_id(s): {prov_orphans}")
+
+    return issues

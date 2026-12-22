@@ -50,6 +50,7 @@ from .runs import (
     discover_runs_registry,
     isolate_tsv_rows,
     load_tsv_rows,
+    validate_merge_provenance,
 )
 from .scoring import (
     MHCflurryScorer,
@@ -339,6 +340,11 @@ def make_parser() -> argparse.ArgumentParser:
         help="Generate an optional per-sample PDF summary report (<sample>_report.pdf; requires reportlab)",
     )
     m.add_argument("--no-zip", action="store_true", help="Skip creating a .zip archive alongside --output-dir")
+    m.add_argument(
+        "--strict-provenance",
+        action="store_true",
+        help="Fail immediately on manifest-vs-file header provenance conflicts or post-merge provenance invariant violations",
+    )
 
     s = sub.add_parser("score", help="Rescore a standalone peptide FASTA/TSV/list with NetMHCpan and/or MHCflurry")
     s.add_argument("--peptides", required=True, help="Input peptides file (.fasta/.fa, .tsv with 'peptide' column, or 1 peptide/line)")
@@ -450,7 +456,11 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     records: list[SourceRecord] = []
     runs: list[SourceRun] = []
     for manifest_path in args.runs_manifest:
-        m_recs, m_runs = load_runs_manifest(manifest_path, sample_id=args.sample_id)
+        m_recs, m_runs = load_runs_manifest(
+            manifest_path,
+            sample_id=args.sample_id,
+            strict_provenance=bool(getattr(args, "strict_provenance", False)),
+        )
         records.extend(m_recs)
         runs.extend(m_runs)
     for idx, path in enumerate(args.isovar):
@@ -693,6 +703,12 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             action=args.germline_action,
             breakpoint_pad_bp=args.germline_sv_pad_bp,
         )
+
+    prov_issues = validate_merge_provenance(result)
+    if prov_issues:
+        result.metadata["provenance_warnings"] = prov_issues
+        if getattr(args, "strict_provenance", False):
+            raise ValueError("Provenance sanity check failed:\n  - " + "\n  - ".join(prov_issues))
 
     out = export_bundle(
         result,
