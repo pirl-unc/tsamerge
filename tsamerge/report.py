@@ -23,6 +23,12 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 from .models import MergeResult, PeptideRecord
+from .runs import (
+    EVIDENCE_TIER_DNA_ONLY,
+    EVIDENCE_TIER_PATIENT_RNA,
+    EVIDENCE_TIER_REFERENCE_RNA,
+    RunRegistry,
+)
 
 DEFAULT_DNA_ONLY_PIPELINES: frozenset[str] = frozenset({"Topiary", "nf-core/epitopeprediction"})
 
@@ -587,26 +593,54 @@ def generate_sample_pdf_report(
             Paragraph(f"{sec_num}. Cross-Pipeline Overlap, DNA-Only vs RNA &amp; Unique Findings", h2_style)
         )
 
-        # 5a. DNA-only vs RNA-supported summary (when both categories are present)
-        dna_only_pipes = set(meta.get("dna_only_pipelines") or DEFAULT_DNA_ONLY_PIPELINES)
-        present_dna = [p for p in all_pipelines if p in dna_only_pipes]
-        present_rna = [p for p in all_pipelines if p not in dna_only_pipes]
-        if present_dna and present_rna and peptides:
-            rna_supported_n = sum(1 for pr in peptides if set(pr.pipelines) - dna_only_pipes)
-            dna_only_n = len(peptides) - rna_supported_n
+        # 5a. Evidence tier breakdown (patient RNA vs reference bulk RNA via oncoref vs DNA-only)
+        run_reg = RunRegistry(result.runs)
+        custom_dna_only = set(meta["dna_only_pipelines"]) if meta.get("dna_only_pipelines") else None
+
+        def _tier_for(pl: str) -> str:
+            if custom_dna_only is not None and pl in custom_dna_only:
+                return EVIDENCE_TIER_DNA_ONLY
+            if pl in DEFAULT_DNA_ONLY_PIPELINES and pl not in run_reg:
+                return EVIDENCE_TIER_DNA_ONLY
+            return run_reg.get_or_infer(pl).evidence_tier
+
+        tiers_by_pipe = {p: _tier_for(p) for p in all_pipelines}
+        present_patient = [p for p in all_pipelines if tiers_by_pipe[p] == EVIDENCE_TIER_PATIENT_RNA]
+        present_ref = [p for p in all_pipelines if tiers_by_pipe[p] == EVIDENCE_TIER_REFERENCE_RNA]
+        present_dna = [p for p in all_pipelines if tiers_by_pipe[p] == EVIDENCE_TIER_DNA_ONLY]
+        if sum(bool(x) for x in (present_patient, present_ref, present_dna)) >= 2 and peptides:
+            patient_n = 0
+            ref_only_n = 0
+            dna_only_n = 0
+            for pr in peptides:
+                ptiers = {tiers_by_pipe.get(pl, _tier_for(pl)) for pl in pr.pipelines}
+                if EVIDENCE_TIER_PATIENT_RNA in ptiers:
+                    patient_n += 1
+                elif EVIDENCE_TIER_REFERENCE_RNA in ptiers:
+                    ref_only_n += 1
+                else:
+                    dna_only_n += 1
             rna_breakdown_rows: list[list[Any]] = [
                 [_p("Evidence Category", hdr_cell), _p("Peptides", hdr_cell), _p("Details", hdr_cell)],
-                [
-                    _p("RNA-supported pipelines union"),
-                    _p(f"{rna_supported_n:,}"),
-                    _p(", ".join(present_rna)),
-                ],
-                [
-                    _p("DNA-only additions (not in any RNA pipeline)"),
+            ]
+            if present_patient:
+                rna_breakdown_rows.append([
+                    _p("Patient RNA-supported union"),
+                    _p(f"{patient_n:,}"),
+                    _p(", ".join(present_patient)),
+                ])
+            if present_ref:
+                rna_breakdown_rows.append([
+                    _p("Representative bulk RNA additions (oncoref)"),
+                    _p(f"{ref_only_n:,}"),
+                    _p(", ".join(present_ref)),
+                ])
+            if present_dna:
+                rna_breakdown_rows.append([
+                    _p("DNA-only additions (not in RNA/oncoref)"),
                     _p(f"{dna_only_n:,}"),
                     _p(", ".join(present_dna)),
-                ],
-            ]
+                ])
             dna_rna_map = meta.get("dna_only_rna_breakdown")
             if isinstance(dna_rna_map, dict) and dna_rna_map:
                 for label, cnt in sorted(dna_rna_map.items(), key=lambda x: (-int(x[1]), str(x[0]))):
@@ -617,6 +651,42 @@ def generate_sample_pdf_report(
                     ])
             story.append(_styled_table(rna_breakdown_rows, col_widths=[200, 68, 236], align_right_cols={1}))
             story.append(Spacer(1, 6))
+
+        # 5a-ii. Structured run provenance breakdown (timepoints, sequencing, data source, genomics, ORF, epitope)
+        if result.runs and peptides:
+            run_cmp = result.compare_runs()
+            for heading_lbl, dim_map in (
+                ("By Timepoint", run_cmp.by_timepoint),
+                ("By Sequencing Type", run_cmp.by_sequencing),
+                ("By Data Source", run_cmp.by_data_source),
+                ("By Genomics Pipeline", run_cmp.by_genomics),
+                ("By ORF Method", run_cmp.by_orf_method),
+                ("By Epitope Selection Method", run_cmp.by_epitope_method),
+            ):
+                if len(dim_map) >= 2:
+                    d_rows: list[list[Any]] = [
+                        [_p(heading_lbl.replace("By ", ""), hdr_cell), _p("Peptides", hdr_cell), _p("Exclusive", hdr_cell)],
+                    ]
+                    for val, info in dim_map.items():
+                        d_rows.append([_p(val), _p(f"{info['total']:,}"), _p(f"{info['exclusive']:,}")])
+                    story.append(
+                        KeepTogether([
+                            Paragraph(f"Passing peptides {heading_lbl.lower()}:", body_style),
+                            _styled_table(d_rows, col_widths=[284, 110, 110], align_right_cols={1, 2}),
+                        ])
+                    )
+                    story.append(Spacer(1, 5))
+            if len(run_cmp.by_timepoint_status) >= 2:
+                ts_rows: list[list[Any]] = [[_p("Longitudinal Trajectory", hdr_cell), _p("Peptides", hdr_cell)]]
+                for st, cnt in run_cmp.by_timepoint_status.items():
+                    ts_rows.append([_p(st), _p(f"{cnt:,}")])
+                story.append(
+                    KeepTogether([
+                        Paragraph("Longitudinal timepoint trajectory (single vs joint calling):", body_style),
+                        _styled_table(ts_rows, col_widths=[394, 110], align_right_cols={1}),
+                    ])
+                )
+                story.append(Spacer(1, 6))
 
         # 5b. Pairwise Overlap Matrix (N x N shaded shared-peptide grid)
         matrix_pipes = [p for p in all_pipelines if peps_by_pipe[p] > 0][:10]

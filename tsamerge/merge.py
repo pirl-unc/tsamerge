@@ -7,6 +7,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 
 from .models import CanonicalProtein, MergeResult, PeptideRecord, ProvenanceEntry, SourceRecord
+from .runs import DEFAULT_MULTI_ISOFORM_ORF_METHODS, RunRegistry, SourceRun, normalize_orf_method
 from .taxonomy import AntigenClass, AntigenFilter, pick_primary_class
 
 PIPELINE_ORDER = {"Exacto": 0, "Isovar": 1, "pVACseq": 2, "LENS": 3}
@@ -150,6 +151,28 @@ def _sort_pipelines(names: Iterable[str]) -> tuple[str, ...]:
     return tuple(sorted(set(names), key=lambda x: (PIPELINE_ORDER.get(x, 99), x)))
 
 
+def member_supports_peptide(
+    member: SourceRecord,
+    peptide: str,
+    *,
+    restrict_to_somatic_intervals: bool = True,
+) -> bool:
+    """Return True iff ``member`` carries ``peptide`` overlapping its somatic intervals (when declared)."""
+    seq = member.sequence
+    pos = seq.find(peptide)
+    if pos < 0:
+        return False
+    if not (restrict_to_somatic_intervals and member.somatic_intervals):
+        return True
+    plen = len(peptide)
+    while pos >= 0:
+        end = pos + plen
+        if any(pos < iv_e and end > iv_s for iv_s, iv_e in member.somatic_intervals):
+            return True
+        pos = seq.find(peptide, pos + 1)
+    return False
+
+
 def _summarize_mutations(records: list[SourceRecord]) -> tuple[str, str, str, str]:
     gvs = list(dict.fromkeys(r.genomic_variant for r in records if r.genomic_variant))
     pcs = list(dict.fromkeys(r.protein_change for r in records if r.protein_change))
@@ -179,6 +202,7 @@ def merge_sources(
     min_sequence_length: int = DEFAULT_MIN_SEQUENCE_LENGTH,
     min_substring_length: int = DEFAULT_MIN_SUBSTRING_LENGTH,
     id_prefix: str | None = None,
+    runs: Sequence[SourceRun] | None = None,
 ) -> MergeResult:
     """Filter by antigen class & minimum length, deduplicate sequences, and emit provenance.
 
@@ -369,6 +393,7 @@ def merge_sources(
         excluded_by_filter=excluded,
         provenance=provenance,
         excluded_too_short=excluded_too_short,
+        runs=list(runs or ()),
     )
 
 
@@ -377,30 +402,35 @@ def collapse_alt_isoforms(
     peptides: Sequence[PeptideRecord],
     *,
     isoform_pipelines: Sequence[str] = ("pVACseq",),
+    isoform_orf_methods: Sequence[str] | None = None,
 ) -> MergeResult:
     """Collapse redundant alternate-isoform proteins whose target peptides are already covered.
 
-    DNA-only variant annotators such as VEP / pVACseq frequently emit dozens of
-    Ensembl transcript isoforms per variant (e.g., 51 MADD isoforms) that all
-    carry the exact same mutant peptides. This pass:
-
-    1. Keeps all proteins from non-isoform pipelines (e.g., Exacto, Isovar, LENS)
-       and any multi-pipeline proteins as anchors.
-    2. For single-pipeline proteins from ``isoform_pipelines``:
-       - If 100% of their target peptides are already contained in anchor
-         proteins, attaches their pipeline support & raw members onto the
-         best-overlapping anchor protein and logs ``alt_isoform_same_peptides``
-         in ``result.provenance``.
-       - For remaining isoform-only peptides not covered by anchors, runs
-         deterministic greedy set-cover (most newly covered peptides, then
-         longest sequence) to emit one representative protein per uncovered
-         event while collapsing redundant sibling isoforms onto it.
-    3. Rewrites ``canonical_protein_ids`` on ``peptides`` to reference only
-       retained canonical proteins.
+    DNA-only multi-isoform variant annotators such as VEP / ``pVACseq`` and
+    registered ``orf_method="varcode"`` runs frequently emit dozens of Ensembl
+    transcript isoforms per variant that all carry the exact same mutant peptides.
     """
-    iso_pipe_set = set(isoform_pipelines)
-    if not result.proteins or not peptides or not iso_pipe_set:
+    iso_pipe_set = {p.strip() for p in isoform_pipelines if str(p).strip()}
+    if isoform_orf_methods is not None:
+        iso_orf_set = {normalize_orf_method(m) for m in isoform_orf_methods if str(m).strip()}
+    elif tuple(isoform_pipelines) == ("pVACseq",):
+        iso_orf_set = set(DEFAULT_MULTI_ISOFORM_ORF_METHODS)
+    else:
+        iso_orf_set = set()
+
+    if not result.proteins or not peptides or (not iso_pipe_set and not iso_orf_set):
         return result
+
+    reg = RunRegistry(result.runs)
+
+    def _is_isoform_run(rid: str) -> bool:
+        if rid in iso_pipe_set:
+            return True
+        if iso_orf_set:
+            run = reg.get_or_infer(rid)
+            if run.orf_method and run.orf_method in iso_orf_set:
+                return True
+        return False
 
     peps_by_prot: dict[str, set[str]] = defaultdict(set)
     for pr in peptides:
@@ -411,10 +441,10 @@ def collapse_alt_isoforms(
     candidates: list[CanonicalProtein] = []
     for prot in result.proteins:
         # Never collapse flagged proteins or proteins whose full-length exact sequence
-        # is directly supported by a non-isoform pipeline (a short substring window from
-        # e.g. LENS contained in 50 pVACseq isoforms does not make all 50 anchors).
+        # is directly supported by a non-isoform run (a short substring window from
+        # e.g. LENS contained in 50 pVACseq/varcode isoforms does not make all 50 anchors).
         exact_pipes = {m.pipeline for m in prot.exact_members}
-        if (not prot.is_clean) or (exact_pipes - iso_pipe_set):
+        if (not prot.is_clean) or any(not _is_isoform_run(pl) for pl in exact_pipes):
             anchors.append(prot)
         else:
             candidates.append(prot)
@@ -523,7 +553,7 @@ def collapse_alt_isoforms(
                 continue
             members = prot.exact_members + prot.collapsed_substrings + prot.collapsed_alt_isoforms
             if members:
-                extra_pipes.extend(m.pipeline for m in members if pr.peptide in m.sequence)
+                extra_pipes.extend(m.pipeline for m in members if member_supports_peptide(m, pr.peptide))
             else:
                 extra_pipes.extend(prot.pipelines)
         pr.pipelines = _sort_pipelines(list(pr.pipelines) + extra_pipes)
