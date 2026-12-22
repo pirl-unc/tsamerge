@@ -351,3 +351,72 @@ def test_oncoanalyser_loads_finder_isofox_and_scorer_tables(tmp_path):
     assert len(pep_recs) == 1
     assert pep_recs[0].sequence == "SPPPNLAWAL"
     assert pep_recs[0].gene == "BGN--ATP2B3"
+
+
+def test_isovar_v2_csv_reads_gene_names_and_classifies_variants(tmp_path):
+    """Regression test: isovar 2.26 CSV emits gene_names + ref/alt/frameshift without effect_class."""
+    from tsamerge.adapters import load_isovar_csv
+
+    csv_path = tmp_path / "COLO829_isovar.csv"
+    csv_path.write_text(
+        "variant,chr,pos,ref,alt,amino_acids,contains_mutation,mutation_start_idx,mutation_end_idx,"
+        "ends_with_stop_codon,frameshift,num_translations,gene_names,num_supporting_reads\n"
+        "chr2 g.197402055G>A,chr2,197402055,G,A,LVDEQQKVRTISALAIAALAEAATLYGIESFDSVLKPLW,True,24,25,False,False,1,SF3B1,518\n"
+        "chr9 g.21971155_21971156delCG,chr9,21971155,CG,,MMMGSARVAELLLLHGGAQLRRPRH,True,16,25,False,True,1,CDKN2A;CDKN2A-DT,5469\n"
+        "chr7 g.100_102delATG,chr7,100,CATG,C,MAAAAAKKKVVVVV,True,5,6,False,False,1,INFRAME1,12\n"
+        "chr8 g.200_201CC>TT,chr8,200,CC,TT,MAAAAFFKKVVVVV,True,5,7,False,False,1,TRIB1,20\n"
+        "chrM g.12417C>CA,chrM,12417,C,CA,MTMHATAAAAKLLL,True,4,14,False,False,1,MT-ND5,80\n"
+        "chr1 g.500A>G,chr1,500,A,G,MAAAAWTSEQVVVV,False,5,6,False,False,1,SILENT1,15\n"
+    )
+    recs = load_isovar_csv(csv_path, sample_id="COLO829")
+    assert [r.gene for r in recs] == ["SF3B1", "CDKN2A", "INFRAME1", "TRIB1", "MT-ND5"]
+    assert [r.antigen_class for r in recs] == [
+        AntigenClass.MISSENSE_SNV,
+        AntigenClass.FRAMESHIFT,
+        AntigenClass.INFRAME_INDEL,
+        AntigenClass.CIS_MNV_PHASED,
+        AntigenClass.MITOCHONDRIAL,
+    ]
+    assert recs[0].somatic_intervals == ((24, 25),)
+
+
+def test_topiary_min_gene_expression_filter_direct_and_manifest(tmp_path):
+    """min_gene_expression drops unexpressed/low-TPM OncoRef genes in fragments, predictions, and runs manifest."""
+    from tsamerge.adapters import load_runs_manifest, load_topiary_predictions
+
+    frag_tsv = tmp_path / "oncoref_fragments.tsv"
+    frag_tsv.write_text(
+        "#orf_method=varcode+oncoref\n"
+        "#epitope_method=Topiary\n"
+        "#cancer_type=SKCM\n"
+        "fragment_id\tsource_type\tsequence\tgene\teffect\tgene_expression\ttarget_intervals\n"
+        "f1\tvariant:snv\tAEAATLYGIESF\tSF3B1\tp.P718L\t138.97\t[[5, 6]]\n"
+        "f2\tvariant:snv\tGLATEKSRWSG\tOR2T1\tp.A10V\t0.0\t[[4, 5]]\n"
+        "f3\tvariant:snv\tKKKLLLMMMVV\tLOWGENE\tp.L5M\t0.45\t[[4, 5]]\n"
+        "f4\tvariant:snv\tPPPQQQRRRSS\tNOGENE\tp.P1Q\t\t[[4, 5]]\n"
+    )
+    all_frags = load_topiary_fragments(frag_tsv, sample_id="COLO829")
+    assert [r.gene for r in all_frags] == ["SF3B1", "OR2T1", "LOWGENE", "NOGENE"]
+
+    expr_frags = load_topiary_fragments(frag_tsv, sample_id="COLO829", min_gene_expression=1.0)
+    assert [r.gene for r in expr_frags] == ["SF3B1"]
+    assert expr_frags[0].metadata["gene_expression"] == "138.97"
+
+    pred_csv = tmp_path / "oncoref_preds.csv"
+    pred_csv.write_text(
+        "peptide,allele,gene,effect,gene_expression\n"
+        "AEAATLYGI,HLA-B*40:02,SF3B1,p.P718L,138.97\n"
+        "GLATEKSRW,HLA-A*01:01,OR2T1,p.A10V,0.12\n"
+    )
+    expr_preds = load_topiary_predictions(pred_csv, sample_id="COLO829", min_gene_expression=1.0)
+    assert [r.gene for r in expr_preds] == ["SF3B1"]
+
+    manifest = tmp_path / "runs.json"
+    manifest.write_text(
+        '{"sample_id": "COLO829", "runs": [{"run_id": "oc_skcm", "format": "topiary_fragments", '
+        f'"file": "{frag_tsv.name}", "orf_method": "varcode+oncoref", "epitope_method": "Topiary", '
+        '"cancer_type": "SKCM", "min_gene_expression": 1.0}]}\n'
+    )
+    m_recs, m_runs = load_runs_manifest(manifest, sample_id="COLO829", strict_provenance=True)
+    assert [r.gene for r in m_recs] == ["SF3B1"]
+    assert m_runs[0].metadata["min_gene_expression"] == "1.0"
