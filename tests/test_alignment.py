@@ -91,6 +91,25 @@ def test_frameshift_and_novel_splice_have_zero_spurious_single_letter_matches():
     assert ann2.peptide_wt_lower_mut_UPPER.endswith("FLSTVDY")
     assert ann2.peptide_wt_lower_mut_UPPER.startswith("dddsl")
 
+    # WT-anchored novel splice insertion emits `none_aligned_novel_splice` (distinguished from
+    # unaligned novel-ORF `none_novel_splice` so post-MS QC accepts WT-anchored splice inserts)
+    wt_spl = "MAGSVGLALCGQTLVVRGGSRFLATSIASSDDDSLKRLIKVEEEPPPQQRRLSTV"
+    mut_spl = "MAGSVGLALCGQTLVVRGGSRFLATSIASSDDDSLQWERTYUIKPAKLIKVEEEPPPQQRRLSTV"
+    prot_spl = ReferenceProteome.from_dict(wt_by_gene={"SPLGENE": [("ENSP_SPL", wt_spl)]})
+    res3 = merge_sources([
+        SourceRecord("LENS", "lens_spl", mut_spl, "SPLGENE", AntigenClass.NOVEL_SPLICE)
+    ], sample_id="COLO829")
+    p3 = res3.proteins[0]
+    p3.alignment = align_protein_to_wt(p3, prot_spl)
+    ann_spl_pure = annotate_peptide("QWERTYUIK", p3, p3.alignment)
+    assert ann_spl_pure is not None
+    assert ann_spl_pure.wt_peptide == "none_aligned_novel_splice"
+    assert ann_spl_pure.peptide_wt_lower_mut_UPPER == "QWERTYUIK"
+    ann_spl_junc = annotate_peptide("DDDSLQWER", p3, p3.alignment)
+    assert ann_spl_junc is not None
+    assert ann_spl_junc.wt_peptide == "DDDSL(aligned_novel_splice)"
+    assert ann_spl_junc.peptide_wt_lower_mut_UPPER == "dddslQWER"
+
 
 def test_fusion_donor_acceptor_and_cta_vs_viral_peptide_extraction():
     wt_donor = "MAAAAAAAAAAAAAAAASSSSTTTT"
