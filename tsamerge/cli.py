@@ -103,7 +103,11 @@ def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
     sc.add_argument("--netmhcpan-bin", default=None, help="Path to netMHCpan executable passed to mhctools (or set NETMHCPAN_BIN)")
     sc.add_argument("--score-mhcflurry", action="store_true", help="Shorthand for mhctools MHCflurry per-allele presentation scoring")
     sc.add_argument("--mhcflurry-models-path", default=None, help="Optional MHCflurry models directory passed to mhctools.MHCflurry")
-    sc.add_argument("--mhcflurry-use-flanks", action="store_true", help="Pass 5-aa N/C protein flanks to mhctools.MHCflurry")
+    sc.add_argument(
+        "--mhcflurry-use-flanks",
+        action="store_true",
+        help="Pass extracted N/C protein flanks (configured via --flank-length, e.g. 15) to mhctools.MHCflurry",
+    )
     sc.add_argument(
         "--mhcflurry-backend",
         choices=("auto", "mps", "gpu", "cpu"),
@@ -323,6 +327,12 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument("--extract-peptides", action="store_true", help="Extract target peptides (default 8-15mers)")
     m.add_argument("--min-peptide-length", type=int, default=8, help="Minimum peptide length (default: 8)")
     m.add_argument("--max-peptide-length", type=int, default=15, help="Maximum peptide length (default: 15)")
+    m.add_argument(
+        "--flank-length",
+        type=int,
+        default=5,
+        help="Number of N- and C-terminal flanking amino acids to extract per peptide (default: 5; use 15 for full MHCflurry/cleavage flank context)",
+    )
     m.add_argument(
         "--il-indistinguishable",
         action="store_true",
@@ -585,6 +595,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         "il_indistinguishable": args.il_indistinguishable,
         "min_peptide_length": args.min_peptide_length,
         "max_peptide_length": args.max_peptide_length,
+        "flank_length": args.flank_length,
         "antigen_filter": args.preset or "custom/all",
     })
     if has_germline_inputs:
@@ -616,6 +627,7 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             proteome=proteome,
             min_length=args.min_peptide_length,
             max_length=args.max_peptide_length,
+            flank_length=args.flank_length,
             il_indistinguishable=args.il_indistinguishable,
             wt_action=args.wt_action,
             excluded_wt_out=excluded_wt,

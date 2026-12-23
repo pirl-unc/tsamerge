@@ -230,6 +230,8 @@ def extract_target_peptides(
     """
     if min_length < 1 or max_length < min_length:
         raise ValueError("Require 1 <= min_length <= max_length")
+    if flank_length < 0:
+        raise ValueError("Require flank_length >= 0")
     if wt_action not in ("filter", "mark"):
         raise ValueError(f"Unsupported wt_action {wt_action!r}; expected 'filter' or 'mark'")
 
@@ -300,9 +302,25 @@ def extract_target_peptides(
         ann = annotate_peptide(pep, primary, primary.alignment)
         assert ann is not None
 
-        idx = primary.sequence.find(pep)
-        n_flank = primary.sequence[max(0, idx - flank_length):idx] if idx >= 0 and flank_length > 0 else ""
-        c_flank = primary.sequence[idx + len(pep):idx + len(pep) + flank_length] if idx >= 0 and flank_length > 0 else ""
+        n_flank = ""
+        c_flank = ""
+        if flank_length > 0:
+            best_score = (-1, -1)
+            for owner in owners:
+                pos = owner.sequence.find(pep)
+                while pos >= 0:
+                    nf = owner.sequence[max(0, pos - flank_length):pos]
+                    cf = owner.sequence[pos + len(pep):pos + len(pep) + flank_length]
+                    # Prefer fullest symmetric flank context (total aa, then min side length)
+                    score = (len(nf) + len(cf), min(len(nf), len(cf)))
+                    if score > best_score:
+                        best_score = score
+                        n_flank, c_flank = nf, cf
+                        if len(nf) == flank_length and len(cf) == flank_length:
+                            break
+                    pos = owner.sequence.find(pep, pos + 1)
+                if best_score == (2 * flank_length, flank_length):
+                    break
 
         # Attribute peptide-level runs and mutation metadata strictly to
         # SourceRecord members whose sequence (and somatic intervals, if declared)

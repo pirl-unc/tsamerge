@@ -314,6 +314,8 @@ def _write_sample_files(
                 "mutant_positions_1based": ann.mutant_positions_1based,
                 "n_mutant_residues": str(ann.n_mutant_residues),
                 "protein_pos_1based": ann.protein_pos_1based,
+                "n_flank": pr.n_flank,
+                "c_flank": pr.c_flank,
                 "in_canonical_wt": str(pr.in_canonical_wt),
                 "in_germline_self": str(pr.in_germline_self),
                 "germline_self_sources": ";".join(pr.germline_self_sources),
