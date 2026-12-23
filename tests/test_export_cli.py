@@ -100,3 +100,144 @@ def test_cli_classes_and_merge_mutant_only_vs_all_tsa(tmp_path, capsys):
     with (all_dir / "COLO829_clean_proteins.tsv").open() as f:
         all_prots = list(csv.DictReader(f, delimiter="\t"))
     assert {r["antigen_group"] for r in all_prots} == {"mutant", "viral", "cta"}
+
+
+def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypatch):
+    """--flank-length controls extracted n_flank/c_flank on clean_peptides.tsv and MHCflurry scoring."""
+    import pytest
+
+    from tsamerge.scoring import AlleleScore
+
+    # 39-aa sequence with 15-aa standard-AA N and C flanking context around a central 9-mer
+    n_ctx = "ACDEFGHIKLMNPQR"  # 15 aa
+    core = "VVVKKKLLL"         # 9 aa (pos 15..24)
+    c_ctx = "STVWYACDEFGHIKL"  # 15 aa
+    full_seq = n_ctx + core + c_ctx
+
+    fa = tmp_path / "src.fa"
+    fa.write_text(f">p1 gene=TEST1 variant=chr1:100:A>G mutation=p.A20K\n{full_seq}\n")
+
+    # 1. Default --flank-length is 5
+    out_def = tmp_path / "out_default"
+    assert main([
+        "merge",
+        "--sample-id", "S1",
+        "--isovar", str(fa),
+        "--extract-peptides",
+        "--min-peptide-length", "9",
+        "--max-peptide-length", "9",
+        "--no-zip",
+        "--output-dir", str(out_def),
+    ]) == 0
+    rows_def = {r["peptide"]: r for r in csv.DictReader((out_def / "S1_clean_peptides.tsv").open(), delimiter="\t")}
+    assert rows_def[core]["n_flank"] == n_ctx[-5:]
+    assert rows_def[core]["c_flank"] == c_ctx[:5]
+
+    # 2. --flank-length 15 writes full 15-aa flanks and forwards them to --mhcflurry-use-flanks
+    captured: dict[str, tuple[str, str]] = {}
+
+    class _FakeScorer:
+        name = "mhcflurry"
+        version = "test"
+
+        def score(self, peptides, alleles, *, flanks=None):
+            if flanks:
+                captured.update(flanks)
+            return [
+                AlleleScore(
+                    peptide=p,
+                    allele=alleles[0],
+                    predictor="mhcflurry",
+                    presentation_pct=0.2,
+                    presentation_score=0.95,
+                    processing_score=0.8,
+                    affinity_nm=50.0,
+                    affinity_pct=0.2,
+                )
+                for p in peptides
+            ]
+
+    monkeypatch.setattr(
+        "tsamerge.cli.MHCflurryScorer",
+        lambda **kw: _FakeScorer() if kw.get("use_flanks") else (_ for _ in ()).throw(AssertionError("expected use_flanks=True")),
+    )
+    out_15 = tmp_path / "out_15"
+    assert main([
+        "merge",
+        "--sample-id", "S1",
+        "--isovar", str(fa),
+        "--extract-peptides",
+        "--min-peptide-length", "9",
+        "--max-peptide-length", "9",
+        "--flank-length", "15",
+        "--alleles", "HLA-A*01:01",
+        "--score-mhcflurry",
+        "--mhcflurry-use-flanks",
+        "--keep-all-peptides",
+        "--no-zip",
+        "--output-dir", str(out_15),
+    ]) == 0
+    rows_15 = {r["peptide"]: r for r in csv.DictReader((out_15 / "S1_clean_peptides.tsv").open(), delimiter="\t")}
+    assert rows_15[core]["n_flank"] == n_ctx
+    assert rows_15[core]["c_flank"] == c_ctx
+    assert captured[core] == (n_ctx, c_ctx)
+
+    # 3. --flank-length 0 omits flank sequences cleanly; negative raises ValueError
+    out_0 = tmp_path / "out_0"
+    assert main([
+        "merge",
+        "--sample-id", "S1",
+        "--isovar", str(fa),
+        "--extract-peptides",
+        "--min-peptide-length", "9",
+        "--max-peptide-length", "9",
+        "--flank-length", "0",
+        "--no-zip",
+        "--output-dir", str(out_0),
+    ]) == 0
+    rows_0 = {r["peptide"]: r for r in csv.DictReader((out_0 / "S1_clean_peptides.tsv").open(), delimiter="\t")}
+    assert rows_0[core]["n_flank"] == ""
+    assert rows_0[core]["c_flank"] == ""
+
+    with pytest.raises(ValueError, match="flank_length"):
+        main([
+            "merge",
+            "--sample-id", "S1",
+            "--isovar", str(fa),
+            "--extract-peptides",
+            "--flank-length", "-1",
+            "--no-zip",
+            "--output-dir", str(tmp_path / "out_neg"),
+        ])
+
+    # 4. Multi-owner peptides prefer the owner with fuller N/C flank context over a truncated fragment
+    from tsamerge.alignment import align_protein_to_wt
+    from tsamerge.merge import merge_sources
+    from tsamerge.models import SourceRecord
+    from tsamerge.peptides import extract_target_peptides
+    from tsamerge.taxonomy import AntigenClass
+
+    recs = [
+        SourceRecord(
+            pipeline="ShortPipe",
+            source_id="short_1",
+            gene="TEST1",
+            sequence="PQR" + core,  # truncated: 3-aa N-flank, 0-aa C-flank
+            antigen_class=AntigenClass.MISSENSE_SNV,
+        ),
+        SourceRecord(
+            pipeline="FullPipe",
+            source_id="full_1",
+            gene="TEST2",
+            sequence=full_seq,  # distinct gene so kept separate, shares `core` with full 15-aa flanks
+            antigen_class=AntigenClass.MISSENSE_SNV,
+        ),
+    ]
+    merged = merge_sources(recs, sample_id="S1", collapse_substrings=False)
+    for prot in merged.proteins:
+        prot.alignment = align_protein_to_wt(prot, None)
+    peps = {p.peptide: p for p in extract_target_peptides(merged.proteins, min_length=9, max_length=9, flank_length=15)}
+    assert peps[core].n_flank == n_ctx
+    assert peps[core].c_flank == c_ctx
+
+
