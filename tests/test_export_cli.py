@@ -117,7 +117,7 @@ def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypa
     fa = tmp_path / "src.fa"
     fa.write_text(f">p1 gene=TEST1 variant=chr1:100:A>G mutation=p.A20K\n{full_seq}\n")
 
-    # 1. Default --flank-length is 5
+    # 1. Default --flank-length is 15
     out_def = tmp_path / "out_default"
     assert main([
         "merge",
@@ -130,24 +130,28 @@ def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypa
         "--output-dir", str(out_def),
     ]) == 0
     rows_def = {r["peptide"]: r for r in csv.DictReader((out_def / "S1_clean_peptides.tsv").open(), delimiter="\t")}
-    assert rows_def[core]["n_flank"] == n_ctx[-5:]
-    assert rows_def[core]["c_flank"] == c_ctx[:5]
+    assert rows_def[core]["n_flank"] == n_ctx
+    assert rows_def[core]["c_flank"] == c_ctx
 
-    # 2. --flank-length 15 writes full 15-aa flanks and forwards them to --mhcflurry-use-flanks
+    # 2. Default --score-mhcflurry passes 15-aa flanks automatically; --mhcflurry-no-flanks disables flanks & uses _no_flank suffix
     captured: dict[str, tuple[str, str]] = {}
+    seen_use_flanks: list[bool] = []
 
     class _FakeScorer:
-        name = "mhcflurry"
         version = "test"
 
+        def __init__(self, use_flanks: bool) -> None:
+            self.use_flanks = use_flanks
+            self.name = "mhcflurry" if use_flanks else "mhcflurry_no_flank"
+
         def score(self, peptides, alleles, *, flanks=None):
-            if flanks:
+            if self.use_flanks and flanks:
                 captured.update(flanks)
             return [
                 AlleleScore(
                     peptide=p,
                     allele=alleles[0],
-                    predictor="mhcflurry",
+                    predictor=self.name,
                     presentation_pct=0.2,
                     presentation_score=0.95,
                     processing_score=0.8,
@@ -157,10 +161,12 @@ def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypa
                 for p in peptides
             ]
 
-    monkeypatch.setattr(
-        "tsamerge.cli.MHCflurryScorer",
-        lambda **kw: _FakeScorer() if kw.get("use_flanks") else (_ for _ in ()).throw(AssertionError("expected use_flanks=True")),
-    )
+    def _fake_mf_factory(**kw):
+        uf = bool(kw.get("use_flanks", True))
+        seen_use_flanks.append(uf)
+        return _FakeScorer(uf)
+
+    monkeypatch.setattr("tsamerge.cli.MHCflurryScorer", _fake_mf_factory)
     out_15 = tmp_path / "out_15"
     assert main([
         "merge",
@@ -169,10 +175,8 @@ def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypa
         "--extract-peptides",
         "--min-peptide-length", "9",
         "--max-peptide-length", "9",
-        "--flank-length", "15",
         "--alleles", "HLA-A*01:01",
         "--score-mhcflurry",
-        "--mhcflurry-use-flanks",
         "--keep-all-peptides",
         "--no-zip",
         "--output-dir", str(out_15),
@@ -181,6 +185,34 @@ def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypa
     assert rows_15[core]["n_flank"] == n_ctx
     assert rows_15[core]["c_flank"] == c_ctx
     assert captured[core] == (n_ctx, c_ctx)
+    assert float(rows_15[core]["mhcflurry_pres"]) == 0.95
+    assert float(rows_15[core]["mhcflurry_pres_pr"]) == 0.2
+    assert float(rows_15[core]["mhcflurry_proc"]) == 0.8
+    assert float(rows_15[core]["mhcflurry_ba"]) == 50.0
+    assert float(rows_15[core]["mhcflurry_ba_pr"]) == 0.2
+
+    out_nf = tmp_path / "out_no_flank"
+    assert main([
+        "merge",
+        "--sample-id", "S1",
+        "--isovar", str(fa),
+        "--extract-peptides",
+        "--min-peptide-length", "9",
+        "--max-peptide-length", "9",
+        "--alleles", "HLA-A*01:01",
+        "--score-mhcflurry",
+        "--mhcflurry-no-flanks",
+        "--keep-all-peptides",
+        "--no-zip",
+        "--output-dir", str(out_nf),
+    ]) == 0
+    assert seen_use_flanks == [True, False]
+    rows_nf = {r["peptide"]: r for r in csv.DictReader((out_nf / "S1_clean_peptides.tsv").open(), delimiter="\t")}
+    assert float(rows_nf[core]["mhcflurry_pres_no_flank"]) == 0.95
+    assert float(rows_nf[core]["mhcflurry_pres_pr_no_flank"]) == 0.2
+    assert float(rows_nf[core]["mhcflurry_proc_no_flank"]) == 0.8
+    assert float(rows_nf[core]["mhcflurry_ba_no_flank"]) == 50.0
+    assert float(rows_nf[core]["mhcflurry_ba_pr_no_flank"]) == 0.2
 
     # 3. --flank-length 0 omits flank sequences cleanly; negative raises ValueError
     out_0 = tmp_path / "out_0"

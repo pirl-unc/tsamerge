@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.6.16"
+__version__ = "0.6.17"
 
 from .adapters import (
     load_exacto_fasta,
@@ -85,6 +85,7 @@ from .scoring import (
     PrecomputedScorer,
     SelectionCriteria,
     SQLiteScoreCache,
+    format_predictor_column,
     load_scores_tsv,
     normalize_hla_allele,
     save_scores_tsv,
@@ -143,6 +144,7 @@ __all__ = [
     "export_multi_sample_bundle",
     "extract_target_peptides",
     "flag_artifacts",
+    "format_predictor_column",
     "generate_sample_pdf_report",
     "isolate_merge_result",
     "isolate_tsv_rows",

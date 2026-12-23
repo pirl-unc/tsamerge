@@ -81,7 +81,7 @@ class SelectionCriteria:
     """Configurable MHC presentation passing thresholds across predictors.
 
     Defaults match the Biognosys 2.0% union rule:
-    ``netmhcpan_rank_el_pct <= 2.0 OR mhcflurry_presentation_pct <= 2.0``.
+    ``netmhcpan_el_pr <= 2.0 OR mhcflurry_pres_pr <= 2.0``.
     """
 
     mode: str = "union"  # "union" | "intersection" | "none"
@@ -114,6 +114,36 @@ class PeptideScorer(Protocol):
     ) -> list[AlleleScore]:
         """Score every ``(peptide, allele)`` combination and return ``AlleleScore`` rows."""
         ...
+
+
+def format_predictor_column(predictor: str, metric: str) -> str:
+    """Format a canonical ``<tool>_<metric>[_no_flank]`` score column name.
+
+    Flanking sequences are the default for flank-aware models such as MHCflurry;
+    when a predictor name carries the ``_no_flank`` suffix (e.g.
+    ``"mhcflurry_no_flank"``), ``_no_flank`` is placed at the end of the column
+    name (e.g. ``"mhcflurry_pres_pr_no_flank"``).
+
+    Parameters
+    ----------
+    predictor : str
+        Predictor or column prefix (e.g. ``"mhcflurry"``,
+        ``"mhcflurry_no_flank"``, ``"netmhcpan"``, ``"netmhcpan42"``).
+    metric : str
+        Canonical metric token (e.g. ``"pres"``, ``"pres_pr"``, ``"ba"``,
+        ``"ba_pr"``, ``"proc"``, ``"el"``, ``"el_pr"``, ``"best_allele"``).
+
+    Returns
+    -------
+    str
+        Formatted column name following the canonical naming convention.
+    """
+    base = predictor
+    suffix = ""
+    if base.endswith("_no_flank"):
+        base = base[: -len("_no_flank")]
+        suffix = "_no_flank"
+    return f"{base}_{metric}{suffix}"
 
 
 def _parse_optional_float(value: Any) -> float | None:
@@ -402,7 +432,7 @@ class MHCToolsScorer:
         predictor_class_or_instance: Any,
         *,
         name: str | None = None,
-        use_flanks: bool = False,
+        use_flanks: bool = True,
         min_length: int = 8,
         max_length: int = 15,
         pytorch_backend: str | None = None,
@@ -429,7 +459,7 @@ class MHCToolsScorer:
         predictor_name: str,
         *,
         name: str | None = None,
-        use_flanks: bool = False,
+        use_flanks: bool = True,
         min_length: int = 8,
         max_length: int = 15,
         pytorch_backend: str | None = None,
@@ -546,7 +576,7 @@ def NetMHCpanScorer(
 
 def MHCflurryScorer(
     *,
-    use_flanks: bool = False,
+    use_flanks: bool = True,
     models_path: str | Path | None = None,
     include_affinity_percentile_ranks: bool = False,
     presentation_allele_mode: str = "per_allele",
@@ -554,21 +584,29 @@ def MHCflurryScorer(
     predictor: Any | None = None,
     min_length: int = 8,
     max_length: int = 15,
-    name: str = "mhcflurry",
+    name: str | None = None,
 ) -> MHCToolsScorer:
     """Create a per-allele ``mhctools.MHCflurry`` Class 1 presentation scorer.
 
+    Flanking sequences are enabled by default (``use_flanks=True``, scorer name
+    ``"mhcflurry"``). Passing ``use_flanks=False`` defaults the scorer name to
+    ``"mhcflurry_no_flank"`` so cached scores and emitted columns carry the
+    ``_no_flank`` suffix without colliding with flanked runs.
+
     Parameters
     ----------
+    use_flanks : bool
+        Pass N/C flanking sequences to MHCflurry when available (default: ``True``).
     pytorch_backend : str, optional
         Optional PyTorch backend forwarded to ``mhcflurry`` (``"auto"``,
         ``"mps"``, ``"gpu"``, or ``"cpu"``). Defaults to ``None`` (which leaves
         ``mhcflurry``'s default ``"auto"`` selection: CUDA > Apple Silicon MPS > CPU).
     """
+    resolved_name = name if name is not None else ("mhcflurry" if use_flanks else "mhcflurry_no_flank")
     if predictor is not None:
         return MHCToolsScorer(
             predictor,
-            name=name,
+            name=resolved_name,
             use_flanks=use_flanks,
             min_length=min_length,
             max_length=max_length,
@@ -582,7 +620,7 @@ def MHCflurryScorer(
         kwargs["models_path"] = str(models_path)
     return MHCToolsScorer.from_name(
         "MHCflurry",
-        name=name,
+        name=resolved_name,
         use_flanks=use_flanks,
         min_length=min_length,
         max_length=max_length,
@@ -711,13 +749,16 @@ def score_and_filter_peptides(
     ``NetMHCpan`` alongside Apple Silicon MPS / CUDA GPU ``MHCflurry``)
     simultaneously.
 
-    Attaches allele-consistent summary fields directly onto each ``PeptideRecord.scores``:
-    - NetMHCpan: ``{netmhcpan_prefix}_best_allele``, ``{netmhcpan_prefix}_rank_el_pct``,
-      ``{netmhcpan_prefix}_affinity_nM``, ``pass_{netmhcpan_prefix}``
-    - MHCflurry: ``{mhcflurry_prefix}_best_allele``, ``{mhcflurry_prefix}_presentation_pct``,
-      ``{mhcflurry_prefix}_presentation_score``, ``{mhcflurry_prefix}_affinity_nM``,
-      ``pass_{mhcflurry_prefix}``, ``pass_{mhcflurry_prefix}_score05``
-    - When both ran: ``{mhcflurry_prefix}_presentation_pct_at_{netmhcpan_prefix}_allele``
+    Attaches canonical allele-consistent summary fields onto each ``PeptideRecord.scores``:
+    - NetMHCpan: ``{netmhcpan_prefix}_best_allele``, ``{netmhcpan_prefix}_el_pr``,
+      ``{netmhcpan_prefix}_el``, ``{netmhcpan_prefix}_ba``, ``{netmhcpan_prefix}_ba_pr``,
+      ``pass_{netmhcpan_prefix}``
+    - MHCflurry (default flanked; ``_no_flank`` suffix when ``use_flanks=False``):
+      ``{mhcflurry_prefix}_best_allele``, ``{mhcflurry_prefix}_pres_pr``,
+      ``{mhcflurry_prefix}_pres``, ``{mhcflurry_prefix}_proc``,
+      ``{mhcflurry_prefix}_ba``, ``{mhcflurry_prefix}_ba_pr``,
+      ``pass_{mhcflurry_prefix}``, ``pass_{mhcflurry_prefix}_pres05``
+    - When both ran: ``{mhcflurry_prefix}_pres_pr_at_{netmhcpan_prefix}_allele``
     - Always: ``pass_selection``
 
     Returns ``(kept_peptides, excluded_peptides, all_allele_scores)``.
@@ -834,7 +875,10 @@ def score_and_filter_peptides(
 
     predictor_names = list(by_predictor_pep.keys())
     nm_key = next((p for p in predictor_names if "netmhcpan" in p.lower()), None)
-    mf_key = next((p for p in predictor_names if "mhcflurry" in p.lower()), None)
+    mf_key = next(
+        (p for p in predictor_names if "mhcflurry" in p.lower() and not p.endswith("_no_flank")),
+        next((p for p in predictor_names if "mhcflurry" in p.lower()), None),
+    )
 
     kept: list[PeptideRecord] = []
     excluded: list[PeptideRecord] = []
@@ -866,21 +910,25 @@ def score_and_filter_peptides(
 
         if nm_key is not None:
             scores[f"{netmhcpan_prefix}_best_allele"] = nm_best.allele if nm_best else ""
-            scores[f"{netmhcpan_prefix}_rank_el_pct"] = nm_best.rank_el_pct if nm_best else None
+            scores[f"{netmhcpan_prefix}_el_pr"] = nm_best.rank_el_pct if nm_best else None
             if nm_best is not None and nm_best.score_el is not None:
-                scores[f"{netmhcpan_prefix}_score_el"] = nm_best.score_el
-            scores[f"{netmhcpan_prefix}_affinity_nM"] = nm_best.affinity_nm if nm_best else None
+                scores[f"{netmhcpan_prefix}_el"] = nm_best.score_el
+            if nm_ba_best is not None or crit.max_netmhcpan_rank_ba_pct is not None:
+                scores[f"{netmhcpan_prefix}_best_ba_allele"] = nm_ba_best.allele if nm_ba_best else ""
+                scores[f"{netmhcpan_prefix}_ba_pr"] = nm_ba_best.rank_ba_pct if nm_ba_best else None
+                scores[f"{netmhcpan_prefix}_ba"] = (
+                    nm_ba_best.affinity_nm
+                    if (nm_ba_best is not None and nm_ba_best.affinity_nm is not None)
+                    else (nm_best.affinity_nm if nm_best else None)
+                )
+            else:
+                scores[f"{netmhcpan_prefix}_ba"] = nm_best.affinity_nm if nm_best else None
             pass_nm = (
                 nm_best is not None
                 and nm_best.rank_el_pct is not None
                 and nm_best.rank_el_pct <= crit.max_netmhcpan_rank_el_pct
             )
             scores[f"pass_{netmhcpan_prefix}"] = pass_nm
-            if nm_ba_best is not None or crit.max_netmhcpan_rank_ba_pct is not None:
-                scores[f"{netmhcpan_prefix}_best_ba_allele"] = nm_ba_best.allele if nm_ba_best else ""
-                scores[f"{netmhcpan_prefix}_rank_ba_pct"] = nm_ba_best.rank_ba_pct if nm_ba_best else None
-                if nm_ba_best is not None and nm_ba_best.affinity_nm is not None:
-                    scores[f"{netmhcpan_prefix}_ba_affinity_nM"] = nm_ba_best.affinity_nm
             if crit.max_netmhcpan_rank_ba_pct is not None:
                 pass_nm_ba = (
                     nm_ba_best is not None
@@ -890,46 +938,59 @@ def score_and_filter_peptides(
                 scores[f"pass_{netmhcpan_prefix}_ba"] = pass_nm_ba
 
         if mf_key is not None:
-            scores[f"{mhcflurry_prefix}_best_allele"] = mf_best.allele if mf_best else ""
-            scores[f"{mhcflurry_prefix}_presentation_pct"] = mf_best.presentation_pct if mf_best else None
-            scores[f"{mhcflurry_prefix}_presentation_score"] = mf_best.presentation_score if mf_best else None
+            mf_sfx = "_no_flank" if mf_key.endswith("_no_flank") else ""
+            mf_col_prefix = f"{mhcflurry_prefix}{mf_sfx}" if not mhcflurry_prefix.endswith("_no_flank") else mhcflurry_prefix
+            scores[format_predictor_column(mf_col_prefix, "best_allele")] = mf_best.allele if mf_best else ""
+            scores[format_predictor_column(mf_col_prefix, "pres_pr")] = mf_best.presentation_pct if mf_best else None
+            scores[format_predictor_column(mf_col_prefix, "pres")] = mf_best.presentation_score if mf_best else None
             if mf_best is not None and mf_best.processing_score is not None:
-                scores[f"{mhcflurry_prefix}_processing_score"] = mf_best.processing_score
-            scores[f"{mhcflurry_prefix}_affinity_nM"] = mf_best.affinity_nm if mf_best else None
+                scores[format_predictor_column(mf_col_prefix, "proc")] = mf_best.processing_score
+            scores[format_predictor_column(mf_col_prefix, "ba")] = mf_best.affinity_nm if mf_best else None
             if mf_best is not None and mf_best.affinity_pct is not None:
-                scores[f"{mhcflurry_prefix}_affinity_pct"] = mf_best.affinity_pct
+                scores[format_predictor_column(mf_col_prefix, "ba_pr")] = mf_best.affinity_pct
             pass_mf = (
                 mf_best is not None
                 and mf_best.presentation_pct is not None
                 and mf_best.presentation_pct <= crit.max_mhcflurry_presentation_pct
             )
-            scores[f"pass_{mhcflurry_prefix}"] = pass_mf
-            scores[f"pass_{mhcflurry_prefix}_score05"] = (
+            scores[f"pass_{mhcflurry_prefix}{mf_sfx}"] = pass_mf
+            scores[f"pass_{mhcflurry_prefix}_pres05{mf_sfx}"] = (
                 mf_best is not None
                 and mf_best.presentation_score is not None
                 and mf_best.presentation_score > 0.5
             )
 
         if nm_key is not None and mf_key is not None:
+            mf_sfx = "_no_flank" if mf_key.endswith("_no_flank") else ""
             mf_at_nm: float | None = None
             if nm_best is not None:
                 for row in by_predictor_pep[mf_key].get(pep, []):
                     if row.allele == nm_best.allele:
                         mf_at_nm = row.presentation_pct
                         break
-            scores[f"{mhcflurry_prefix}_presentation_pct_at_{netmhcpan_prefix}_allele"] = mf_at_nm
+            scores[f"{mhcflurry_prefix}_pres_pr{mf_sfx}_at_{netmhcpan_prefix}_allele"] = mf_at_nm
 
         for p_name in predictor_names:
             if p_name in (nm_key, mf_key):
                 continue
             best = _best_generic_row(by_predictor_pep[p_name].get(pep, []))
-            scores[f"{p_name}_best_allele"] = best.allele if best else ""
+            scores[format_predictor_column(p_name, "best_allele")] = best.allele if best else ""
             if best and best.rank_el_pct is not None:
-                scores[f"{p_name}_rank_el_pct"] = best.rank_el_pct
+                scores[format_predictor_column(p_name, "el_pr")] = best.rank_el_pct
+            if best and best.score_el is not None:
+                scores[format_predictor_column(p_name, "el")] = best.score_el
             if best and best.presentation_pct is not None:
-                scores[f"{p_name}_presentation_pct"] = best.presentation_pct
+                scores[format_predictor_column(p_name, "pres_pr")] = best.presentation_pct
+            if best and best.presentation_score is not None:
+                scores[format_predictor_column(p_name, "pres")] = best.presentation_score
+            if best and best.processing_score is not None:
+                scores[format_predictor_column(p_name, "proc")] = best.processing_score
             if best and best.affinity_nm is not None:
-                scores[f"{p_name}_affinity_nM"] = best.affinity_nm
+                scores[format_predictor_column(p_name, "ba")] = best.affinity_nm
+            if best and best.affinity_pct is not None:
+                scores[format_predictor_column(p_name, "ba_pr")] = best.affinity_pct
+            elif best and best.rank_ba_pct is not None:
+                scores[format_predictor_column(p_name, "ba_pr")] = best.rank_ba_pct
 
         if crit.mode == "none":
             passed = True
@@ -988,9 +1049,10 @@ def summarize_proteins_from_peptides(
     kept: list[CanonicalProtein] = []
     excluded_empty: list[CanonicalProtein] = []
 
-    nm_col = f"{netmhcpan_prefix}_rank_el_pct"
-    nm_ba_col = f"{netmhcpan_prefix}_rank_ba_pct"
-    mf_col = f"{mhcflurry_prefix}_presentation_pct"
+    nm_col = f"{netmhcpan_prefix}_el_pr"
+    nm_ba_col = f"{netmhcpan_prefix}_ba_pr"
+    mf_col = f"{mhcflurry_prefix}_pres_pr"
+    mf_noflank_col = f"{mhcflurry_prefix}_pres_pr_no_flank"
 
     for prot in proteins:
         plist = sorted(peps_by_prot.get(prot.seq_id, []), key=lambda x: (x.peptide, x.length))
@@ -999,6 +1061,7 @@ def summarize_proteins_from_peptides(
         nm_vals = [float(p.scores[nm_col]) for p in plist if p.scores.get(nm_col) is not None]
         nm_ba_vals = [float(p.scores[nm_ba_col]) for p in plist if p.scores.get(nm_ba_col) is not None]
         mf_vals = [float(p.scores[mf_col]) for p in plist if p.scores.get(mf_col) is not None]
+        mf_nf_vals = [float(p.scores[mf_noflank_col]) for p in plist if p.scores.get(mf_noflank_col) is not None]
 
         summary: dict[str, Any] = {
             "n_passing_peptides": len(plist),
@@ -1007,11 +1070,13 @@ def summarize_proteins_from_peptides(
             "passing_peptides": [p.peptide for p in plist],
         }
         if nm_vals:
-            summary[f"{netmhcpan_prefix}_best_rank_el_pct"] = min(nm_vals)
+            summary[f"{netmhcpan_prefix}_best_el_pr"] = min(nm_vals)
         if nm_ba_vals:
-            summary[f"{netmhcpan_prefix}_best_rank_ba_pct"] = min(nm_ba_vals)
+            summary[f"{netmhcpan_prefix}_best_ba_pr"] = min(nm_ba_vals)
         if mf_vals:
-            summary[f"{mhcflurry_prefix}_best_presentation_pct"] = min(mf_vals)
+            summary[f"{mhcflurry_prefix}_best_pres_pr"] = min(mf_vals)
+        if mf_nf_vals:
+            summary[f"{mhcflurry_prefix}_best_pres_pr_no_flank"] = min(mf_nf_vals)
         prot.peptide_summary = summary
 
         if filter_empty and prot.is_clean and not plist:
