@@ -63,3 +63,13 @@ Before considering any task complete:
 - Preserve strict audit trails: QC flags and filtered-out antigen classes are always explicitly recorded in `audit/`, never silently dropped. Both reference WT (`--wt-action`) and patient-personalized germline (`--germline-action`) checks default to `mark`.
 - Never use unconstrained edit-distance alignment to mark WT-vs-mutant residues on frameshift/splice tails; enforce genuine collinear WT anchor blocks (`>= 6` aa) and use the self-explanatory `wt_lower_mut_UPPER` naming convention.
 - Keep `pyproject.toml` `version` and `tsamerge/__init__.py` `__version__` synchronized on every PR.
+
+### Canonical Predictor & Expression Naming
+
+Use uniform lowercase `<tool>_<metric>[_pr][_no_flank]` column and feature names across `tsamerge`, downstream `tsarun`, and technical reports:
+
+- **Flanks are the default for flank-aware models (`MHCflurry`, `Pepsickle`, `NetCleave`, etc.):** Extract 15-aa N/C flanks by default (`flank_length=15`) and pass them to `MHCflurry` by default (`use_flanks=True`). Append `_no_flank` as a suffix only when flanks are explicitly omitted (e.g. `mhcflurry_pres_no_flank`, `mhcflurry_pres_pr_no_flank`, `mhcflurry_proc_no_flank`).
+- **MHCflurry:** `mhcflurry_pres` (presentation score), `mhcflurry_pres_pr` (presentation percentile rank), `mhcflurry_ba` (binding affinity IC50 nM), `mhcflurry_ba_pr` (affinity percentile rank), `mhcflurry_proc` (antigen processing score).
+- **NetMHCpan:** `netmhcpan_el` (EL score), `netmhcpan_el_pr` (EL percentile rank), `netmhcpan_ba` (binding affinity IC50 nM), `netmhcpan_ba_pr` (BA percentile rank). Add a version tag (`netmhcpan41_`, `netmhcpan42_`) only when comparing multiple versions side-by-side.
+- **Other `mhctools` predictors:** Follow the same `<tool>_<metric>[_pr]` convention (e.g. `mixmhcpred_score`, `mixmhcpred_pr`, `bigmhc_el`, `bigmhc_im`, `caphla_el`, `caphla_ba`, `mhcprime_score`, `mhcprime_pr`, `netmhcstabpan_hl`, `netmhcstabpan_pr`, `netmhc4_ba`, `netmhc4_ba_pr`, `pepsickle_cterm`, `pepsickle_human_cterm`, `pepsickle_cterm_anti_internal`, `netcleave_i`, `deeptap`, `eramer_prec`, `eramer_internal`).
+- **RNA & expression:** Use `tpm` (bulk gene expression in TPM), `alt_tpm` (allele-specific mutant expression), `n_alt_reads` (integer supporting mutant RNA read count across modalities — never boolean-sounding names like `any_alt_reads`), `n_ilmn_alt_reads`, `n_lr_alt_reads`, `n_tot_reads`, `rna_vaf`, and `oncoref_p50` / `oncoref_p60` / `oncoref_p80` / `oncoref_p90`.

@@ -13,6 +13,7 @@ from typing import Any
 
 from .models import MergeResult
 from .runs import RunRegistry
+from .scoring import format_predictor_column
 
 
 def _clean_token(val: str, max_len: int = 44) -> str:
@@ -66,9 +67,9 @@ def _fmt_score_value(key: str, val: Any) -> str:
         return str(val)
     if isinstance(val, float):
         kl = key.lower()
-        if "affinity" in kl or kl.endswith("_nm"):
+        if kl.endswith("_ba") or kl.endswith("_ba_no_flank") or "affinity" in kl or kl.endswith("_nm"):
             return f"{val:.2f}"
-        if "rank_el" in kl or "rank_ba" in kl:
+        if kl.endswith(("_el_pr", "_ba_pr", "_el_pr_no_flank", "_ba_pr_no_flank")) or "rank_el" in kl or "rank_ba" in kl:
             return f"{val:.3f}"
         return f"{val:.6f}"
     return str(val)
@@ -79,23 +80,30 @@ def _format_peptide_score_header_tokens(scores: dict[str, Any]) -> str:
     if not scores:
         return ""
     tokens: list[str] = []
-    # Find NetMHCpan-style and MHCflurry-style prefixes present in scores
     for k in sorted(scores.keys()):
-        if k.endswith("_best_allele") and scores[k]:
+        if not scores[k]:
+            continue
+        if k.endswith("_best_allele"):
             prefix = k[: -len("_best_allele")]
-            tokens.append(f"{prefix}_allele:{_clean_token(str(scores[k]), 24)}")
-            rank_key = f"{prefix}_rank_el_pct"
-            if scores.get(rank_key) is not None:
-                tokens.append(f"{rank_key}:{float(scores[rank_key]):.3f}")
-            ba_key = f"{prefix}_rank_ba_pct"
-            if scores.get(ba_key) is not None:
-                ba_al = scores.get(f"{prefix}_best_ba_allele")
-                if ba_al and ba_al != scores[k]:
-                    tokens.append(f"{prefix}_ba_allele:{_clean_token(str(ba_al), 24)}")
-                tokens.append(f"{ba_key}:{float(scores[ba_key]):.3f}")
-            pres_key = f"{prefix}_presentation_pct"
-            if scores.get(pres_key) is not None:
-                tokens.append(f"{prefix}_pres_pct:{float(scores[pres_key]):.4f}")
+            sfx = ""
+        elif k.endswith("_best_allele_no_flank"):
+            prefix = k[: -len("_best_allele_no_flank")]
+            sfx = "_no_flank"
+        else:
+            continue
+        tokens.append(f"{prefix}_allele{sfx}:{_clean_token(str(scores[k]), 24)}")
+        el_pr_key = f"{prefix}_el_pr{sfx}"
+        if scores.get(el_pr_key) is not None:
+            tokens.append(f"{el_pr_key}:{float(scores[el_pr_key]):.3f}")
+        ba_pr_key = f"{prefix}_ba_pr{sfx}"
+        if scores.get(ba_pr_key) is not None:
+            ba_al = scores.get(f"{prefix}_best_ba_allele{sfx}")
+            if ba_al and ba_al != scores[k]:
+                tokens.append(f"{prefix}_ba_allele{sfx}:{_clean_token(str(ba_al), 24)}")
+            tokens.append(f"{ba_pr_key}:{float(scores[ba_pr_key]):.3f}")
+        pres_pr_key = f"{prefix}_pres_pr{sfx}"
+        if scores.get(pres_pr_key) is not None:
+            tokens.append(f"{pres_pr_key}:{float(scores[pres_pr_key]):.4f}")
     return (" " + " ".join(tokens)) if tokens else ""
 
 
@@ -106,15 +114,20 @@ def _format_protein_score_header_tokens(summary: dict[str, Any]) -> str:
     if "n_passing_peptides" in summary:
         tokens.append(f"peps:{summary['n_passing_peptides']}")
     for k in sorted(summary.keys()):
-        if k.endswith("_best_rank_el_pct") and summary[k] is not None:
-            prefix = k[: -len("_best_rank_el_pct")]
-            tokens.append(f"{prefix}_rank_el_pct:{float(summary[k]):.3f}")
-        elif k.endswith("_best_rank_ba_pct") and summary[k] is not None:
-            prefix = k[: -len("_best_rank_ba_pct")]
-            tokens.append(f"{prefix}_rank_ba_pct:{float(summary[k]):.3f}")
-        elif k.endswith("_best_presentation_pct") and summary[k] is not None:
-            prefix = k[: -len("_best_presentation_pct")]
-            tokens.append(f"{prefix}_pres_pct:{float(summary[k]):.4f}")
+        if summary[k] is None:
+            continue
+        if k.endswith("_best_el_pr"):
+            prefix = k[: -len("_best_el_pr")]
+            tokens.append(f"{prefix}_el_pr:{float(summary[k]):.3f}")
+        elif k.endswith("_best_ba_pr"):
+            prefix = k[: -len("_best_ba_pr")]
+            tokens.append(f"{prefix}_ba_pr:{float(summary[k]):.3f}")
+        elif k.endswith("_best_pres_pr"):
+            prefix = k[: -len("_best_pres_pr")]
+            tokens.append(f"{prefix}_pres_pr:{float(summary[k]):.4f}")
+        elif k.endswith("_best_pres_pr_no_flank"):
+            prefix = k[: -len("_best_pres_pr_no_flank")]
+            tokens.append(f"{prefix}_pres_pr_no_flank:{float(summary[k]):.4f}")
     return (" " + " ".join(tokens)) if tokens else ""
 
 
@@ -158,7 +171,7 @@ def _write_sample_files(
             k
             for p in clean_prots
             for k in p.peptide_summary
-            if k.endswith(("_best_rank_el_pct", "_best_rank_ba_pct", "_best_presentation_pct"))
+            if k.endswith(("_best_el_pr", "_best_ba_pr", "_best_pres_pr", "_best_pres_pr_no_flank"))
         })
         extra_prot_score_cols.extend(dynamic_best_cols)
         extra_prot_score_cols.append("passing_peptides")
@@ -344,15 +357,15 @@ def _write_sample_files(
             pep_by_seq = {pr.peptide: pr for pr in result.peptides}
             by_pair: dict[tuple[str, str], dict[str, Any]] = {}
             metric_fields_by_pred: dict[str, set[str]] = {}
-            _metric_attrs = (
-                "rank_el_pct",
-                "score_el",
-                "rank_ba_pct",
-                "affinity_nm",
-                "presentation_pct",
-                "presentation_score",
-                "processing_score",
-                "affinity_pct",
+            _metric_attr_map = (
+                ("rank_el_pct", "el_pr"),
+                ("score_el", "el"),
+                ("rank_ba_pct", "ba_pr"),
+                ("affinity_nm", "ba"),
+                ("presentation_pct", "pres_pr"),
+                ("presentation_score", "pres"),
+                ("processing_score", "proc"),
+                ("affinity_pct", "ba_pr"),
             )
             for sc in result.allele_scores:
                 if sc.peptide not in pep_by_seq:
@@ -360,19 +373,19 @@ def _write_sample_files(
                 slot = by_pair.setdefault((sc.peptide, sc.allele), {})
                 p_name = str(sc.predictor)
                 mset = metric_fields_by_pred.setdefault(p_name, set())
-                for attr in _metric_attrs:
+                for attr, metric in _metric_attr_map:
                     val = getattr(sc, attr, None)
                     if val is not None:
-                        col = f"{p_name}_{'affinity_nM' if attr == 'affinity_nm' else attr}"
+                        col = format_predictor_column(p_name, metric)
                         slot[col] = val
                         mset.add(col)
 
             if by_pair:
                 ordered_metric_cols: list[str] = []
                 for p_name in sorted(metric_fields_by_pred):
-                    for attr in _metric_attrs:
-                        col = f"{p_name}_{'affinity_nM' if attr == 'affinity_nm' else attr}"
-                        if col in metric_fields_by_pred[p_name]:
+                    for _attr, metric in _metric_attr_map:
+                        col = format_predictor_column(p_name, metric)
+                        if col in metric_fields_by_pred[p_name] and col not in ordered_metric_cols:
                             ordered_metric_cols.append(col)
 
                 per_allele_fields = [

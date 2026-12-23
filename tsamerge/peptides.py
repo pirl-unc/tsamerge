@@ -201,7 +201,7 @@ def extract_target_peptides(
     proteome: ReferenceProteome | None = None,
     min_length: int = 8,
     max_length: int = 15,
-    flank_length: int = 5,
+    flank_length: int = 15,
     il_indistinguishable: bool = False,
     restrict_to_somatic_intervals: bool = True,
     wt_action: str = "filter",

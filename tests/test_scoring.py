@@ -165,7 +165,7 @@ def test_union_intersection_same_allele_and_cache(tmp_path: Path) -> None:
     ly = by_p["AALAEAATLY"]
     assert ly.scores["netmhcpan_best_allele"] == "HLA-A*01:01"
     assert ly.scores["mhcflurry_best_allele"] == "HLA-C*03:04"
-    assert ly.scores["mhcflurry_presentation_pct_at_netmhcpan_allele"] == 5.5
+    assert ly.scores["mhcflurry_pres_pr_at_netmhcpan_allele"] == 5.5
     assert ly.scores["pass_netmhcpan"] is True
     assert ly.scores["pass_mhcflurry"] is False
     assert ly.scores["pass_selection"] is True
@@ -185,8 +185,8 @@ def test_union_intersection_same_allele_and_cache(tmp_path: Path) -> None:
     assert len(kept_prots) == 1
     assert len(empty_prots) == 0
     assert kept_prots[0].peptide_summary["n_passing_peptides"] == 1
-    assert kept_prots[0].peptide_summary["netmhcpan_best_rank_el_pct"] == 0.085
-    assert kept_prots[0].peptide_summary["mhcflurry_best_presentation_pct"] == 0.0747
+    assert kept_prots[0].peptide_summary["netmhcpan_best_el_pr"] == 0.085
+    assert kept_prots[0].peptide_summary["mhcflurry_best_pres_pr"] == 0.0747
 
 
 def test_il_indistinguishable_wt_subtraction() -> None:
@@ -333,15 +333,15 @@ def test_cli_merge_with_precomputed_scores_multi_args_and_standalone_score(tmp_p
 
     pep_fa_text = (out_dir / "COLO829_clean_peptides.fasta").read_text()
     assert "netmhcpan_allele:HLA-C*03:04" in pep_fa_text
-    assert "netmhcpan_rank_el_pct:0.085" in pep_fa_text
+    assert "netmhcpan_el_pr:0.085" in pep_fa_text
     assert "mhcflurry_allele:HLA-C*03:04" in pep_fa_text
-    assert "mhcflurry_pres_pct:0.0747" in pep_fa_text
+    assert "mhcflurry_pres_pr:0.0747" in pep_fa_text
     assert "OS=Custom GN=" in pep_fa_text
     assert "ALAEAATLY" not in pep_fa_text
 
     prot_fa_text = (out_dir / "COLO829_clean_nonredundant_proteins.fasta").read_text()
     assert "peps:1" in prot_fa_text
-    assert "netmhcpan_rank_el_pct:0.085" in prot_fa_text
+    assert "netmhcpan_el_pr:0.085" in prot_fa_text
     assert "OS=Custom GN=" in prot_fa_text
 
     # Standalone `tsamerge score` CLI
@@ -358,7 +358,7 @@ def test_cli_merge_with_precomputed_scores_multi_args_and_standalone_score(tmp_p
     assert rc2 == 0
     rows = list(csv.DictReader(scored_out.open(), delimiter="\t"))
     assert [r["peptide"] for r in rows] == ["AALAEAATL"]
-    assert rows[0]["mhcflurry_presentation_pct"] == "0.074700"
+    assert rows[0]["mhcflurry_pres_pr"] == "0.074700"
 
 
 def test_export_multi_sample_bundle(tmp_path: Path) -> None:
@@ -495,18 +495,18 @@ def test_netmhcpan_ba_rank_third_or_criterion_and_allele_consistency() -> None:
     assert [p.peptide for p in excl_ba] == ["FAILALLPP"]
     sc = kept_ba[0].scores
     assert sc["netmhcpan42_best_allele"] == "HLA-A*01:01"
-    assert sc["netmhcpan42_rank_el_pct"] == 3.5
+    assert sc["netmhcpan42_el_pr"] == 3.5
     assert sc["pass_netmhcpan42"] is False
     assert sc["netmhcpan42_best_ba_allele"] == "HLA-B*08:01"
-    assert sc["netmhcpan42_rank_ba_pct"] == 1.2
-    assert sc["netmhcpan42_ba_affinity_nM"] == 85.0
+    assert sc["netmhcpan42_ba_pr"] == 1.2
+    assert sc["netmhcpan42_ba"] == 85.0
     assert sc["pass_netmhcpan42_ba"] is True
     assert sc["pass_mhcflurry25"] is False
     assert sc["pass_selection"] is True
 
 
 def test_full_mhctools_fields_and_per_allele_scores_tsv_export(tmp_path: Path) -> None:
-    """Export emits score_el, ba_affinity_nM, processing_score on clean_peptides.tsv AND
+    """Export emits canonical netmhcpan_*/mhcflurry_* fields on clean_peptides.tsv AND
     writes {sample}_clean_peptides_per_allele_scores.tsv with every passing peptide x allele."""
     from tsamerge.export import export_bundle
 
@@ -561,15 +561,20 @@ def test_full_mhctools_fields_and_per_allele_scores_tsv_export(tmp_path: Path) -
     res.allele_scores = all_allele_scores
     export_bundle(res, tmp_path / "out", create_zip=False)
 
-    # 1. Verify extra scalar mhctools fields on main clean_peptides.tsv
+    # 1. Verify canonical scalar mhctools fields on main clean_peptides.tsv
     main_rows = list(csv.DictReader((tmp_path / "out" / "S1_clean_peptides.tsv").open(), delimiter="\t"))
     assert len(main_rows) == 1
     r0 = main_rows[0]
-    assert float(r0["netmhcpan42_score_el"]) == 0.812
-    assert float(r0["netmhcpan42_ba_affinity_nM"]) == 42.5
+    assert float(r0["netmhcpan42_el"]) == 0.812
+    assert float(r0["netmhcpan42_el_pr"]) == 0.25
+    assert float(r0["netmhcpan42_ba"]) == 42.5
+    assert float(r0["netmhcpan42_ba_pr"]) == 0.60
     assert r0["netmhcpan42_best_ba_allele"] == "HLA-B*08:01"
-    assert float(r0["mhcflurry25_processing_score"]) == 0.62
-    assert float(r0["mhcflurry25_affinity_pct"]) == 0.33
+    assert float(r0["mhcflurry25_pres"]) == 0.85
+    assert float(r0["mhcflurry25_pres_pr"]) == 0.40
+    assert float(r0["mhcflurry25_proc"]) == 0.62
+    assert float(r0["mhcflurry25_ba"]) == 110.0
+    assert float(r0["mhcflurry25_ba_pr"]) == 0.33
 
     # 2. Verify full per-(peptide, allele) scores TSV
     pa_path = tmp_path / "out" / "S1_clean_peptides_per_allele_scores.tsv"
@@ -577,12 +582,15 @@ def test_full_mhctools_fields_and_per_allele_scores_tsv_export(tmp_path: Path) -
     pa_rows = list(csv.DictReader(pa_path.open(), delimiter="\t"))
     assert len(pa_rows) == 2
     assert [r["allele"] for r in pa_rows] == ["HLA-A*01:01", "HLA-B*08:01"]
-    assert float(pa_rows[0]["netmhcpan_rank_el_pct"]) == 0.25
-    assert float(pa_rows[0]["netmhcpan_score_el"]) == 0.812
-    assert float(pa_rows[1]["netmhcpan_rank_ba_pct"]) == 0.60
-    assert float(pa_rows[1]["netmhcpan_affinity_nM"]) == 42.5
-    assert float(pa_rows[0]["mhcflurry_processing_score"]) == 0.62
-    assert float(pa_rows[1]["mhcflurry_presentation_pct"]) == 1.90
+    assert float(pa_rows[0]["netmhcpan_el_pr"]) == 0.25
+    assert float(pa_rows[0]["netmhcpan_el"]) == 0.812
+    assert float(pa_rows[1]["netmhcpan_ba_pr"]) == 0.60
+    assert float(pa_rows[1]["netmhcpan_ba"]) == 42.5
+    assert float(pa_rows[0]["mhcflurry_proc"]) == 0.62
+    assert float(pa_rows[1]["mhcflurry_pres_pr"]) == 1.90
+    assert float(pa_rows[1]["mhcflurry_pres"]) == 0.45
+    assert float(pa_rows[1]["mhcflurry_ba"]) == 55.0
+    assert float(pa_rows[1]["mhcflurry_ba_pr"]) == 0.21
     assert "S1_clean_peptides_per_allele_scores.tsv" in (tmp_path / "out" / "SHA256SUMS.txt").read_text()
 
 
@@ -754,7 +762,81 @@ def test_mhcflurry_scorer_pytorch_backend_hook(monkeypatch):
             return [types.SimpleNamespace(peptide=p, preds=[]) for p in peptides]
 
     sc = MHCflurryScorer(predictor=DummyPred(), pytorch_backend="mps")
+    assert sc.use_flanks is True
+    assert sc.name == "mhcflurry"
     sc.score(["LATEKSRWS"], ["HLA-A*01:01"])
     assert configured == ["mps"]
+
+
+def test_mhcflurry_flanks_default_and_no_flank_suffix_coexistence(tmp_path: Path) -> None:
+    """MHCflurry uses flanks by default; use_flanks=False uses *_no_flank suffix and separate cache key."""
+    from tsamerge import SQLiteScoreCache, format_predictor_column
+
+    assert format_predictor_column("mhcflurry", "pres") == "mhcflurry_pres"
+    assert format_predictor_column("mhcflurry_no_flank", "pres") == "mhcflurry_pres_no_flank"
+    assert format_predictor_column("mhcflurry_no_flank", "pres_pr") == "mhcflurry_pres_pr_no_flank"
+    assert format_predictor_column("netmhcpan", "el_pr") == "netmhcpan_el_pr"
+
+    fake_flk = _FakeMHCToolsPredictor([
+        _FakePeptideResult(
+            "AALAEAATL",
+            [
+                _FakePred("pMHC_affinity", "HLA-C*03:04", value=19.4, percentile_rank=0.03),
+                _FakePred("pMHC_presentation", "HLA-C*03:04", score=0.95, percentile_rank=0.05),
+                _FakePred("antigen_processing", "", score=0.72),
+            ],
+        )
+    ])
+    fake_nf = _FakeMHCToolsPredictor([
+        _FakePeptideResult(
+            "AALAEAATL",
+            [
+                _FakePred("pMHC_affinity", "HLA-C*03:04", value=19.4, percentile_rank=0.03),
+                _FakePred("pMHC_presentation", "HLA-C*03:04", score=0.80, percentile_rank=0.25),
+                _FakePred("antigen_processing", "", score=0.40),
+            ],
+        )
+    ])
+
+    sc_default = MHCflurryScorer(predictor=fake_flk)
+    sc_no_flank = MHCflurryScorer(use_flanks=False, predictor=fake_nf)
+    assert sc_default.use_flanks is True and sc_default.name == "mhcflurry"
+    assert sc_no_flank.use_flanks is False and sc_no_flank.name == "mhcflurry_no_flank"
+
+    res = merge_sources(
+        [SourceRecord("Isovar", "i1", "ACDEFGHIKLMNPQRAALAEAATLSTVWYACDEFGHIKL", "SF3B1", AntigenClass.MISSENSE_SNV)],
+        sample_id="S1",
+    )
+    res.proteins[0].alignment = align_protein_to_wt(res.proteins[0], None)
+    peps = [p for p in extract_target_peptides(res.proteins, min_length=9, max_length=9) if p.peptide == "AALAEAATL"]
+    assert peps[0].n_flank == "ACDEFGHIKLMNPQR"
+    assert peps[0].c_flank == "STVWYACDEFGHIKL"
+
+    db_path = tmp_path / "both_mf.sqlite"
+    kept, excl, _ = score_and_filter_peptides(
+        peps,
+        alleles=["HLA-C*03:04"],
+        scorers=[sc_default, sc_no_flank],
+        score_cache=db_path,
+    )
+    assert len(kept) == 1 and not excl
+    assert fake_flk.last_n_flanks == ["ACDEFGHIKLMNPQR"]
+    assert fake_flk.last_c_flanks == ["STVWYACDEFGHIKL"]
+    assert fake_nf.last_n_flanks is None
+    assert fake_nf.last_c_flanks is None
+    assert SQLiteScoreCache(db_path).count() == 2
+
+    s = kept[0].scores
+    assert s["mhcflurry_pres"] == 0.95
+    assert s["mhcflurry_pres_pr"] == 0.05
+    assert s["mhcflurry_proc"] == 0.72
+    assert s["mhcflurry_ba"] == 19.4
+    assert s["mhcflurry_ba_pr"] == 0.03
+    assert s["mhcflurry_pres_no_flank"] == 0.80
+    assert s["mhcflurry_pres_pr_no_flank"] == 0.25
+    assert s["mhcflurry_proc_no_flank"] == 0.40
+    assert s["mhcflurry_ba_no_flank"] == 19.4
+    assert s["mhcflurry_ba_pr_no_flank"] == 0.03
+
 
 

@@ -164,7 +164,7 @@ kept, excluded, raw_scores = score_and_filter_peptides(
     alleles=["HLA-A*01:01", "HLA-C*03:04"],
     scorers=[
         NetMHCpanScorer("/path/to/netMHCpan-4.2"),
-        MHCflurryScorer(use_flanks=False),
+        MHCflurryScorer(),  # uses 15-aa flanking sequences by default; pass use_flanks=False for *_no_flank
     ],
     criteria=SelectionCriteria(mode="union", max_netmhcpan_rank_el_pct=2.0, max_mhcflurry_presentation_pct=2.0),
     score_cache="scores_cache.tsv",

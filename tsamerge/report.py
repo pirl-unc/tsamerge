@@ -86,7 +86,7 @@ def _best_peptide_rank_key(pr: PeptideRecord) -> tuple[float, float, int, str]:
             fv = float(v)
         except (TypeError, ValueError):
             continue
-        if kl.endswith("_rank_el_pct") or kl.endswith("_rank_ba_pct") or kl.endswith("_presentation_pct"):
+        if kl.endswith(("_el_pr", "_ba_pr", "_pres_pr", "_el_pr_no_flank", "_ba_pr_no_flank", "_pres_pr_no_flank")):
             if fv < best_rank:
                 best_secondary = best_rank
                 best_rank = fv
@@ -98,22 +98,31 @@ def _best_peptide_rank_key(pr: PeptideRecord) -> tuple[float, float, int, str]:
 def _format_best_score_summary(pr: PeptideRecord) -> str:
     parts: list[str] = []
     for k in sorted(pr.scores.keys()):
-        if k.endswith("_best_allele") and pr.scores[k]:
+        if not pr.scores[k]:
+            continue
+        if k.endswith("_best_allele"):
             prefix = k[: -len("_best_allele")]
-            allele = str(pr.scores[k])
-            rank = pr.scores.get(f"{prefix}_rank_el_pct")
-            ba_rank = pr.scores.get(f"{prefix}_rank_ba_pct")
-            ba_allele = pr.scores.get(f"{prefix}_best_ba_allele") or allele
-            pres = pr.scores.get(f"{prefix}_presentation_pct")
-            if rank is not None and ba_rank is not None:
-                if ba_allele != allele:
-                    parts.append(f"{prefix}: EL {float(rank):.2f}% ({allele}) / BA {float(ba_rank):.2f}% ({ba_allele})")
-                else:
-                    parts.append(f"{prefix}: EL {float(rank):.2f}% / BA {float(ba_rank):.2f}% ({allele})")
-            elif rank is not None:
-                parts.append(f"{prefix}: {float(rank):.2f}% ({allele})")
-            elif pres is not None:
-                parts.append(f"{prefix}: {float(pres):.2f}% ({allele})")
+            sfx = ""
+        elif k.endswith("_best_allele_no_flank"):
+            prefix = k[: -len("_best_allele_no_flank")]
+            sfx = "_no_flank"
+        else:
+            continue
+        allele = str(pr.scores[k])
+        rank = pr.scores.get(f"{prefix}_el_pr{sfx}")
+        ba_rank = pr.scores.get(f"{prefix}_ba_pr{sfx}")
+        ba_allele = pr.scores.get(f"{prefix}_best_ba_allele{sfx}") or allele
+        pres = pr.scores.get(f"{prefix}_pres_pr{sfx}")
+        label = f"{prefix}{sfx}"
+        if rank is not None and ba_rank is not None:
+            if ba_allele != allele:
+                parts.append(f"{label}: EL {float(rank):.2f}% ({allele}) / BA {float(ba_rank):.2f}% ({ba_allele})")
+            else:
+                parts.append(f"{label}: EL {float(rank):.2f}% / BA {float(ba_rank):.2f}% ({allele})")
+        elif rank is not None:
+            parts.append(f"{label}: {float(rank):.2f}% ({allele})")
+        elif pres is not None:
+            parts.append(f"{label}: {float(pres):.2f}% ({allele})")
     return "; ".join(parts) if parts else "unscored"
 
 

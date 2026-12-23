@@ -104,9 +104,9 @@ def _add_scoring_args(parser: argparse.ArgumentParser) -> None:
     sc.add_argument("--score-mhcflurry", action="store_true", help="Shorthand for mhctools MHCflurry per-allele presentation scoring")
     sc.add_argument("--mhcflurry-models-path", default=None, help="Optional MHCflurry models directory passed to mhctools.MHCflurry")
     sc.add_argument(
-        "--mhcflurry-use-flanks",
+        "--mhcflurry-no-flanks",
         action="store_true",
-        help="Pass extracted N/C protein flanks (configured via --flank-length, e.g. 15) to mhctools.MHCflurry",
+        help="Disable passing extracted N/C protein flanks to mhctools.MHCflurry (flanks are enabled by default; emits *_no_flank score columns)",
     )
     sc.add_argument(
         "--mhcflurry-backend",
@@ -158,6 +158,8 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
     min_len = getattr(args, "min_peptide_length", 8)
     max_len = getattr(args, "max_peptide_length", 15)
 
+    use_flanks = not bool(getattr(args, "mhcflurry_no_flanks", False))
+
     for pred_name in _split_csv_arg(args.predictor) or []:
         pl = pred_name.lower()
         if "netmhcpan" in pl:
@@ -169,7 +171,7 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
             )
         elif pl == "mhcflurry":
             sc = MHCflurryScorer(
-                use_flanks=args.mhcflurry_use_flanks,
+                use_flanks=use_flanks,
                 models_path=args.mhcflurry_models_path,
                 pytorch_backend=getattr(args, "mhcflurry_backend", None),
                 min_length=min_len,
@@ -178,7 +180,7 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
         else:
             sc = MHCToolsScorer.from_name(
                 pred_name,
-                use_flanks=args.mhcflurry_use_flanks,
+                use_flanks=use_flanks,
                 min_length=min_len,
                 max_length=max_len,
             )
@@ -189,17 +191,18 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
     if (args.score_netmhcpan or args.netmhcpan_bin) and "netmhcpan" not in seen_names:
         scorers.append(NetMHCpanScorer(binary=args.netmhcpan_bin, min_length=min_len, max_length=max_len))
         seen_names.add("netmhcpan")
-    if (args.score_mhcflurry or args.mhcflurry_models_path) and "mhcflurry" not in seen_names:
-        scorers.append(
-            MHCflurryScorer(
-                use_flanks=args.mhcflurry_use_flanks,
-                models_path=args.mhcflurry_models_path,
-                pytorch_backend=getattr(args, "mhcflurry_backend", None),
-                min_length=min_len,
-                max_length=max_len,
-            )
+    if (args.score_mhcflurry or args.mhcflurry_models_path) and not any(
+        n in seen_names for n in ("mhcflurry", "mhcflurry_no_flank")
+    ):
+        sc_mf = MHCflurryScorer(
+            use_flanks=use_flanks,
+            models_path=args.mhcflurry_models_path,
+            pytorch_backend=getattr(args, "mhcflurry_backend", None),
+            min_length=min_len,
+            max_length=max_len,
         )
-        seen_names.add("mhcflurry")
+        scorers.append(sc_mf)
+        seen_names.add(sc_mf.name)
     for path in args.scores_tsv:
         loaded = load_scores_tsv(path)
         predictors = list(dict.fromkeys(r.predictor for r in loaded))
@@ -330,8 +333,8 @@ def make_parser() -> argparse.ArgumentParser:
     m.add_argument(
         "--flank-length",
         type=int,
-        default=5,
-        help="Number of N- and C-terminal flanking amino acids to extract per peptide (default: 5; use 15 for full MHCflurry/cleavage flank context)",
+        default=15,
+        help="Number of N- and C-terminal flanking amino acids to extract per peptide (default: 15, used by MHCflurry and cleavage models)",
     )
     m.add_argument(
         "--il-indistinguishable",
@@ -681,8 +684,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
                 "alleles": alleles,
                 "predictors": pred_labels,
                 "selection_summary": (
-                    f"mode={criteria.mode}, netmhcpan_rank_el_pct<={criteria.max_netmhcpan_rank_el_pct}, "
-                    f"mhcflurry_presentation_pct<={criteria.max_mhcflurry_presentation_pct}"
+                    f"mode={criteria.mode}, netmhcpan_el_pr<={criteria.max_netmhcpan_rank_el_pct}, "
+                    f"mhcflurry_pres_pr<={criteria.max_mhcflurry_presentation_pct}"
                 ),
             })
         else:
