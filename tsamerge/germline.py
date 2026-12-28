@@ -377,14 +377,21 @@ def _translate_vcfs_with_varcode(
                 prefiltered = Path(td) / f"coding_{idx}.vcf"
                 if _prefilter_vcf_to_cds(vpath, genome, out_path=prefiltered, only_passing=only_passing):
                     load_path = prefiltered
-            load_kwargs = {
-                "genome": genome,
-                "only_passing": only_passing,
-                "parse_structural_variants": True,
-            }
             if genome_fasta is not None:
-                load_kwargs["genome_fasta"] = str(genome_fasta)
-            vc = varcode.load_vcf(str(load_path), **load_kwargs)
+                vc = varcode.load_vcf(
+                    str(load_path),
+                    genome=genome,
+                    only_passing=only_passing,
+                    parse_structural_variants=True,
+                    genome_fasta=str(genome_fasta),
+                )
+            else:
+                vc = varcode.load_vcf(
+                    str(load_path),
+                    genome=genome,
+                    only_passing=only_passing,
+                    parse_structural_variants=True,
+                )
 
             # Populate overlapping gene names onto parsed GermlineSV records (skip decoy/unplaced contigs)
             for v in vc:
