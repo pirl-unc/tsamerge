@@ -9,6 +9,15 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__
+from .abundance import (
+    LINEAR_TRANSLATION_RATE_UNITS,
+    TranscriptAbundanceTable,
+    TranscriptIndex,
+    annotate_peptide_abundance,
+    load_gene_tpm,
+    load_transcript_tpm,
+    load_translation_efficiency_table,
+)
 from .adapters import (
     load_exacto_fasta,
     load_exacto_proteoform_tsv,
@@ -347,6 +356,56 @@ def make_parser() -> argparse.ArgumentParser:
         help="Keep only clean proteins carrying >= 1 passing peptide (zeros logged in audit/)",
     )
     _add_scoring_args(m)
+    ab = m.add_argument_group("Peptide-level coding-transcript abundance & translation rate weighting")
+    ab.add_argument(
+        "--transcript-tpm",
+        action="append",
+        default=[],
+        metavar="[LABEL:]PATH[:WEIGHT]",
+        help="Transcript-level TPM table (kallisto/Salmon/PacBio pigeon/Kinnex TSV/CSV/Parquet; repeatable to blend short-read + long-read modalities)",
+    )
+    ab.add_argument(
+        "--gene-tpm",
+        default=None,
+        help="Optional bulk gene-level TPM TSV/CSV (preserves bulk tpm, coding_isoform_frac, and guards against Ensembl tx_release_mismatch)",
+    )
+    ab.add_argument(
+        "--translation-efficiency-table",
+        default=None,
+        help="Optional per-transcript translation efficiency / residual table (TSV/CSV/Parquet: ln_translation_efficiency_residual, ln_translation_efficiency, or log2_translation_efficiency)",
+    )
+    ab.add_argument(
+        "--translation-efficiency-alpha",
+        type=float,
+        default=None,
+        help="Optional exponent scaling factor alpha for log translation efficiency / residual tables (e.g. 0.5 or 1.0)",
+    )
+    ab.add_argument(
+        "--translation-rate-table",
+        default=None,
+        help="Optional per-transcript linear translation rate table (units=linear_translation_rate; mutually exclusive with --translation-efficiency-table)",
+    )
+    ab.add_argument(
+        "--translation-units",
+        default=None,
+        help="Optional explicit translation scale (ln_compositional_regression_residual, ln_translation_efficiency, log2_translation_efficiency, linear_translation_rate, relative_translation_weight)",
+    )
+    ab.add_argument(
+        "--transcript-index-fasta",
+        default=None,
+        help="Optional reference coding-transcript protein FASTA (Ensembl pep.all.fa style) for peptide-to-transcript mapping when --ensembl-release is not set",
+    )
+    ab.add_argument(
+        "--transcript-metadata-tsv",
+        default=None,
+        help="Optional transcript metadata TSV (transcript_id, gene, biotype) including non-coding/retained-intron/NMD transcripts",
+    )
+    ab.add_argument(
+        "--release-mismatch-action",
+        choices=("fallback_gene_tpm", "mark", "error"),
+        default="fallback_gene_tpm",
+        help="Action when gene_tpm > 0 while matched transcript TPM == 0 (default: fallback_gene_tpm; always logs tx_release_mismatch in audit/)",
+    )
     m.add_argument(
         "--pdf-report",
         action="store_true",
@@ -620,8 +679,22 @@ def _cmd_merge(args: argparse.Namespace) -> int:
     )
 
     scorers = _build_scorers(args)
+    has_abundance_inputs = bool(
+        args.transcript_tpm
+        or args.gene_tpm
+        or args.translation_efficiency_table
+        or args.translation_rate_table
+    )
+    if args.translation_efficiency_table and args.translation_rate_table:
+        raise ValueError(
+            "Specify either --translation-efficiency-table or --translation-rate-table, not both."
+        )
     need_peptides = bool(
-        args.extract_peptides or scorers or args.collapse_alt_isoforms or args.filter_proteins_with_peptides
+        args.extract_peptides
+        or scorers
+        or args.collapse_alt_isoforms
+        or args.filter_proteins_with_peptides
+        or has_abundance_inputs
     )
     if need_peptides:
         excluded_wt: list[PeptideRecord] = []
@@ -699,6 +772,61 @@ def _cmd_merge(args: argparse.Namespace) -> int:
                 result.peptides,
                 isoform_pipelines=iso_pipes,
                 isoform_orf_methods=iso_orfs,
+            )
+
+        if has_abundance_inputs and result.peptides:
+            tx_index: TranscriptIndex | None = None
+            if args.transcript_index_fasta or args.transcript_metadata_tsv:
+                tx_index = TranscriptIndex.from_fasta_and_metadata(
+                    args.transcript_index_fasta,
+                    args.transcript_metadata_tsv,
+                    ensembl_release=max(ensembl_releases) if ensembl_releases else None,
+                )
+            elif ensembl_releases:
+                tx_index = TranscriptIndex.from_pyensembl(ensembl_releases)
+            else:
+                raise ValueError(
+                    "Abundance annotation requires --ensembl-release or "
+                    "--transcript-index-fasta / --transcript-metadata-tsv to map peptides to coding transcripts."
+                )
+
+            tpm_tables: list[TranscriptAbundanceTable] = []
+            for spec in args.transcript_tpm:
+                spec_path = Path(spec)
+                if spec_path.exists():
+                    tpm_tables.append(load_transcript_tpm(spec_path))
+                else:
+                    parts = spec.split(":")
+                    if len(parts) < 2:
+                        raise ValueError(
+                            f"--transcript-tpm path not found and not formatted as LABEL:PATH[:WEIGHT]: {spec!r}"
+                        )
+                    lbl = parts[0].strip() or None
+                    path_tok = parts[1]
+                    weight_tok = float(parts[2]) if len(parts) >= 3 and parts[2].strip() else 1.0
+                    tpm_tables.append(load_transcript_tpm(path_tok, name=lbl, weight=weight_tok))
+
+            gene_tpm_map = load_gene_tpm(args.gene_tpm) if args.gene_tpm else None
+            tr_table = None
+            if args.translation_rate_table:
+                tr_table = load_translation_efficiency_table(
+                    args.translation_rate_table,
+                    units=args.translation_units or LINEAR_TRANSLATION_RATE_UNITS,
+                )
+            elif args.translation_efficiency_table:
+                tr_table = load_translation_efficiency_table(
+                    args.translation_efficiency_table,
+                    units=args.translation_units,
+                )
+
+            annotate_peptide_abundance(
+                result,
+                tx_index,
+                transcript_tpm=tpm_tables or None,
+                gene_tpm=gene_tpm_map,
+                translation_table=tr_table,
+                alpha=args.translation_efficiency_alpha,
+                release_mismatch_action=args.release_mismatch_action,
             )
 
         kept_prots, empty_prots = summarize_proteins_from_peptides(
