@@ -505,9 +505,56 @@ def test_non_mutant_and_unaligned_uppercase_are_not_evidence(tmp_path: Path) -> 
         "epitope_id\tpeptide\tpeptide_wt_lower_mut_UPPER\tantigen_group\twt_peptide\n"
         "V\tCDEFGHIK\tCDEFGHIK\tviral\tnone_viral\n"
         "U\tCDEFGHIK\tCDEFGHIK\tmutant\tnone_novel_ORF\n"
+        "N\tCDEFGHIK\tCDEFGHIK\tmutant\tnot_aligned\n"
+        "B\tCDEFGHIK\t\tmutant\t\n"
     )
-    detections = [MSDetectionRow("CDEFGHIK", "CDEFGHIK", (key,)) for key in ("V", "U")]
+    detections = [MSDetectionRow("CDEFGHIK", "CDEFGHIK", (key,)) for key in ("V", "U", "N", "B")]
     result = verify_ms_detections(detections, load_submitted_candidates([path]))
     assert not result.confirmed_mutant
-    assert "non_mutant_antigen_group" in result.records[0].qc_flags
-    assert "no_wt_alignment" in result.records[1].qc_flags
+    by_acc = {r.accessions[0]: r for r in result.records}
+    assert by_acc["V"].qc_status == "non_mutant_target"
+    assert "non_mutant_antigen_group" in by_acc["V"].qc_flags
+    assert "no_wt_mut_annotation" not in by_acc["V"].qc_flags
+    assert by_acc["U"].qc_status == "missing_wt_alignment"
+    assert "no_wt_alignment" in by_acc["U"].qc_flags
+    assert by_acc["N"].qc_status == "missing_wt_alignment"
+    assert "no_wt_alignment" in by_acc["N"].qc_flags
+    assert by_acc["B"].qc_status == "missing_wt_alignment"
+    assert "no_wt_mut_annotation" in by_acc["B"].qc_flags
+
+
+def test_aligned_frameshift_novel_tail_is_confirmed_mutant(tmp_path: Path) -> None:
+    """Regression for HCC1395 STK3 p.D317VfsTer64 (`YLSVILLKY`): WT-aligned novel tails must confirm."""
+    path = tmp_path / "candidates.tsv"
+    path.write_text(
+        "epitope_id\tpeptide\tpeptide_wt_lower_mut_UPPER\tantigen_group\twt_peptide\tgenes\tantigen_class\n"
+        "STK3_FS\tYLSVILLKY\tYLSVILLKY\tmutant\tnone_novel_tail\tSTK3\tFrameshift / Splice-FS\n"
+        "SPL_INS\tQWERTYUIK\tQWERTYUIK\tmutant\tnone_aligned_novel_splice\tGENE2\tNovel Mutant Splice / Intron\n"
+        "IND_INS\tASDFGHJKL\tASDFGHJKL\tmutant\tnone_inframe_indel\tGENE3\tIn-frame Indel\n"
+    )
+    detections = [
+        MSDetectionRow("_YLSVILLKY_", "YLSVILLKY", ("STK3_FS",)),
+        MSDetectionRow("_QWERTYUIK_", "QWERTYUIK", ("SPL_INS",)),
+        MSDetectionRow("_ASDFGHJKL_", "ASDFGHJKL", ("IND_INS",)),
+    ]
+    result = verify_ms_detections(
+        detections,
+        load_submitted_candidates([path]),
+        wt_sequences=["MAAAAAAAAAALAEAATPYGIESF"],
+    )
+    assert len(result.confirmed_mutant) == 3
+    by_pep = {r.bare_peptide: r for r in result.records}
+    assert by_pep["YLSVILLKY"].qc_status == "confirmed_mutant_exact"
+    assert by_pep["YLSVILLKY"].detected_wt_lower_mut_UPPER == "YLSVILLKY"
+    assert by_pep["YLSVILLKY"].n_mutant_residues == 9
+    assert by_pep["QWERTYUIK"].qc_status == "confirmed_mutant_exact"
+    assert by_pep["ASDFGHJKL"].qc_status == "confirmed_mutant_exact"
+
+    # Still blocked as wt_proteome_match if a novel-tail peptide happens to exist in canonical WT proteome
+    wt_hit = verify_ms_detections(
+        [MSDetectionRow("_YLSVILLKY_", "YLSVILLKY", ("STK3_FS",))],
+        load_submitted_candidates([path]),
+        wt_sequences=["MAAAAYLSVILLKYGGGG"],
+    )
+    assert not wt_hit.confirmed_mutant
+    assert wt_hit.records[0].qc_status == "wt_proteome_match"

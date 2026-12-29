@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.7.3"
+__version__ = "0.7.4"
 
 from .abundance import (
     ABUNDANCE_VOCABULARY_COLUMNS,
@@ -65,6 +65,8 @@ from .models import (
     SourceRecord,
 )
 from .ms_qc import (
+    NON_MUTANT_WT_PEPTIDES,
+    UNALIGNED_WT_PEPTIDES,
     MSDetectionRow,
     MSVerificationRecord,
     MSVerificationResult,
@@ -148,6 +150,7 @@ __all__ = [
     "MSVerificationResult",
     "MergeResult",
     "NONCODING_TRANSCRIPT_BIOTYPES",
+    "NON_MUTANT_WT_PEPTIDES",
     "NetMHCpanScorer",
     "PRESETS",
     "PeptideAbundance",
@@ -173,6 +176,7 @@ __all__ = [
     "TranscriptIndex",
     "TranscriptRecord",
     "TranslationEfficiencyTable",
+    "UNALIGNED_WT_PEPTIDES",
     "align_protein_to_wt",
     "annotate_peptide",
     "annotate_peptide_abundance",
