@@ -1,0 +1,3 @@
+prune preprints
+prune .pytest_cache
+prune .ruff_cache
