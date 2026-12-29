@@ -33,9 +33,12 @@ if [[ "${FROM_CACHE}" -eq 1 ]]; then
     exit 1
   fi
   export EPITOPE_BENCH_CACHE="${CACHE_DIR}"
-  echo "[Level 2] Recomputing benchmark JSONs from Parquet archive at ${EPITOPE_BENCH_CACHE}..."
+  echo "[Level 2] Recomputing all benchmark JSONs from Parquet archive at ${EPITOPE_BENCH_CACHE}..."
+  "${PYTHON}" "${DIR}/scripts/benchmark/run_100pct_full_proteome_sweep.py"
+  "${PYTHON}" "${DIR}/scripts/benchmark/run_abundance_x_pmhc_ladder.py"
   "${PYTHON}" "${DIR}/scripts/benchmark/bench_transforms_and_combiners_100pct.py"
   "${PYTHON}" "${DIR}/scripts/benchmark/bench_final_12_rules_blind_validation.py"
+  "${PYTHON}" "${DIR}/scripts/benchmark/bench_mechanistic_cascade.py"
   "${PYTHON}" "${DIR}/scripts/benchmark/bench_mechanistic_dogma_deep.py"
   "${PYTHON}" "${DIR}/scripts/benchmark/bench_dogma_partition_verify.py"
 fi
