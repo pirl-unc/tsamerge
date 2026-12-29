@@ -339,6 +339,15 @@ class PeptideAbundance:
         return out
 
 
+def _clean_optional_str(value: Any) -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return ""
+    text = str(value).strip()
+    if text.lower() in ("", "na", "n/a", "nan", "none", "null"):
+        return ""
+    return text
+
+
 def normalize_transcript_id(
     transcript_id: Any,
     *,
@@ -692,6 +701,11 @@ class TranscriptIndex:
             tid, ver = normalize_transcript_id(rec.transcript_id, explicit_version=rec.transcript_version)
             if not tid:
                 continue
+            if tid in all_tx:
+                # Preserve first-seen precedence across multi-release PyEnsembl loads
+                # (newest release first) so older releases never overwrite newer ones
+                # or leave coding_tx / transcripts_by_gene inconsistent.
+                continue
             if rec.ensembl_release is not None:
                 releases.add(int(rec.ensembl_release))
             coding = is_coding_biotype(rec.biotype, is_coding=rec.is_coding if not rec.is_coding else None)
@@ -814,8 +828,8 @@ class TranscriptIndex:
                 tid, ver = normalize_transcript_id(row.get(tid_col))
                 if not tid:
                     continue
-                gene = str(row.get(gene_col) or "").strip() if gene_col else ""
-                bio = str(row.get(bio_col) or "protein_coding").strip() if bio_col else "protein_coding"
+                gene = _clean_optional_str(row.get(gene_col)) if gene_col else ""
+                bio = _clean_optional_str(row.get(bio_col)) or "protein_coding" if bio_col else "protein_coding"
                 meta_by_tid[tid] = (gene, bio, ver)
 
         records: list[TranscriptRecord] = []
@@ -1152,7 +1166,7 @@ def load_gene_tpm(
     v_col = resolve_column_name(cols, tpm_col, GENE_TPM_COLUMNS, label="gene_tpm")
     assert g_col is not None and v_col is not None
     for row in rows:
-        gene = str(row.get(g_col) or "").strip()
+        gene = _clean_optional_str(row.get(g_col))
         if not gene:
             continue
         val = parse_optional_float(row.get(v_col), field_name=f"gene_tpm[{gene}]", nonnegative=True)
@@ -1268,7 +1282,7 @@ def load_translation_efficiency_table(
     if stated_raw is None:
         units_col = resolve_column_name(cols, None, ("units", "translation_score_units"), label="units", required=False)
         if units_col is not None:
-            unique_u = sorted({str(r.get(units_col)).strip() for r in rows if str(r.get(units_col) or "").strip()})
+            unique_u = sorted({u for r in rows if (u := _clean_optional_str(r.get(units_col)))})
             if len(unique_u) > 1:
                 raise ValueError(f"Translation table declares multiple conflicting units: {unique_u}")
             if unique_u:
@@ -1393,6 +1407,7 @@ def blend_transcript_abundances(
     blended: dict[str, float | None] = {}
     for tid in sorted(all_tids):
         acc = 0.0
+        used_w = 0.0
         has_any_measured = False
         for tbl, w in zip(tables, norm_w):
             if tid in tbl.transcript_tpm:
@@ -1400,7 +1415,11 @@ def blend_transcript_abundances(
                 if val is not None:
                     has_any_measured = True
                     acc += w * val
-        blended[tid] = acc if has_any_measured else None
+                    used_w += w
+            else:
+                # Absent from a modality means 0.0 TPM (distinct from explicit None/NaN unmeasured)
+                used_w += w
+        blended[tid] = (acc / used_w) if (has_any_measured and used_w > 0.0) else None
 
     stated_rels = sorted({t.ensembl_release for t in tables if t.ensembl_release is not None})
     return TranscriptAbundanceTable(
@@ -1613,14 +1632,20 @@ def compute_peptide_abundance(
 
     # Pre-compute total measured transcript TPM per gene (coding + non-coding/retained-intron/NMD)
     gene_total_tx_tpm: dict[str, float] = {}
+    gene_has_unmeasured_tx: dict[str, bool] = {}
     if tpm_table is not None:
         for gene, all_tids in transcript_index.transcripts_by_gene.items():
             tot = 0.0
+            any_unm = False
             for tid in all_tids:
-                val = tpm_table.transcript_tpm.get(tid)
-                if val is not None:
-                    tot += val
+                if tid in tpm_table.transcript_tpm:
+                    val = tpm_table.transcript_tpm[tid]
+                    if val is None:
+                        any_unm = True
+                    else:
+                        tot += val
             gene_total_tx_tpm[gene] = tot
+            gene_has_unmeasured_tx[gene] = any_unm
 
     results: dict[str, PeptideAbundance] = {}
     audit_records: list[AbundanceAuditRecord] = []
@@ -1682,12 +1707,8 @@ def compute_peptide_abundance(
 
         if tpm_table is None and gene_tpm is None:
             # DNA-only mode: mRNA TPM and nascent synthesis rate stay NaN
-            if units == LOG2_TRANSLATION_EFFICIENCY_UNITS and finite_scores:
-                eff_score = sum(finite_scores) / len(finite_scores)
-                eff_mult = 2.0 ** (alpha_val * eff_score)
-            else:
-                eff_score = (sum(finite_scores) / len(finite_scores)) if finite_scores else math.nan
-                eff_mult = (sum(finite_mults) / len(finite_mults)) if finite_mults else math.nan
+            eff_score = (sum(finite_scores) / len(finite_scores)) if finite_scores else math.nan
+            eff_mult = (sum(finite_mults) / len(finite_mults)) if finite_mults else math.nan
 
             alt_synth = (
                 alt_tpm_val * (1.0 if math.isnan(eff_mult) else eff_mult)
@@ -1765,7 +1786,7 @@ def compute_peptide_abundance(
             if tpm_table is not None:
                 if explicit_g_tpm is not None:
                     bulk_tpm_sum += max(explicit_g_tpm, tot_tx_g)
-                    if explicit_g_tpm > 0.0 and tot_tx_g == 0.0:
+                    if explicit_g_tpm > 0.0 and tot_tx_g == 0.0 and not gene_has_unmeasured_tx.get(gene, False):
                         mismatched_genes.append(gene)
                 else:
                     bulk_tpm_sum += tot_tx_g
@@ -1802,8 +1823,8 @@ def compute_peptide_abundance(
                     f"gene_tpm={mismatched_gene_tpm:.3f} > 0 while matched transcript TPM == 0.0."
                 )
             flags.append("tx_release_mismatch")
-            used_fallback = release_mismatch_action == "fallback_gene_tpm"
-            if used_fallback and not has_unmeasured_tx_tpm:
+            used_fallback = (release_mismatch_action == "fallback_gene_tpm") and not has_unmeasured_tx_tpm
+            if used_fallback:
                 for gene in mismatched_genes:
                     assert gene_tpm is not None
                     fb_tpm = gene_tpm[gene]
@@ -1837,7 +1858,7 @@ def compute_peptide_abundance(
                     genes=tuple(mismatched_genes),
                     flag="tx_release_mismatch",
                     gene_tpm=mismatched_gene_tpm,
-                    coding_transcript_tpm=coding_tpm_sum if not used_fallback else 0.0,
+                    coding_transcript_tpm=0.0,
                     total_transcript_tpm=0.0,
                     used_gene_tpm_fallback=used_fallback,
                     details=(

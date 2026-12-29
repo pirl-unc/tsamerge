@@ -717,7 +717,7 @@ def export_multi_sample_bundle(
     )
 
     if create_zip:
-        zip_path = out.with_suffix(".zip")
+        zip_path = out.parent / f"{out.name}.zip"
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for p in sorted(out.rglob("*")):
                 if p.is_file():

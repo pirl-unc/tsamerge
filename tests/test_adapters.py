@@ -420,3 +420,101 @@ def test_topiary_min_gene_expression_filter_direct_and_manifest(tmp_path):
     m_recs, m_runs = load_runs_manifest(manifest, sample_id="COLO829", strict_provenance=True)
     assert [r.gene for r in m_recs] == ["SF3B1"]
     assert m_runs[0].metadata["min_gene_expression"] == "1.0"
+
+
+def test_scanneo2_and_exacto_and_vaxrank_and_lens_and_pvacseq_and_nextneopi_regressions(tmp_path):
+    """Regressions (#44): NaN thresholds, windowed pVACseq coords/per-variant RNA, zero-width del, Exacto TSV, Vaxrank trimmed indels, LENS dedup/placeholders, nextNEOpi Class II."""
+    from tsamerge.adapters import load_exacto_proteoform_tsv, load_scanneo2
+
+    # 1. ScanNeo2 NaN values must NOT bypass min_ao / min_tpm thresholds
+    sn_tsv = tmp_path / "scanneo.tsv"
+    sn_tsv.write_text(
+        "mt_epitope_seq\tgene_name\tsupporting\tTPM\tseqtype\n"
+        "AAAAKFFFF\tG1\tNaN\t10.0\trnaseq\n"
+        "CCCCVDDDD\tG2\t5\tNaN\trnaseq\n"
+        "EEEEWGGGG\tG3\t5\t10.0\trnaseq\n"
+    )
+    sn_recs = load_scanneo2(sn_tsv, min_ao=2.0, min_tpm=1.0)
+    assert [r.gene for r in sn_recs] == ["G3"]
+
+    # 2. Windowed pVACseq FASTA must not mis-index full-protein coords; per-variant RNA filter must distinguish variants on same transcript
+    pv_fa = tmp_path / "pv.fa"
+    pv_fa.write_text(
+        ">MT.1.KRAS.ENST00000256078.missense.28R/H\n"
+        "AAAAAAAAAAAAA" + "H" + "CCCCCCCCCCCCCCC\n"  # 29-aa window, H is at index 13 (not 27!)
+        ">MT.2.KRAS.ENST00000256078.missense.61Q/K\n"
+        "DDDDDDDDDDDDD" + "K" + "EEEEEEEEEEEEEEE\n"
+    )
+    pv_ep = tmp_path / "pv_epitopes.tsv"
+    pv_ep.write_text(
+        "Transcript\tGene Name\tChromosome\tStart\tReference\tVariant\tProtein Position\tAmino Acid Change\tTumor RNA Depth\tTumor RNA VAF\n"
+        "ENST00000256078.1\tKRAS\t12\t25245350\tC\tT\t28\tR/H\t20\t0.25\n"
+        "ENST00000256078.1\tKRAS\t12\t25227342\tG\tT\t61\tQ/K\t0\t0.0\n"
+    )
+    pv_recs = load_pvacseq_fasta(pv_fa, epitopes_tsv=pv_ep, min_rna_depth=5, min_rna_vaf=0.05)
+    assert len(pv_recs) == 1
+    assert pv_recs[0].protein_change == "p.R28H"
+    assert pv_recs[0].genomic_variant == "chr12:25245350:C>T"
+    assert pv_recs[0].somatic_intervals == ()
+
+    # 3. Isovar zero-width deletion does not leak pure-WT flanking peptides
+    iso_fa = tmp_path / "iso_del.fa"
+    iso_fa.write_text(">del1 gene=DELG effect=deletion\nAAAAAAAAAACCCCCCCCCC\n")
+    (tmp_path / "iso_del.tsv").write_text("protein_id\tgene\teffect\tmut_start0\tmut_end0\ndel1\tDELG\tdeletion\t10\t10\n")
+    iso_recs = load_isovar_fasta(iso_fa)
+    assert iso_recs[0].somatic_intervals == ((10, 10),)
+    m_del = merge_sources(iso_recs, sample_id="S1")
+    m_del.proteins[0].alignment = align_protein_to_wt(m_del.proteins[0], None)
+    del_peps = {p.peptide for p in extract_target_peptides(m_del.proteins, min_length=9, max_length=9)}
+    assert "AAAAAAAAA" not in del_peps and "CCCCCCCCC" not in del_peps
+    assert "AAAAAAAAC" in del_peps
+
+    # 4. Exacto TSV: fusion `::` preserved, germline-only skipped, OOB ignored, and "model"/"domains" in header not INFRAME_INDEL
+    ex_tsv = tmp_path / "exacto.tsv"
+    ex_tsv.write_text(
+        "proteoform_id\treference_gene_name\tamino_acid_sequence\tis_mutant_proteoform\tmutant_amino_acid_segments\tprotein_changes\n"
+        "1\tEIF3K--CYP39A1\tMAAAAASSSSSCCCCC\ttrue\t5:6:R1:S1/1:ENSP00000248342.3:p.Ser166::ENSP00000275016.2:p.Ala105\t\n"
+        "2\tGERM_ONLY\tMAAAAKSSSSSCCCCC\ttrue\t5:5:R2:G1/1:ENSP00000111111.1:p.Ala6Lys\tp.Ala6Lys\n"
+        "3\tOOB_G\tMAAAASSSSS\ttrue\t50:55:R3:S3/1:ENSP00000111111.1:p.Ala51Val\tp.Ala51Val\n"
+    )
+    ex_recs = load_exacto_proteoform_tsv(ex_tsv)
+    assert [r.gene for r in ex_recs] == ["EIF3K--CYP39A1", "OOB_G"]
+    assert ex_recs[0].antigen_class is AntigenClass.GENE_FUSION
+    assert ex_recs[1].somatic_intervals == ()
+
+    ex_fa = tmp_path / "exacto_model.fa"
+    ex_fa.write_text(">exacto|10 gene=TP53 transcript_model=1 domains=2 ENSP00000269305.4:p.Arg175His\nMAAAAHSSSSS\n")
+    ex_fa_recs = load_exacto_fasta(ex_fa)
+    assert ex_fa_recs[0].antigen_class is AntigenClass.MISSENSE_SNV
+
+    # 5. Vaxrank trimmed empty/'-' ref or alt indels classify as FRAMESHIFT and keep genomic_variant
+    vr_csv = tmp_path / "vaxrank.csv"
+    vr_csv.write_text(
+        "chr,pos,ref,alt,gene_name,variant_types,amino_acids\n"
+        "1,1000,CG,,G1,INDEL,MAAAAKSSSSS\n"
+        "2,2000,-,A,G2,INDEL,MCCCCVDDDDD\n"
+    )
+    vr_recs = load_vaxrank_csv(vr_csv)
+    assert [r.antigen_class for r in vr_recs] == [AntigenClass.FRAMESHIFT, AntigenClass.FRAMESHIFT]
+    assert vr_recs[0].genomic_variant == "chr1:1000:CG>-"
+    assert vr_recs[1].genomic_variant == "chr2:2000:->A"
+
+    # 6. LENS dedups by (cid, seq) and ignores '-' / '.' placeholders in virus_id / erv_orf_id
+    lens_tsv = tmp_path / "lens_edge.tsv"
+    lens_tsv.write_text(
+        "candidate_id\tpeptide\tpep_context\tantigen_source\tgene_name\tvirus_id\terv_orf_id\n"
+        "C1\tAAAAKFFFF\tAAAAKFFFF\tSNV\tTP53\t-\t.\n"
+        "C1\tCCCCVDDDD\tCCCCVDDDD\tSNV\tTP53\t-\t.\n"
+    )
+    lens_recs = load_lens_report(lens_tsv)
+    assert len(lens_recs) == 2
+    assert all(r.antigen_class is AntigenClass.MISSENSE_SNV for r in lens_recs)
+
+    # 7. nextNEOpi excludes MHC Class II FASTAs and .fastq files
+    nn_dir = tmp_path / "nextneopi_run" / "neoantigens" / "pvacseq"
+    nn_dir.mkdir(parents=True)
+    (nn_dir / "sample.MHC_I.fasta").write_text(">MT.1.TP53.ENST00000269305.missense.175R/H\nMAAAAHSSSSS\n")
+    (nn_dir / "sample.MHC_II.fasta").write_text(">MT.2.CLASS2.ENST00000269305.missense.10A/V\nMCCCCVDDDDD\n")
+    (nn_dir / "reads_pvacseq.fastq").write_text("@r1\nACGT\n+\nIIII\n")
+    nn_recs = load_nextneopi(tmp_path / "nextneopi_run")
+    assert [r.gene for r in nn_recs] == ["TP53"]

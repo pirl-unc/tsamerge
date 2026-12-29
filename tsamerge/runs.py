@@ -912,6 +912,13 @@ def isolate_merge_result(
         "peptides_after": len(kept_peps),
     }
 
+    kept_pep_seqs = {p.peptide for p in kept_peps}
+    kept_ab_audit = (
+        [a for a in result.abundance_audit if a.peptide in kept_pep_seqs]
+        if result.peptides
+        else list(result.abundance_audit)
+    )
+
     return _MergeResult(
         sample_id=result.sample_id,
         proteins=kept_prots,
@@ -924,6 +931,7 @@ def isolate_merge_result(
         excluded_germline_peptides=list(result.excluded_germline_peptides),
         excluded_no_passing_peptides=list(result.excluded_no_passing_peptides),
         allele_scores=kept_allele_scores,
+        abundance_audit=kept_ab_audit,
         runs=list(result.runs),
         metadata=meta,
     )
