@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 
 from .abundance import (
     ABUNDANCE_VOCABULARY_COLUMNS,
