@@ -107,8 +107,8 @@ All 245,535 Ensembl Release 115 proteins (160,811 unique sequences) were enumera
 
 - **1D. Is log2(1 + Supply) better than sqrt(Supply), power-law log-additive (1 + Supply)^gamma, Hill saturation, or additive z-scores?**
 
-![Figure 2. Experiment 1 (Discovery Only, unpublished NUT Carcinoma): step-by-step lift from OpenVax v1 baselines through score uncompression, multiplicative geometric mean vs. linear sums, and log2(1 + Supply) vs. sqrt(Supply), log-additive power laws, Hill saturation, and additive z-scores.](figures/fig01_discovery_transforms_combiners_coupling.png)
-*Figure 2. Experiment 1 (Discovery Only, unpublished NUT Carcinoma): step-by-step lift from OpenVax v1 baselines through score uncompression, multiplicative geometric mean vs. linear sums, and log2(1 + Supply) vs. sqrt(Supply), log-additive power laws, Hill saturation, and additive z-scores.*
+![Figure 2. Experiment 1 (Discovery Only, unpublished NUT Carcinoma): step-by-step lift from OpenVax v1 baselines through score uncompression, multiplicative geometric mean vs. linear sums, and log2(1 + Supply) (where Supply = peptide_tpm x exp(0.5 x ln_translation_efficiency_residual)) vs. sqrt(Supply), power-law (1 + Supply)^0.30, Hill saturation, and additive z-scores.](figures/fig01_discovery_transforms_combiners_coupling.png)
+*Figure 2. Experiment 1 (Discovery Only, unpublished NUT Carcinoma): step-by-step lift from OpenVax v1 baselines through score uncompression, multiplicative geometric mean vs. linear sums, and log2(1 + Supply) (where Supply = peptide_tpm x exp(0.5 x ln_translation_efficiency_residual)) vs. sqrt(Supply), power-law (1 + Supply)^0.30, Hill saturation, and additive z-scores.*
 
 **Table 4A (Discovery Only). Step-by-step uncompression across all four classical standalone predictors on NUT Carcinoma MS Bioworks (7.42M rows):**
 
