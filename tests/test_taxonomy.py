@@ -63,3 +63,12 @@ def test_alias_parsing_and_primary_class_priority():
     assert pick_primary_class([AntigenClass.MISSENSE_SNV, AntigenClass.GENE_FUSION]) is AntigenClass.GENE_FUSION
     with pytest.raises(ValueError, match="Unknown preset"):
         AntigenFilter.build(preset="nonexistent")
+
+
+def test_erv_parsing_requires_word_boundaries():
+    """Regression (#43): substrings like 'conserved' or 'observed' must not classify as ERV."""
+    assert parse_antigen_class("conserved_orf") is AntigenClass.NONCANONICAL_ORF
+    assert parse_antigen_class("observed_snv") is AntigenClass.MISSENSE_SNV
+    assert parse_antigen_class("ERV") is AntigenClass.ERV
+    assert parse_antigen_class("HERV-K") is AntigenClass.ERV
+    assert parse_antigen_class("endogenous retrovirus") is AntigenClass.ERV

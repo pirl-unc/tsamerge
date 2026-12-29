@@ -172,3 +172,77 @@ def test_cli_germline_mark_default_and_filter_mode(tmp_path: Path) -> None:
     assert "LATEKSRWS" in rows_f
     excl_rows = list(csv.DictReader((out_flt / "audit/S1_excluded_germline_self.tsv").open(), delimiter="\t"))
     assert any(r["peptide"] == "AAPRVAPAP" for r in excl_rows)
+
+
+def test_cis_phased_germline_and_somatic_does_not_poison_somatic_peptides(tmp_path: Path) -> None:
+    """Regression (#43): protein-level germline_variant_match must not falsely mark somatic cis-phased peptides."""
+    germ_vcf = tmp_path / "germ.vcf"
+    germ_vcf.write_text(
+        "##fileformat=VCFv4.2\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "chr1\t1000\trs1\tA\tG\t999\tPASS\tAF=0.5\n"
+    )
+    self_fa = tmp_path / "self.fa"
+    # Germline protein has ONLY the germline G at pos 1000 (not the somatic C>T)
+    self_fa.write_text(">norm_g\nMMMMMGGGGAAAAAVVVVV\n")
+    ctx = GermlineSelfContext.from_inputs(
+        germline_vcfs=[germ_vcf],
+        self_proteome_fastas=[self_fa],
+        translate_vcf_effects=False,
+    )
+    res = merge_sources(
+        [
+            SourceRecord(
+                "Isovar",
+                "cis1",
+                "MMMMMGGGGAKAAAVVVVV",  # K is somatic, absent from self_fa
+                "CISG",
+                AntigenClass.CIS_MNV_PHASED,
+                genomic_variant="chr1:1000:A>G;chr1:1006:C>T",
+                protein_change="p.A6G;p.A11K",
+            )
+        ],
+        sample_id="S1",
+    )
+    res.proteins[0].alignment = align_protein_to_wt(res.proteins[0], None)
+    peps = extract_target_peptides(res.proteins, min_length=9, max_length=9)
+    kept, excl = apply_germline_checks(res.proteins, peps, ctx, action="filter")
+    assert any(p.peptide == "GGGGAKAAA" for p in kept)
+    assert all(p.peptide != "GGGGAKAAA" for p in excl)
+
+
+def test_germline_vcf_suffix_first_indel_and_hgvs_matching(tmp_path: Path) -> None:
+    """Regression (#43): multi-allelic padded indels/SNVs trim suffix-first and match HGVS genomic_variant."""
+    germ_vcf = tmp_path / "multi.vcf"
+    germ_vcf.write_text(
+        "##fileformat=VCFv4.2\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "chr1\t100\t.\tATTTT\tATTT,A\t999\tPASS\t.\n"
+        "chr1\t200\t.\tATCG\tAGCG,A\t999\tPASS\t.\n"
+        "chr2\t197402055\t.\tG\tA\t999\tPASS\t.\n"
+    )
+    ctx = GermlineSelfContext.from_inputs(germline_vcfs=[germ_vcf], translate_vcf_effects=False)
+    # Left-aligned 1-bp deletion from ATTTT->ATTT: pos 101 T->"" and 1-base anchored 100 AT->A
+    assert ("1", 101, "T", "") in ctx.variant_keys
+    assert ("1", 100, "AT", "A") in ctx.variant_keys
+    # Multi-allelic padded SNV ATCG->AGCG: pos 201 T->G
+    assert ("1", 201, "T", "G") in ctx.variant_keys
+
+    # HGVS genomic_variant from Isovar/varcode matches germline VCF
+    res = merge_sources(
+        [
+            SourceRecord(
+                "Isovar",
+                "iso_hgvs",
+                "AAAAAALAEAATLYGGGG",
+                "SF3B1",
+                AntigenClass.MISSENSE_SNV,
+                genomic_variant="chr2 g.197402055G>A",
+            )
+        ],
+        sample_id="S1",
+    )
+    res.proteins[0].alignment = align_protein_to_wt(res.proteins[0], None)
+    peps = extract_target_peptides(res.proteins, min_length=9, max_length=9)
+    kept, _ = apply_germline_checks(res.proteins, peps, ctx, action="mark")
+    assert all(p.in_germline_self for p in kept)

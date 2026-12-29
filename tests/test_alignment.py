@@ -150,3 +150,127 @@ def test_fusion_donor_acceptor_and_cta_vs_viral_peptide_extraction():
     assert len(by_cls[AntigenClass.VIRAL]) > 0
     assert by_cls[AntigenClass.VIRAL][0].annotation.wt_peptide == "none_viral"
     assert by_cls[AntigenClass.VIRAL][0].annotation.peptide_wt_lower_mut_UPPER.isupper()
+
+
+def test_hw_cterm_overhang_snv_preserves_trailing_wt_residues():
+    """Regression (#43): HW-aligned windows with an SNV 1-4 aa before the C-terminus keep WT trailing chars."""
+    wt = "A" * 50 + "DEFGHIKLMNPQRSTVWYAC" + "K" * 80
+    mut_win = "DEFGHIKLMNPQRSTVWFAC"  # Y->F at 3 aa before C-term of window
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"WIN1": [("ENSP_WIN1", wt)]})
+    res = merge_sources(
+        [SourceRecord("Isovar", "i_win", mut_win, "WIN1", AntigenClass.MISSENSE_SNV, protein_change="p.Y68F")],
+        sample_id="S1",
+    )
+    p = res.proteins[0]
+    p.alignment = align_protein_to_wt(p, proteome)
+    ann = annotate_peptide("LMNPQRSTVWFAC", p, p.alignment)
+    assert ann is not None
+    assert ann.peptide_wt_lower_mut_UPPER == "lmnpqrstvwFac"
+    assert ann.n_mutant_residues == 1
+    assert ann.wt_peptide == "LMNPQRSTVWYAC"
+
+
+def test_repeated_peptide_annotation_and_aligned_owner_priority():
+    """Regression (#43): annotate_peptide selects somatic occurrence on repeats, and extract_target_peptides prefers aligned owners."""
+    # Repeat #1 is pure WT ("ACDEFGHIK"); repeat #2 has R->K producing "ACDEFGHIK"
+    wt = "MMMMMMMMMM" + "ACDEFGHIK" + "PPPPPPPPPP" + "ACDEFGHIR" + "SSSSSSSSSS"
+    mut = "MMMMMMMMMM" + "ACDEFGHIK" + "PPPPPPPPPP" + "ACDEFGHIK" + "SSSSSSSSSS"
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"REP1": [("ENSP_REP1", wt)]})
+    res = merge_sources(
+        [SourceRecord("Isovar", "i_rep", mut, "REP1", AntigenClass.MISSENSE_SNV)],
+        sample_id="S1",
+    )
+    p = res.proteins[0]
+    p.alignment = align_protein_to_wt(p, proteome)
+    peps = extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=9, wt_action="mark")
+    hit = next(r for r in peps if r.peptide == "ACDEFGHIK")
+    assert hit.annotation.protein_pos_1based == "30-38"
+    assert hit.annotation.peptide_wt_lower_mut_UPPER == "acdefghiK"
+    assert hit.annotation.n_mutant_residues == 1
+    assert hit.n_flank.endswith("PPPPPPPPPP")
+    assert hit.c_flank.startswith("SSSSSSSSSS")
+
+    # Aligned owner beats unaligned novel_orf owner when both contain the same peptide
+    wt_g = "MAGSVGLALCGQTLVVRGGSRFLATSIASSDDDSLKRLIKVEEEPPPQQRRLSTV"
+    mut_g = "MAGSVGLALCGQTLVVRGGSRFLAKSIASSDDDSLKRLIKVEEEPPPQQRRLSTV"
+    prot_g = ReferenceProteome.from_dict(wt_by_gene={"ALNG": [("ENSP_ALN", wt_g)]})
+    res2 = merge_sources(
+        [
+            SourceRecord("LENS", "unaligned_1", "GGSRFLAKSIASS", "UNKNOWN_G", AntigenClass.MISSENSE_SNV),
+            SourceRecord("Isovar", "aligned_1", mut_g, "ALNG", AntigenClass.MISSENSE_SNV),
+        ],
+        sample_id="S1",
+        collapse_substrings=False,
+    )
+    for pr in res2.proteins:
+        pr.alignment = align_protein_to_wt(pr, prot_g)
+    # Put unaligned protein first explicitly
+    ordered = sorted(res2.proteins, key=lambda x: 0 if x.alignment and x.alignment.mode == "novel_orf" else 1)
+    peps2 = extract_target_peptides(ordered, proteome=prot_g, min_length=9, max_length=9)
+    hit2 = next(r for r in peps2 if r.peptide == "SRFLAKSIA")
+    assert hit2.annotation.wt_peptide == "SRFLATSIA"
+    assert hit2.annotation.peptide_wt_lower_mut_UPPER == "srflaKsia"
+
+
+def test_same_length_frameshift_tail_enforces_anchor_filter():
+    """Regression (#43): equal-length WT+frameshift tail (ratio>=0.65) must not bypass >=6-aa anchor filtering."""
+    wt = "M" + "ACDEFGHIKLMNPQRSTVWY" * 3 + "ACDEFGHIKLMNPQRSTVWY"  # 81 aa (61 WT + 20 WT tail)
+    # Replace last 20 aa with equal-length frameshift tail having accidental single-letter matches (A, F, M)
+    tail_fs = "AQWWWFQWWWMQWWWWWWWW"  # shares A at 0, F at 5, M at 10
+    mut = wt[:61] + tail_fs
+    assert len(mut) == len(wt)
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"EQFS": [("ENSP00000123456", wt)]})
+    res = merge_sources(
+        [
+            SourceRecord(
+                "Exacto",
+                "ex_eqfs",
+                mut,
+                "EQFS",
+                AntigenClass.FRAMESHIFT,
+                event="ENSP00000123456.1:p.Ala62fsTer20",
+            )
+        ],
+        sample_id="S1",
+    )
+    p = res.proteins[0]
+    p.alignment = align_protein_to_wt(p, proteome)
+    ann = annotate_peptide("QWWWFQWWW", p, p.alignment)
+    assert ann is not None
+    assert ann.peptide_wt_lower_mut_UPPER == "QWWWFQWWW"
+    assert ann.n_mutant_residues == 9
+    assert ann.wt_peptide == "none_novel_tail"
+
+
+def test_fusion_preserves_donor_acceptor_orientation_and_short_windows():
+    """Regression (#43): explicit ENSPs never swap donor/acceptor orientation; short 18-aa fusion windows align."""
+    wt_donor = "M" + "QWEKRTYUIOPASDFGHJKL" + "ZZZZZZZZZZ"
+    wt_acceptor = "M" + "XXXXXXXXXX" + "VBNMCVBNMKLJHGFDSAQW"
+    # Short internal 18-aa fusion window: 9 aa from donor + 9 aa from acceptor
+    short_fus = "UIOPASDFG" + "VBNMCVBNM"
+    proteome = ReferenceProteome.from_dict(
+        wt_by_gene={
+            "EIF3K": [("ENSP00000111111", wt_donor)],
+            "CYP39A1": [("ENSP00000222222", wt_acceptor)],
+        }
+    )
+    res = merge_sources(
+        [
+            SourceRecord(
+                "Exacto",
+                "ex_fus",
+                short_fus,
+                "EIF3K--CYP39A1",
+                AntigenClass.GENE_FUSION,
+                event="ENSP00000111111:p.G17::ENSP00000222222:p.V12",
+            )
+        ],
+        sample_id="S1",
+    )
+    p = res.proteins[0]
+    p.alignment = align_protein_to_wt(p, proteome)
+    assert p.alignment.mode == "fusion"
+    assert p.alignment.wt_reference_id == "EIF3K--CYP39A1"
+    ann = annotate_peptide("ASDFGVBNM", p, p.alignment)
+    assert ann is not None
+    assert ann.peptide_wt_lower_mut_UPPER == "asdfg|vbnm"

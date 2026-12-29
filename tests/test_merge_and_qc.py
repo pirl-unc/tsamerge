@@ -198,3 +198,138 @@ def test_zero_width_junction_and_cta_targetable_intervals():
     res_c.proteins[0].alignment = align_protein_to_wt(res_c.proteins[0], None)
     c_peps = {p.peptide for p in extract_target_peptides(res_c.proteins, min_length=9, max_length=9)}
     assert len(c_peps) == 26 - 9 + 1
+
+
+def test_locus_regex_ignores_protein_coords_and_words_in_event():
+    """Regression (#43): Exacto/pVACseq protein coords in event must not break substring collapse against genomic coords."""
+    full_seq = "MRDPGAAAPLSSLGLCALVLVDMRRFSYSERPIIFLSGCYFMVAVAHVAGFLLEDRAVCVERFS"
+    lens_window = "LVDMRRFSYSERPIIFLSGCYFM"
+    res = merge_sources(
+        [
+            SourceRecord(
+                "Exacto",
+                "exacto|1",
+                full_seq,
+                "FZD7",
+                AntigenClass.MISSENSE_SNV,
+                event="FZD7 284:284:ENSP00000286201.1:p.Pro285Ser:36922",
+                protein_change="p.P285S",
+            ),
+            SourceRecord(
+                "pVACseq",
+                "pvac:MT.380.FZD7",
+                full_seq,
+                "FZD7",
+                AntigenClass.MISSENSE_SNV,
+                event="MT.380.FZD7 FZD7:missense:285P/S",
+                protein_change="p.P285S",
+            ),
+            SourceRecord(
+                "LENS",
+                "lens:CAND_1",
+                lens_window,
+                "FZD7",
+                AntigenClass.MISSENSE_SNV,
+                genomic_variant="chr2:202035500:C>T",
+            ),
+        ],
+        sample_id="COLO829",
+    )
+    assert len(res.proteins) == 1
+    assert res.proteins[0].pipelines == ("Exacto", "pVACseq", "LENS")
+
+
+def test_substring_somatic_interval_never_drops_other_mutations_on_unintervaled_exact_protein():
+    """Regression (#43): a collapsed substring window's somatic_intervals must not drop distant mutations on a full-length exact protein."""
+    from tsamerge.alignment import ReferenceProteome, align_protein_to_wt
+    from tsamerge.peptides import extract_target_peptides
+
+    wt = "AAAAAAAAAA" + "CCCCPCCCC" + "GGGGGGGGGGGGGGGGGG" + "DDDDADDDD" + "TTTTTTTTTT"
+    mut = "AAAAAAAAAA" + "CCCCKCCCC" + "GGGGGGGGGGGGGGGGGG" + "DDDDVDDDD" + "TTTTTTTTTT"
+    vax_window = "AAAAACCCCKCCCCGGGGGG"  # mutation K at local index 9
+    proteome = ReferenceProteome.from_dict(wt_by_gene={"DUAL": [("ENSP1", wt)]})
+    res = merge_sources(
+        [
+            SourceRecord("Exacto", "ex1", mut, "DUAL", AntigenClass.MISSENSE_SNV, protein_change="p.P15K;p.A42V"),
+            SourceRecord("Vaxrank", "vx1", vax_window, "DUAL", AntigenClass.MISSENSE_SNV, protein_change="p.P15K", somatic_intervals=((9, 10),)),
+        ],
+        sample_id="S1",
+    )
+    assert len(res.proteins) == 1
+    assert res.proteins[0].somatic_intervals == ()
+    res.proteins[0].alignment = align_protein_to_wt(res.proteins[0], proteome)
+    peps = extract_target_peptides(res.proteins, proteome=proteome, min_length=9, max_length=9)
+    by_seq = {p.peptide: p for p in peps}
+    assert "CCCCKCCCC" in by_seq
+    assert "DDDDVDDDD" in by_seq
+    assert by_seq["CCCCKCCCC"].pipelines == ("Exacto", "Vaxrank")
+    assert by_seq["DDDDVDDDD"].pipelines == ("Exacto",)
+
+
+def test_collapse_alt_isoforms_never_assigns_non_containing_protein_id():
+    """Regression (#43): collapsing a pVACseq isoform spanning two anchors never credits a non-containing anchor onto a peptide."""
+    from tsamerge.alignment import align_protein_to_wt
+    from tsamerge.merge import collapse_alt_isoforms
+    from tsamerge.peptides import extract_target_peptides
+
+    a1_seq = "MMMMMAAAAKFFFFQQQQQ"
+    a2_seq = "NNNNNCCCCVDDDDHHHHH"
+    iso_seq = "MMMMMAAAAKFFFFRRRRRCCCCVDDDDHHHHH"
+    res = merge_sources(
+        [
+            SourceRecord("Isovar", "iso1", a1_seq, "G1", AntigenClass.MISSENSE_SNV, somatic_intervals=((9, 10),)),
+            SourceRecord("Isovar", "iso2", a2_seq, "G1", AntigenClass.MISSENSE_SNV, somatic_intervals=((9, 10),)),
+            SourceRecord("pVACseq", "pv1", iso_seq, "G1", AntigenClass.MISSENSE_SNV, somatic_intervals=((9, 10), (23, 24))),
+        ],
+        sample_id="S1",
+        collapse_substrings=False,
+    )
+    for p in res.proteins:
+        p.alignment = align_protein_to_wt(p, None)
+    peps = extract_target_peptides(res.proteins, min_length=9, max_length=9)
+    collapse_alt_isoforms(res, peps)
+    prot_by_id = {p.seq_id: p for p in res.proteins}
+    for pr in peps:
+        for cid in pr.canonical_protein_ids:
+            assert cid in prot_by_id
+            assert pr.peptide in prot_by_id[cid].sequence
+
+
+def test_unphased_single_snv_respects_locus_proximity():
+    """Regression (#43): distant independent SNVs in a gene with a CIS_MNV_PHASED event are not flagged."""
+    recs = [
+        SourceRecord(
+            "Isovar",
+            "iso_phased",
+            "MAAAAAPPPPEFFKGIRRLWKARFYGGGG",
+            "TP53",
+            AntigenClass.CIS_MNV_PHASED,
+            genomic_variant="chr17:7675088:C>T;chr17:7675089:C>T",
+            protein_change="p.R175H",
+        ),
+        # Proximal unphased SNV at same codon -> flagged!
+        SourceRecord(
+            "pVACseq",
+            "pv_prox",
+            "MAAAAAPPPPEFFKGIRRSWKARFYGGGG",
+            "TP53",
+            AntigenClass.MISSENSE_SNV,
+            genomic_variant="chr17:7675088:C>T",
+            protein_change="p.R175C",
+        ),
+        # Distant unrelated SNV 1000 bp away in TP53 -> NOT flagged!
+        SourceRecord(
+            "pVACseq",
+            "pv_dist",
+            "MKKKKKWWWWQLLLYTRRSWKARFYDDDD",
+            "TP53",
+            AntigenClass.MISSENSE_SNV,
+            genomic_variant="chr17:7673802:C>T",
+            protein_change="p.R273H",
+        ),
+    ]
+    res = merge_sources(recs, sample_id="S1", collapse_substrings=False)
+    flag_artifacts(res.proteins)
+    by_pc = {p.protein_change: p for p in res.proteins}
+    assert "unphased_single_snv" in by_pc["p.R175C"].flags
+    assert "unphased_single_snv" not in by_pc["p.R273H"].flags

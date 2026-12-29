@@ -168,7 +168,7 @@ def _best_wt_match(
         if len(wt) == mlen:
             diffs = sum(1 for a, b in zip(wt, mut_seq) if a != b)
             ratio = (mlen - diffs) / mlen
-            if ratio >= 0.65:
+            if diffs <= 3:
                 return ensp, wt, ratio, []
         mode = "HW" if len(wt) > mlen + 40 else "NW"
         ident, ops = edlib_align_opcodes(wt, mut_seq, mode=mode)
@@ -196,10 +196,8 @@ def _best_wt_match(
     for ensp, wt in candidates:
         if len(wt) == mlen:
             diffs = sum(1 for a, b in zip(wt, mut_seq) if a != b)
-            ratio = (mlen - diffs) / mlen
-            if ratio > best[2]:
-                best = (ensp, wt, ratio, [])
             if diffs <= 3:
+                ratio = (mlen - diffs) / mlen
                 return ensp, wt, ratio, []
 
     for ensp, wt in sorted(candidates, key=lambda x: abs(len(x[1]) - mlen))[:15]:
@@ -228,14 +226,24 @@ def _align_fusion(
     if pair is None:
         return None
 
+    explicit_ensps = list(dict.fromkeys(re.findall(r"(ENSP\d+)", raw_events)))
+    min_side = 8 if len(mut_seq) < 30 else 10
     best = None
     for d_gene, a_gene in [(pair[0], pair[1]), (pair[1], pair[0])]:
-        d_seqs = [s for _, s in proteome.wt_by_gene.get(d_gene, ())]
-        a_seqs = [s for _, s in proteome.wt_by_gene.get(a_gene, ())]
-        for ensp in re.findall(r"(ENSP\d+)", raw_events):
-            if ensp in proteome.wt_by_protein_id:
-                d_seqs.append(proteome.wt_by_protein_id[ensp])
-                a_seqs.append(proteome.wt_by_protein_id[ensp])
+        d_entries = proteome.wt_by_gene.get(d_gene, ())
+        a_entries = proteome.wt_by_gene.get(a_gene, ())
+        d_seqs = [s for _, s in d_entries]
+        a_seqs = [s for _, s in a_entries]
+        d_ids = {pid for pid, _ in d_entries}
+        a_ids = {pid for pid, _ in a_entries}
+        for ensp in explicit_ensps:
+            seq_e = proteome.wt_by_protein_id.get(ensp)
+            if not seq_e:
+                continue
+            if (ensp in d_ids or (not d_seqs and ensp not in a_ids)) and seq_e not in d_seqs:
+                d_seqs.append(seq_e)
+            if (ensp in a_ids or (not a_seqs and ensp not in d_ids)) and seq_e not in a_seqs:
+                a_seqs.append(seq_e)
 
         best_d = (0, 0)
         for ds in d_seqs:
@@ -245,38 +253,50 @@ def _align_fusion(
                 pref += 1
             if pref > best_d[0]:
                 best_d = (pref, pref)
-            if pref < 10 and 15 <= len(mut_seq) <= 120:
-                idx = ds.find(mut_seq[:12])
-                if idx != -1:
-                    k = 0
-                    while idx + k < len(ds) and k < len(mut_seq) and ds[idx + k] == mut_seq[k]:
-                        k += 1
-                    if k > best_d[0]:
-                        best_d = (k, k)
-        if best_d[0] < 10:
+            if pref < min_side and len(mut_seq) >= 15:
+                for seed_len in (12, 8):
+                    if len(mut_seq) < seed_len:
+                        continue
+                    idx = ds.find(mut_seq[:seed_len])
+                    if idx != -1:
+                        k = 0
+                        while idx + k < len(ds) and k < len(mut_seq) and ds[idx + k] == mut_seq[k]:
+                            k += 1
+                        if k > best_d[0]:
+                            best_d = (k, k)
+                        if k >= seed_len:
+                            break
+        if best_d[0] < min_side:
             continue
         d_end = best_d[1]
         best_a = (0, len(mut_seq), len(mut_seq))
         rem = mut_seq[d_end:]
-        if len(rem) >= 10:
+        if len(rem) >= min_side:
             for aseq in a_seqs:
-                if len(rem) >= 12:
-                    idx2 = aseq.find(rem[:12])
+                for seed_len in (12, 8):
+                    if len(rem) < seed_len:
+                        continue
+                    idx2 = aseq.find(rem[:seed_len])
                     if idx2 != -1:
                         k = 0
                         while idx2 + k < len(aseq) and k < len(rem) and aseq[idx2 + k] == rem[k]:
                             k += 1
                         if k > best_a[0]:
                             best_a = (k, d_end, d_end + k)
-                seed = rem[-12:] if len(rem) >= 12 else rem
-                idx = aseq.rfind(seed)
-                if idx != -1:
-                    end_a = idx + len(seed)
-                    k = 0
-                    while k < len(rem) and end_a - 1 - k >= 0 and aseq[end_a - 1 - k] == rem[len(rem) - 1 - k]:
-                        k += 1
-                    if k > best_a[0]:
-                        best_a = (k, len(mut_seq) - k, len(mut_seq))
+                        if k >= seed_len:
+                            break
+                for seed_len in (12, 8):
+                    seed = rem[-seed_len:] if len(rem) >= seed_len else rem
+                    idx = aseq.rfind(seed)
+                    if idx != -1:
+                        end_a = idx + len(seed)
+                        k = 0
+                        while k < len(rem) and end_a - 1 - k >= 0 and aseq[end_a - 1 - k] == rem[len(rem) - 1 - k]:
+                            k += 1
+                        if k > best_a[0]:
+                            best_a = (k, len(mut_seq) - k, len(mut_seq))
+                        if k >= len(seed):
+                            break
         score = best_d[0] + best_a[0]
         if best is None or score > best[0]:
             best = (score, d_gene, a_gene, d_end, best_a[1], best_a[2], best_a[0])
@@ -291,7 +311,7 @@ def _align_fusion(
         is_mut[i] = False
         wt_char[i] = mut_seq[i]
     fusion_junctions: dict[int, str] = {}
-    if a_len >= 10 and a_start >= d_end:
+    if a_len >= min_side and a_start >= d_end:
         for i in range(a_start, min(a_end, n)):
             is_mut[i] = False
             wt_char[i] = mut_seq[i]
@@ -300,9 +320,9 @@ def _align_fusion(
         fusion_junctions[d_end] = f"{d_gene}|frameshift({a_gene})"
 
     span = f"{d_end}|{d_end+1}(fusion:{d_gene}--{a_gene})"
-    if a_len >= 10 and a_end < n:
+    if a_len >= min_side and a_end < n:
         span += f",{a_end+1}-{n}(tail)"
-    elif a_len < 10:
+    elif a_len < min_side:
         span = f"{d_end+1}-{n}(fusion_tail:{d_gene}--{a_gene})"
 
     return ResidueAlignment(
@@ -469,7 +489,23 @@ def align_protein_to_wt(
     _, last_i2, _, last_j2 = anchors[-1]
     rem_mut = n - last_j2
     rem_wt = len(wt_seq) - last_i2
-    if 0 < rem_mut <= max_bridge_gap and rem_mut == rem_wt:
+    used_hw = len(wt_seq) > n + 40
+    can_bridge_cterm = (
+        0 < rem_mut <= max_bridge_gap
+        and (
+            rem_mut == rem_wt
+            or (
+                used_hw
+                and rem_wt >= rem_mut
+                and acls is not AntigenClass.FRAMESHIFT
+                and (
+                    rem_mut == 1
+                    or any(wt_seq[last_i2 + k] == mut_seq[last_j2 + k] for k in range(rem_mut))
+                )
+            )
+        )
+    )
+    if can_bridge_cterm:
         for k in range(rem_mut):
             w = wt_seq[last_i2 + k]
             m = mut_seq[last_j2 + k]
@@ -505,12 +541,47 @@ def annotate_peptide(
     peptide: str,
     protein: CanonicalProtein,
     alignment: ResidueAlignment,
+    *,
+    start: int | None = None,
 ) -> PeptideAnnotation | None:
-    """Locate ``peptide`` in ``protein`` and emit ``peptide_wt_lower_mut_UPPER`` + WT diff."""
-    start = protein.sequence.find(peptide)
-    if start == -1:
-        return None
+    """Locate ``peptide`` in ``protein`` and emit ``peptide_wt_lower_mut_UPPER`` + WT diff.
+
+    When ``start`` is omitted and ``peptide`` appears multiple times inside
+    ``protein.sequence``, prefers an occurrence overlapping
+    ``protein.somatic_intervals`` and/or carrying aligned mutant residues or
+    junctions rather than arbitrarily picking the first (possibly wild-type)
+    repeat.
+    """
     length = len(peptide)
+    if start is not None:
+        if start < 0 or not protein.sequence.startswith(peptide, start):
+            return None
+    else:
+        starts: list[int] = []
+        pos = protein.sequence.find(peptide)
+        while pos != -1:
+            starts.append(pos)
+            pos = protein.sequence.find(peptide, pos + 1)
+        if not starts:
+            return None
+        if len(starts) == 1 or alignment.mode in ("viral", "erv", "cta_self", "novel_orf"):
+            start = starts[0]
+        else:
+            def _occ_rank(s0: int) -> tuple[int, int, int]:
+                e0 = s0 + length
+                in_som = (
+                    any(s0 < iv_e and e0 > iv_s for iv_s, iv_e in protein.somatic_intervals)
+                    if protein.somatic_intervals
+                    else False
+                )
+                has_mut = (
+                    any(alignment.is_mut[s0:e0])
+                    or any(s0 < p < e0 for p in alignment.del_before)
+                    or any(s0 < p < e0 for p in alignment.fusion_junctions)
+                )
+                return (0 if in_som else 1, 0 if has_mut else 1, s0)
+
+            start = min(starts, key=_occ_rank)
     end = start + length
 
     if alignment.mode == "viral":

@@ -8,6 +8,7 @@ and fine-grained antigen classes (e.g. ``missense_snv``, ``cis_mnv_phased``,
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
@@ -190,10 +191,10 @@ def parse_antigen_class(raw: str | AntigenClass) -> AntigenClass:
         return _ALIASES[cleaned]
     if "fusion" in cleaned or "chimeric" in cleaned:
         return AntigenClass.GENE_FUSION
+    if re.search(r"(?:^|[^a-z])(?:h?erv[a-z0-9-]*|retro(?:virus|viral|element|transposon)[a-z0-9-]*)(?:[^a-z]|$)", cleaned):
+        return AntigenClass.ERV
     if "viral" in cleaned or "virus" in cleaned:
         return AntigenClass.VIRAL
-    if "erv" in cleaned or "herv" in cleaned or "retro" in cleaned:
-        return AntigenClass.ERV
     if "cta" in cleaned or "cancer-testis" in cleaned or "cancer_testis" in cleaned:
         return AntigenClass.CTA_ALT_ISOFORM if "isoform" in cleaned or "alt" in cleaned else AntigenClass.CTA
     if "mito" in cleaned or "chrm" in cleaned or cleaned.startswith("mt-"):

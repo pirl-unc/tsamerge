@@ -237,6 +237,7 @@ def extract_target_peptides(
 
     prot_list = [p for p in proteins if include_flagged or p.is_clean]
     raw_by_pep: dict[str, list[CanonicalProtein]] = defaultdict(list)
+    raw_occurrences: dict[str, list[tuple[CanonicalProtein, int]]] = defaultdict(list)
 
     for prot in prot_list:
         aln = prot.alignment
@@ -274,6 +275,7 @@ def extract_target_peptides(
                     continue
                 if prot not in raw_by_pep[pep]:
                     raw_by_pep[pep].append(prot)
+                raw_occurrences[pep].append((prot, s0))
 
     # Subtract canonical WT hits ONLY for peptides whose classes require WT subtraction
     to_check_wt = [
@@ -291,36 +293,38 @@ def extract_target_peptides(
         else set()
     )
 
+    mode_priority = {"aligned": 0, "fusion": 0, "cta_self": 1, "viral": 1, "erv": 1, "novel_orf": 2}
     records: list[PeptideRecord] = []
     for pep in sorted(raw_by_pep.keys()):
         is_wt_hit = pep in wt_hits
         if is_wt_hit and wt_action == "filter" and excluded_wt_out is None:
             continue
         owners = raw_by_pep[pep]
-        primary = owners[0]
+        occs = raw_occurrences[pep]
+        # Prefer a WT-aligned / fusion owner over an unaligned novel_orf owner
+        primary = min(
+            owners,
+            key=lambda o: mode_priority.get(o.alignment.mode if o.alignment is not None else "novel_orf", 2),
+        )
         assert primary.alignment is not None
-        ann = annotate_peptide(pep, primary, primary.alignment)
+        primary_start = next((pos for o, pos in occs if o is primary), None)
+        ann = annotate_peptide(pep, primary, primary.alignment, start=primary_start)
         assert ann is not None
 
         n_flank = ""
         c_flank = ""
         if flank_length > 0:
             best_score = (-1, -1)
-            for owner in owners:
-                pos = owner.sequence.find(pep)
-                while pos >= 0:
-                    nf = owner.sequence[max(0, pos - flank_length):pos]
-                    cf = owner.sequence[pos + len(pep):pos + len(pep) + flank_length]
-                    # Prefer fullest symmetric flank context (total aa, then min side length)
-                    score = (len(nf) + len(cf), min(len(nf), len(cf)))
-                    if score > best_score:
-                        best_score = score
-                        n_flank, c_flank = nf, cf
-                        if len(nf) == flank_length and len(cf) == flank_length:
-                            break
-                    pos = owner.sequence.find(pep, pos + 1)
-                if best_score == (2 * flank_length, flank_length):
-                    break
+            for owner, pos in occs:
+                nf = owner.sequence[max(0, pos - flank_length):pos]
+                cf = owner.sequence[pos + len(pep):pos + len(pep) + flank_length]
+                # Prefer fullest symmetric flank context (total aa, then min side length)
+                score = (len(nf) + len(cf), min(len(nf), len(cf)))
+                if score > best_score:
+                    best_score = score
+                    n_flank, c_flank = nf, cf
+                    if len(nf) == flank_length and len(cf) == flank_length:
+                        break
 
         # Attribute peptide-level runs and mutation metadata strictly to
         # SourceRecord members whose sequence (and somatic intervals, if declared)

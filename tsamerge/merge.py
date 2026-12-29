@@ -15,7 +15,14 @@ PIPELINE_ORDER = {"Exacto": 0, "Isovar": 1, "pVACseq": 2, "LENS": 3}
 DEFAULT_MIN_SEQUENCE_LENGTH = 8
 DEFAULT_MIN_SUBSTRING_LENGTH = 15
 
-_LOCUS_RE = re.compile(r"(?:chr)?([0-9XYM][0-9A-Za-z_]*)(?::|\s+g\.)(\d+)", re.IGNORECASE)
+_LOCUS_GV_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:chr)?(1\d|2[0-2]|[1-9]|X|Y|MT?|GL\d+\.\d+|KI\d+\.\d+)(?::|\s+g\.)(\d+)(?!\d)",
+    re.IGNORECASE,
+)
+_LOCUS_EVENT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:chr(1\d|2[0-2]|[1-9]|X|Y|MT?|GL\d+\.\d+|KI\d+\.\d+)(?::|\s+g\.)(\d+)|(1\d|2[0-2]|[1-9]|X|Y|MT?)\s+g\.(\d+))",
+    re.IGNORECASE,
+)
 _PREMATURE_STOP_PC_RE = re.compile(r"p\.[A-Za-z*]+\d+(?:\*|Ter)(?:\b|$)")
 _PREMATURE_STOP_EV_RE = re.compile(r"\b(?:stop_gained|prematurestop|nonsense)\b", re.IGNORECASE)
 _PLACEHOLDER_GENE_RE = re.compile(
@@ -27,14 +34,19 @@ _PLACEHOLDER_GENE_RE = re.compile(
 def _extract_loci(records: Iterable[SourceRecord]) -> set[tuple[str, int]]:
     loci: set[tuple[str, int]] = set()
     for rec in records:
-        for text in (rec.genomic_variant, rec.event):
-            if not text:
-                continue
-            for m in _LOCUS_RE.finditer(text):
+        if rec.genomic_variant:
+            for m in _LOCUS_GV_RE.finditer(rec.genomic_variant):
                 contig = m.group(1).upper()
                 if contig == "MT":
                     contig = "M"
                 loci.add((contig, int(m.group(2))))
+        if rec.event:
+            for m in _LOCUS_EVENT_RE.finditer(rec.event):
+                contig = (m.group(1) or m.group(3)).upper()
+                pos_s = m.group(2) or m.group(4)
+                if contig == "MT":
+                    contig = "M"
+                loci.add((contig, int(pos_s)))
     return loci
 
 
@@ -308,21 +320,24 @@ def merge_sources(
         mut_sum, gv_str, pc_str, raw_events = _summarize_mutations(all_members)
 
         # Lift explicit targetable/somatic intervals from exact and collapsed substring members.
-        # For non-mutant classes (CTA / viral / ERV), do not let a shorter substring window
-        # restrict a full-length canonical protein whose exact members have no sub-interval.
+        # Only lift substring intervals when every exact member also carries explicit
+        # somatic_intervals; otherwise a single short window around mutation A would
+        # silently restrict an un-intervaled full-length protein and drop mutation B
+        # or downstream frameshift tail peptides.
         lifted_intervals: list[tuple[int, int]] = []
         for rec in exact_members:
             lifted_intervals.extend(rec.somatic_intervals)
-        lift_sub_intervals = acls.is_mutant or (
-            bool(exact_members) and all(bool(rec.somatic_intervals) for rec in exact_members)
+        lift_sub_intervals = bool(exact_members) and all(
+            bool(rec.somatic_intervals) for rec in exact_members
         )
         if lift_sub_intervals:
             for rec in sub_members:
                 if rec.somatic_intervals:
                     off = seq.find(rec.sequence)
-                    if off >= 0:
+                    while off >= 0:
                         for s0, e0 in rec.somatic_intervals:
                             lifted_intervals.append((off + s0, off + e0))
+                        off = seq.find(rec.sequence, off + 1)
         somatic_intervals = tuple(sorted(set(lifted_intervals)))
 
         proteins.append(
@@ -473,7 +488,12 @@ def collapse_alt_isoforms(
         if c_peps and c_peps.issubset(covered_peps):
             best_anchor = max(
                 (a for a in anchors if a.is_clean and (peps_by_prot.get(a.seq_id, set()) & c_peps)),
-                key=lambda a: (len(peps_by_prot.get(a.seq_id, set()) & c_peps), a.length_aa, a.seq_id),
+                key=lambda a: (
+                    1 if c_peps.issubset(peps_by_prot.get(a.seq_id, set())) else 0,
+                    len(peps_by_prot.get(a.seq_id, set()) & c_peps),
+                    a.length_aa,
+                    a.seq_id,
+                ),
                 default=None,
             )
             if best_anchor is not None:
@@ -507,7 +527,12 @@ def collapse_alt_isoforms(
         if l_peps:
             best_dst = max(
                 (k for k in kept_set if k.is_clean and (peps_by_prot.get(k.seq_id, set()) & l_peps)),
-                key=lambda k: (len(peps_by_prot.get(k.seq_id, set()) & l_peps), k.length_aa, k.seq_id),
+                key=lambda k: (
+                    1 if l_peps.issubset(peps_by_prot.get(k.seq_id, set())) else 0,
+                    len(peps_by_prot.get(k.seq_id, set()) & l_peps),
+                    k.length_aa,
+                    k.seq_id,
+                ),
                 default=None,
             )
             if best_dst is not None:
@@ -542,12 +567,32 @@ def collapse_alt_isoforms(
     result.provenance = updated_prov
 
     # Rewrite peptide canonical_protein_ids and pipeline support (strictly
-    # verifying that each attributed member sequence contains pr.peptide)
+    # verifying that every kept protein ID contains pr.peptide and every
+    # attributed member sequence supports pr.peptide)
     for pr in peptides:
-        new_cids = tuple(dict.fromkeys(reassigned.get(cid, cid) for cid in pr.canonical_protein_ids))
-        pr.canonical_protein_ids = new_cids
         extra_pipes: list[str] = []
-        for cid in new_cids:
+        valid_cids: list[str] = []
+        for orig_cid in pr.canonical_protein_ids:
+            if orig_cid in reassigned:
+                src_prot = by_id.get(orig_cid)
+                if src_prot is not None:
+                    src_members = src_prot.exact_members + src_prot.collapsed_substrings + src_prot.collapsed_alt_isoforms
+                    if src_members:
+                        extra_pipes.extend(m.pipeline for m in src_members if member_supports_peptide(m, pr.peptide))
+                    else:
+                        extra_pipes.extend(src_prot.pipelines)
+                dst_cid = reassigned[orig_cid]
+                dst_prot = by_id.get(dst_cid)
+                if dst_prot is not None and pr.peptide in dst_prot.sequence and dst_cid not in valid_cids:
+                    valid_cids.append(dst_cid)
+            else:
+                if orig_cid not in valid_cids:
+                    valid_cids.append(orig_cid)
+        if not valid_cids:
+            # Safety fallback if an unaligned edge case lacked another kept owner
+            valid_cids = list(dict.fromkeys(reassigned.get(cid, cid) for cid in pr.canonical_protein_ids))
+        pr.canonical_protein_ids = tuple(valid_cids)
+        for cid in valid_cids:
             prot = by_id.get(cid)
             if prot is None:
                 continue

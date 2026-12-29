@@ -558,3 +558,30 @@ def test_aligned_frameshift_novel_tail_is_confirmed_mutant(tmp_path: Path) -> No
     )
     assert not wt_hit.confirmed_mutant
     assert wt_hit.records[0].qc_status == "wt_proteome_match"
+
+
+def test_protein_group_sibling_without_peptide_does_not_poison_confirmed_mutant() -> None:
+    """Regression (#43): non-containing sibling proteins in PG.ProteinAccessions must not downgrade confirmed hits."""
+    c1 = SubmittedCandidate("C1", "AAAAKFFFFGGGG", "aaaaKffffgggg", genes="G1", antigen_class="Missense SNV")
+    c2 = SubmittedCandidate("C2", "YYYYYFFFFGGGG", "yyyyYffffgggg", genes="G1", antigen_class="Missense SNV")
+    det = MSDetectionRow("_AAAAKFFFF_", "AAAAKFFFF", ("C1", "C2"), organisms=("Custom",))
+    res = verify_ms_detections([det], [c1, c2])
+    assert len(res.confirmed_mutant) == 1
+    assert res.records[0].qc_status == "confirmed_mutant_subpeptide"
+    assert res.records[0].detected_wt_lower_mut_UPPER == "aaaaKffff"
+
+
+def test_description_column_excluded_and_uniprot_accession_unwrapped(tmp_path: Path) -> None:
+    """Regression (#43): Description column is not treated as an intensity column, and sp|ACC|ENTRY matches epitope_id."""
+    ms_tsv = tmp_path / "diann.tsv"
+    ms_tsv.write_text(
+        "Peptide\tProtein.Ids\tDescription\tOrganism\tSample_1\n"
+        "AAAAKFFFF\tsp|COLO829_G1_0001|G1_pA5K\tCustom mutant\tCustom\t1234.5\n"
+    )
+    dets, int_cols = load_ms_detections(ms_tsv)
+    assert int_cols == ("Sample_1",)
+    cand = SubmittedCandidate("COLO829_G1_0001", "AAAAKFFFFGGGG", "aaaaKffffgggg", genes="G1")
+    res = verify_ms_detections(dets, [cand])
+    assert len(res.confirmed_mutant) == 1
+    assert res.records[0].qc_status == "confirmed_mutant_subpeptide"
+    assert res.records[0].matched_candidate_ids == ("COLO829_G1_0001",)

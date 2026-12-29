@@ -45,6 +45,10 @@ STRUCTURAL_ANTIGEN_CLASSES = frozenset({
 _GENOMIC_VAR_RE = re.compile(
     r"(?:chr)?([0-9A-Za-z_.-]+):(\d+)(?:-(\d+))?(?::([ACGTNacgtn-]+)>([ACGTNacgtn-]+))?"
 )
+_HGVS_GENOMIC_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:chr)?(1\d|2[0-2]|[1-9]|X|Y|MT?|GL\d+\.\d+|KI\d+\.\d+)\s+g\.(\d+)(?:_(\d+))?(?:([ACGTNacgtn]+)>([ACGTNacgtn]+)|del([ACGTNacgtn]*)|ins([ACGTNacgtn]+))?",
+    re.IGNORECASE,
+)
 _BND_MATE_RE = re.compile(r"[\[\]](?:chr)?([^:\[\]]+):(\d+)[\[\]]")
 
 
@@ -181,6 +185,12 @@ class GermlineSelfContext:
                 cleaned = seq.strip().upper().rstrip("*")
                 if cleaned:
                     ctx.self_sequences.append((hdr.split()[0], cleaned))
+            if (
+                ensembl_release is not None
+                and ctx.structural_variants
+                and any(not sv.genes for sv in ctx.structural_variants)
+            ):
+                enrich_structural_variant_genes(ctx, ensembl_release=ensembl_release)
         elif translate_vcf_effects and all_vcfs and ensembl_release is not None:
             n_before = len(ctx.self_sequences)
             _translate_vcfs_with_varcode(
@@ -267,16 +277,25 @@ def _parse_vcf_keys_and_svs(
                     ref_u, alt_u = ref.upper(), alt.upper()
                     label = f"germline_vcf:{vcf_path.name}:chr{contig}:{pos}:{ref_u}>{alt_u}"
                     ctx.variant_keys[(contig, pos, ref_u, alt_u)] = label
-                    # Also index minimal trimmed indel coords (matches varcode/Topiary Variant repr)
-                    if len(ref_u) != len(alt_u) and ref_u and alt_u:
+                    # Trim common suffix FIRST, then prefix (matching varcode / bcftools norm)
+                    # for both indels and multi-allelic padded SNVs/MNVs.
+                    if ref_u != alt_u and ref_u and alt_u:
+                        r_trim, a_trim = ref_u, alt_u
+                        while r_trim and a_trim and r_trim[-1] == a_trim[-1]:
+                            r_trim, a_trim = r_trim[:-1], a_trim[:-1]
                         n_pre = 0
-                        while n_pre < len(ref_u) and n_pre < len(alt_u) and ref_u[n_pre] == alt_u[n_pre]:
+                        while n_pre < len(r_trim) and n_pre < len(a_trim) and r_trim[n_pre] == a_trim[n_pre]:
                             n_pre += 1
-                        r_t, a_t = ref_u[n_pre:], alt_u[n_pre:]
-                        while r_t and a_t and r_t[-1] == a_t[-1]:
-                            r_t, a_t = r_t[:-1], a_t[:-1]
-                        t_pos = pos + max(0, n_pre - 1) if not r_t else pos + n_pre
+                        r_t, a_t = r_trim[n_pre:], a_trim[n_pre:]
+                        t_pos = pos + n_pre
                         ctx.variant_keys.setdefault((contig, t_pos, r_t, a_t), label)
+                        if not r_t and n_pre >= 1:
+                            # Insertion convention: 1-based anchor position before inserted bases
+                            ctx.variant_keys.setdefault((contig, pos + n_pre - 1, "", a_t), label)
+                        if n_pre >= 1 and (not r_t or not a_t):
+                            # Minimal 1-base left-anchored VCF indel representation
+                            anchor = ref_u[n_pre - 1]
+                            ctx.variant_keys.setdefault((contig, pos + n_pre - 1, anchor + r_t, anchor + a_t), label)
 
 
 def _prefilter_vcf_to_cds(
@@ -441,19 +460,102 @@ def _translate_vcfs_with_varcode(
         ctx.structural_variants = updated_svs
 
 
+def enrich_structural_variant_genes(
+    ctx: GermlineSelfContext,
+    *,
+    ensembl_release: int,
+) -> None:
+    """Populate missing ``GermlineSV.genes`` via ``pyensembl`` (used when FASTA cache skips varcode)."""
+    try:
+        EnsemblRelease = importlib.import_module("pyensembl").EnsemblRelease
+    except ImportError:
+        return
+    try:
+        genome = EnsemblRelease(ensembl_release)
+        if getattr(genome, "db", None) is None:
+            return
+    except Exception:
+        return
+
+    updated: list[GermlineSV] = []
+    for sv in ctx.structural_variants:
+        if sv.genes:
+            updated.append(sv)
+            continue
+        found_genes: set[str] = set()
+        for contig, s_pos, e_pos in (
+            (sv.chrom, sv.start, sv.end),
+            *(([(sv.mate_chrom, sv.mate_pos, sv.mate_pos)] if sv.mate_chrom and sv.mate_pos is not None else [])),
+        ):
+            try:
+                gnames = genome.gene_names_at_locus(contig=contig, position=s_pos, end=e_pos)
+            except Exception:
+                gnames = []
+            for gn in gnames or ():
+                if gn:
+                    found_genes.add(str(gn))
+        if found_genes:
+            updated.append(
+                GermlineSV(
+                    sv_id=sv.sv_id,
+                    sv_type=sv.sv_type,
+                    chrom=sv.chrom,
+                    start=sv.start,
+                    end=sv.end,
+                    mate_chrom=sv.mate_chrom,
+                    mate_pos=sv.mate_pos,
+                    genes=tuple(sorted(found_genes)),
+                )
+            )
+        else:
+            updated.append(sv)
+    ctx.structural_variants = updated
+
+
 def _extract_genomic_loci(text: str) -> list[tuple[str, int, str, str]]:
-    """Parse ``chr1:12345:A>G`` or ``chr1:12345-12400`` tokens into ``(contig, pos, ref, alt)``."""
+    """Parse ``chr1:12345:A>G``, ``chr1:12345-12400``, and HGVS ``chr2 g.197402055G>A`` tokens."""
     out: list[tuple[str, int, str, str]] = []
     if not text or text == "not_reported":
         return out
+    seen: set[tuple[str, int, str, str]] = set()
     for m in _GENOMIC_VAR_RE.finditer(text):
         contig = _norm_contig(m.group(1))
         pos = int(m.group(2))
+        end_s = m.group(3)
         ref_raw = (m.group(4) or "").upper()
         alt_raw = (m.group(5) or "").upper()
         ref = "" if ref_raw == "-" else ref_raw
         alt = "" if alt_raw == "-" else alt_raw
-        out.append((contig, pos, ref, alt))
+        key = (contig, pos, ref, alt)
+        if key not in seen:
+            seen.add(key)
+            out.append(key)
+        if end_s and not (ref or alt):
+            end_key = (contig, int(end_s), "", "")
+            if end_key not in seen:
+                seen.add(end_key)
+                out.append(end_key)
+    for m in _HGVS_GENOMIC_RE.finditer(text):
+        contig = _norm_contig(m.group(1))
+        pos = int(m.group(2))
+        end_s = m.group(3)
+        if m.group(4) and m.group(5):
+            ref, alt = m.group(4).upper(), m.group(5).upper()
+        elif m.group(6) is not None:
+            ref, alt = m.group(6).upper(), ""
+        elif m.group(7) is not None:
+            ref, alt = "", m.group(7).upper()
+        else:
+            ref, alt = "", ""
+        key = (contig, pos, ref, alt)
+        if key not in seen:
+            seen.add(key)
+            out.append(key)
+        if end_s and not (ref or alt):
+            end_key = (contig, int(end_s), "", "")
+            if end_key not in seen:
+                seen.add(end_key)
+                out.append(end_key)
     return out
 
 
@@ -550,6 +652,7 @@ def apply_germline_checks(
     for pr in peptides:
         owner_gflags: list[str] = []
         owner_sv_flags: list[str] = []
+        owner_allele_loci: list[tuple[str, int, str, str]] = []
         for cid in pr.canonical_protein_ids:
             owner = prot_by_id.get(cid)
             if owner is not None:
@@ -558,13 +661,28 @@ def apply_germline_checks(
                         owner_gflags.append(gf)
                     if gf.startswith("germline_sv_overlap:") and gf not in owner_sv_flags:
                         owner_sv_flags.append(gf)
+                for txt in [owner.genomic_variant] + [
+                    m.genomic_variant for m in owner.exact_members + owner.collapsed_substrings
+                ]:
+                    for loc in _extract_genomic_loci(txt):
+                        if (loc[2] or loc[3]) and loc not in owner_allele_loci:
+                            owner_allele_loci.append(loc)
 
         in_self = pr.peptide in hit_peps
         sources = list(hit_sources.get(pr.peptide, ()))
-        for gf in owner_gflags:
-            if gf.startswith("germline_variant_match:") and gf not in sources:
-                sources.append(gf)
+        if pr.antigen_class.subtract_canonical_wt_peptides:
+            pep_loci = [loc for loc in _extract_genomic_loci(pr.genomic_variant) if loc[2] or loc[3]]
+            if not pep_loci and pr.antigen_class is not AntigenClass.CIS_MNV_PHASED and len(owner_allele_loci) == 1:
+                pep_loci = owner_allele_loci
+            # Only infer germline-self from coordinate match when every locus supporting
+            # this peptide is a known germline variant (never poison cis-phased or
+            # multi-variant proteins carrying an unlinked somatic mutation).
+            if pep_loci and all(loc in germline_ctx.variant_keys for loc in pep_loci):
                 in_self = True
+                for loc in pep_loci:
+                    gf = f"germline_variant_match:{germline_ctx.variant_keys[loc]}"
+                    if gf not in sources:
+                        sources.append(gf)
 
         pr.in_germline_self = in_self
         pr.germline_self_sources = tuple(sources)
