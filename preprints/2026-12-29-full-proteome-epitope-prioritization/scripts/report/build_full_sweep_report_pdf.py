@@ -138,7 +138,7 @@ def make_styles() -> dict[str, ParagraphStyle]:
     }
 
 
-def make_figure(img_name: str, caption: str, st: dict, max_w: float = 6.84 * inch, max_h: float = 6.6 * inch) -> KeepTogether:
+def make_figure(img_name: str, caption: str, st: dict, max_w: float = 6.84 * inch, max_h: float = 8.2 * inch) -> KeepTogether:
     p = PNG_DIR / img_name
     with PILImage.open(p) as im:
         iw, ih = im.size
@@ -266,7 +266,7 @@ def main() -> None:
             add_md(f"> {p}")
         add_md("")
 
-    def add_fig_both(img_name: str, caption: str, max_h: float = 6.6 * inch) -> None:
+    def add_fig_both(img_name: str, caption: str, max_h: float = 8.2 * inch) -> None:
         story.append(make_figure(img_name, caption, st, max_h=max_h))
         add_md(f"![{caption}](figures/{img_name})\n*{caption}*\n")
 
@@ -410,7 +410,7 @@ def main() -> None:
     add_fig_both(
         "fig00_full_proteome_leakage_audit.png",
         "Figure 1. Experiment 0 leakage audit: matched within-(gene, peptide length) pure sequence AUROC across all 11.0M full-proteome rows (zero RNA). Every modern eluted-ligand predictor scores higher on completely unpublished NUT Carcinoma MS Bioworks than on COLO829 & HCC1395.",
-        max_h=5.2 * inch,
+        max_h=8.2 * inch,
     )
 
     lk_headers = ["Pure Sequence Model (Zero RNA)", "NUT Carcinoma MS Bioworks (4 Lines)", "NUT Carcinoma Biognosys (3 Lines)", "COLO829 & HCC1395 Biognosys", "Delta (COLO/HCC - MS Bioworks)"]
@@ -438,8 +438,8 @@ def main() -> None:
 
     add_fig_both(
         "fig01_discovery_transforms_combiners_coupling.png",
-        "Figure 2. Experiment 1 (Discovery Only, unpublished NUT Carcinoma): step-by-step lift from OpenVax v1 baselines through score uncompression, multiplicative geometric mean vs. linear sums, and log2(1 + Supply) vs. sqrt(Supply), log-additive power laws, Hill saturation, and additive z-scores.",
-        max_h=6.5 * inch,
+        "Figure 2. Experiment 1 (Discovery Only, unpublished NUT Carcinoma): step-by-step lift from OpenVax v1 baselines through score uncompression, multiplicative geometric mean vs. linear sums, and log2(1 + Supply) (where Supply = peptide_tpm x exp(0.5 x ln_translation_efficiency_residual)) vs. sqrt(Supply), power-law (1 + Supply)^0.30, Hill saturation, and additive z-scores.",
+        max_h=8.2 * inch,
     )
 
     # Table 4A: Step-by-step uncompression on all 4 standalone baselines (Discovery NUT Carcinoma MS Bioworks!)
@@ -507,12 +507,12 @@ def main() -> None:
     add_fig_both(
         "fig02_discovery_rna_vs_te_netmhcpan_ba.png",
         "Figure 3. Experiment 2A (Discovery Only): RNA vs. orfdata SimpleTE v3 vs. RiboNN on fixed in-vitro NetMHCpan 4.2 BA across NUT Carcinoma MS Bioworks and NUT Carcinoma CTAs & NUTM1.",
-        max_h=6.0 * inch,
+        max_h=8.2 * inch,
     )
     add_fig_both(
         "fig03_discovery_rna_vs_te_mhcflurry_pres.png",
         "Figure 4. Experiment 2B (Discovery Only): RNA vs. orfdata SimpleTE v3 vs. RiboNN on fixed MHCflurry 2.5.45 Flanked across NUT Carcinoma MS Bioworks and NUT Carcinoma CTAs & NUTM1.",
-        max_h=6.0 * inch,
+        max_h=8.2 * inch,
     )
 
     anchor_specs = [
@@ -566,12 +566,12 @@ def main() -> None:
     add_fig_both(
         "fig04_discovery_proc_on_flankblind.png",
         "Figure 5. Experiment 3A (Discovery Only): top antigen processing predictors added to fixed flank-blind MHCPrime x RNA on NUT Carcinoma MS Bioworks and Discovery Composite (all 13 predictors in Table 6).",
-        max_h=6.2 * inch,
+        max_h=8.2 * inch,
     )
     add_fig_both(
         "fig05_discovery_proc_on_ensemble.png",
         "Figure 6. Experiment 3B (Discovery Only): top antigen processing predictors added to fixed flanked MHCflurry (50%) x MHCPrime (50%) x RNA on NUT Carcinoma (all 13 predictors in Table 6).",
-        max_h=6.2 * inch,
+        max_h=8.2 * inch,
     )
 
     p3_headers = ["Antigen Processing Predictor (beta tuned on NUT Carcinoma)", "On NetMHCpan BA x RNA<br/>(Composite / MS Bioworks)", "On MHCPrime x RNA<br/>(Composite / MS Bioworks)", "On Flanked Ensemble x RNA<br/>(Composite / MS Bioworks / Biognosys)"]
@@ -618,17 +618,17 @@ def main() -> None:
     add_fig_both(
         "fig06_discovery_pmhc_factorial.png",
         "Figure 7. Experiment 4A (Discovery Only): all 9 universal pMHC models across pMHC Only, +RNA, +RNA + Pepsickle N+C (teal markers), and +RNA + MHCflurry 15-aa Processing on NUT Carcinoma Discovery Composite (7.42M rows).",
-        max_h=6.6 * inch,
+        max_h=8.2 * inch,
     )
     add_fig_both(
         "fig08_discovery_pairwise_synergy.png",
         "Figure 8. Experiment 4B (Discovery Only): complete 9 x 9 pairwise pMHC synergy matrix on NUT Carcinoma Discovery Composite (50/50 geometric mean x RNA). Red border marks the #1 overall pair.",
-        max_h=6.4 * inch,
+        max_h=8.2 * inch,
     )
     add_fig_both(
         "fig09_discovery_greedy_trajectory.png",
         "Figure 9. Experiment 4C (Discovery Only): greedy forward selection trajectory strictly optimizing NUT Carcinoma Discovery Composite across all three tracks (COLO829 & HCC1395 still locked).",
-        max_h=5.2 * inch,
+        max_h=8.2 * inch,
     )
 
     t_open = d["exp6_greedy_tracks"]["open_source"]["trace"]
@@ -648,7 +648,7 @@ def main() -> None:
     add_fig_both(
         "fig11_cysteine_safety_audit.png",
         "Figure 10. Experiment 5 Cysteine safety audit (conditioned strictly on NetMHCpan 4.2 BA <= 0.50%). Explicit 50/50 BA rescue on Cysteine peptides triples top-5% Cysteine selection to 0.72x without the over-boosting seen with max(Core, BA) (1.75x).",
-        max_h=5.6 * inch,
+        max_h=8.2 * inch,
     )
 
     # ==================================================================
@@ -666,12 +666,12 @@ def main() -> None:
     add_fig_both(
         "fig12_blind_validation_full_and_ctas.png",
         "Figure 11. Final Blind Validation Vault (Stage 2A Full Proteome & Stage 2B 487 CTAs on held-out COLO829 & HCC1395): 14 pre-registered frozen rules evaluated zero-shot against published pipeline baselines.",
-        max_h=7.2 * inch,
+        max_h=8.2 * inch,
     )
     add_fig_both(
         "fig13_blind_validation_somatic.png",
         "Figure 12. Final Blind Validation Vault (Stage 2C, all 1,362 SEQC2 somatic mutations on held-out COLO829 & HCC1395): mutation-level AUPRC and Top-5/10/20 neoantigen recovery across all 14 pre-registered rules.",
-        max_h=6.8 * inch,
+        max_h=8.2 * inch,
     )
 
     v_headers = ["Pre-Registered Frozen Rule (Evaluated Once on Held-Out Vault)", "Full 2-Line<br/>(COLO829 / HCC1395)", "Full<br/>P@500", "Blind 487<br/>CTAs", "Blind 1,362 Somatic<br/>(Top 5/10/20)", "Cys 1% / 5%"]
@@ -712,7 +712,7 @@ def main() -> None:
     add_fig_both(
         "fig14_mechanistic_cascade_waterfall.png",
         "Figure 13. Experiment 6A: piece-by-piece mechanistic dogma chains (from 100% zero-MS biochemical Chain 0 through Epitope-Proteasome Chain 1 and Flanked-Processing Chain 2) contrasted directly against monolithic MS-trained models on held-out COLO829 & HCC1395 Top-500 precision (P@500), AUPRC, and targeted PRM rho.",
-        max_h=6.8 * inch,
+        max_h=8.2 * inch,
     )
 
     # Table 10A: Exact Model & Scaling Comparisons Stage by Stage
@@ -766,13 +766,13 @@ def main() -> None:
     add_fig_both(
         "fig16_per_allele_stability_audit.png",
         "Figure 14. Experiment 6C: per-allele AUPRC change from adding same-allele NetMHCstabpan 1.0 stability across all 20 HLA alleles. Physical half-life saturation t1/2/(t1/2 + 1.0 h) lifts major HLA-A/B alleles cleanly while minimizing damage on untrained HLA-C (orange labels), motivating HLA-A/B-gated stability.",
-        max_h=6.8 * inch,
+        max_h=8.2 * inch,
     )
 
     add_fig_both(
         "fig15_mechanistic_factorized_deconvolution.png",
         "Figure 15. Experiment 6B: held-out blind Top-500 precision P@500 vs. Cysteine top-5% fairness across piece-by-piece mechanistic chains and monolithic MS models. Pure zero-MS Chain 0 hits 57.6% P@500 at 1.12x Cysteine parity; Chain 2 reaches 69.2% P@500 with zero MS-EL pMHC model; toggling Step 5 MS Bias ON/OFF cleanly trades untargeted MS fit for unbiased presentation.",
-        max_h=5.5 * inch,
+        max_h=8.2 * inch,
     )
 
     # Table 10B: Complete Piece-by-Piece Dogma Chains vs Monolithic MS Models
