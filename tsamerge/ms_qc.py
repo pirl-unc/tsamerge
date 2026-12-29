@@ -66,6 +66,7 @@ _METADATA_COL_NAMES = frozenset({
     "protein names",
     "protein description",
     "protein descriptions",
+    "description",
     "organism",
     "organisms",
     "peptide id",
@@ -416,10 +417,11 @@ def load_ms_detections(
     if intensity_columns is not None:
         int_cols = [(col, header.index(col)) for col in intensity_columns if col in header]
     else:
+        meta_idxs = {i for i in (pep_idx, acc_idx, gene_idx, org_idx, desc_idx) if i is not None}
         int_cols = [
             (col, idx)
             for idx, col in enumerate(header)
-            if col and col.lower() not in _METADATA_COL_NAMES
+            if col and idx not in meta_idxs and col.lower() not in _METADATA_COL_NAMES
         ]
 
     detections: list[MSDetectionRow] = []
@@ -526,12 +528,25 @@ def load_submitted_candidates(paths: Sequence[str | Path]) -> list[SubmittedCand
     return candidates
 
 
+def accession_lookup_keys(accession: str) -> tuple[str, ...]:
+    """Return raw and UniProt-unwrapped accession lookup keys (e.g. ``sp|<acc>|<entry>`` -> ``<acc>``)."""
+    acc = accession.strip()
+    if not acc:
+        return ()
+    parts = acc.split("|")
+    if len(parts) >= 2 and parts[0].lower() in ("sp", "tr", "custom") and parts[1].strip():
+        inner = parts[1].strip()
+        if inner != acc:
+            return (acc, inner)
+    return (acc,)
+
+
 def _is_custom_ms_row(
     row: MSDetectionRow,
     candidate_ids: set[str],
     reference_organisms: frozenset[str],
 ) -> bool:
-    if any(acc in candidate_ids for acc in row.accessions):
+    if any(key in candidate_ids for acc in row.accessions for key in accession_lookup_keys(acc)):
         return True
     if row.organisms:
         if any(org.lower() not in reference_organisms for org in row.organisms):
@@ -623,8 +638,15 @@ def verify_ms_detections(
         if in_wt_proteome:
             flags.append("matches_wt_proteome")
 
-        # Match mapped accessions first; fall back to exact sequence lookup
-        mapped_cands = [c for acc in dict.fromkeys(row.accessions) for c in by_id.get(acc, [])]
+        # Match mapped accessions first (including UniProt sp|ACC|ENTRY forms); fall back to exact sequence
+        mapped_cands: list[SubmittedCandidate] = []
+        seen_cand_objs: set[int] = set()
+        for acc in dict.fromkeys(row.accessions):
+            for key in accession_lookup_keys(acc):
+                for c in by_id.get(key, ()):
+                    if id(c) not in seen_cand_objs:
+                        seen_cand_objs.add(id(c))
+                        mapped_cands.append(c)
         if not mapped_cands and bare in by_seq:
             mapped_cands = list(by_seq[bare])
 
@@ -659,13 +681,20 @@ def verify_ms_detections(
             )
             continue
 
-        # Check every submitted parent before selecting a representative for
+        # Protein groups (e.g. Spectronaut PG.ProteinAccessions) often include sibling
+        # isoforms that do not contain `bare`. When at least one mapped parent actually
+        # contains `bare`, evaluate those containing parents rather than letting unrelated
+        # protein-group siblings poison `unknown_ids` into `ambiguous_mapping`.
+        containing_cands = [c for c in mapped_cands if bare in c.sequence]
+        eval_cands = containing_cands if containing_cands else mapped_cands
+
+        # Check every evaluated parent before selecting a representative for
         # display. An exact match must not hide a WT slice in a longer parent.
         matches: list[tuple[SubmittedCandidate, tuple[str, int, bool] | None]] = []
         spanning_ids: list[str] = []
         wt_ids: list[str] = []
         unknown_ids: list[str] = []
-        for cand in mapped_cands:
+        for cand in eval_cands:
             if cand.annotation_issue:
                 flags.append(cand.annotation_issue)
                 sl = None
@@ -716,7 +745,7 @@ def verify_ms_detections(
             qc_status = "wt_proteome_match"
         elif spans_any_mut:
             qc_status = "confirmed_mutant_exact" if is_exact else "confirmed_mutant_subpeptide"
-        elif all(c.annotation_issue == "non_mutant_antigen_group" for c in mapped_cands):
+        elif all(c.annotation_issue == "non_mutant_antigen_group" for c in eval_cands):
             qc_status = "non_mutant_target"
         else:
             # Parent lacked a collinear WT alignment or wt_lower_mut_UPPER annotation
