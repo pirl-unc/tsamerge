@@ -180,6 +180,21 @@ kept, excluded, raw_scores = score_and_filter_peptides(
 )
 ```
 
+## Unified GCS Experiment Archive (`tsamerge experiments`)
+
+To keep experiments out of ad-hoc scratch buckets, `tsamerge` publishes timestamped runs to one canonical Google Cloud Storage bucket (`gs://tsamerge-experiments-us-east1` by default, or `TSAMERGE_EXPERIMENTS_BUCKET`), writes an `EXPERIMENT.yaml` provenance header inside each run folder (`YYYY-MM-DD-HHhMMmSSs-<slug>/`), verifies byte-for-byte parity, and regenerates root `INDEX.yaml`, `MANIFEST.tsv`, and `README.md`:
+
+```bash
+# Publish directly at the end of a merge or verify-ms run
+tsamerge merge ... --output-dir COLO829_bundle --publish-gcs --experiment-name colo829-tsamerge
+
+# Publish any local experiment directory, list runs, pull a run, or rebuild INDEX.yaml from live GCS
+tsamerge experiments publish ./COLO829_bundle --name colo829-tsamerge --sample-id COLO829 --note "Run summary"
+tsamerge experiments list
+tsamerge experiments pull 2026-12-29-17h26m39s-full-proteome-epitope-prioritization ./local_copy
+tsamerge experiments reindex
+```
+
 ## Technical Reports & Preprints
 
 - [2026-12-29 Full-Proteome MHC Class I Epitope Prioritization Study](preprints/2026-12-29-full-proteome-epitope-prioritization/README.md): Frozen point-in-time preprint snapshot (`tsamerge 0.7.3`), 29-page PDF & Markdown report, 15 print-native 300 DPI figures, benchmark result JSONs, Modal whole-proteome scoring scripts, and Modal cost estimates across 11.0 million full-proteome peptides, 487 CTAs, 40 targeted PRM measurements, and 1,362 somatic mutations.

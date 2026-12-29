@@ -41,6 +41,15 @@ from .adapters import (
     read_fasta,
 )
 from .alignment import ReferenceProteome, align_protein_to_wt
+from .experiments import (
+    DEFAULT_EXPERIMENTS_BUCKET,
+    DEFAULT_EXPERIMENTS_REGION,
+    format_experiments_table,
+    list_experiments,
+    publish_experiment,
+    pull_experiment,
+    reindex_experiments_bucket,
+)
 from .export import _fmt_score_value, export_bundle
 from .germline import GermlineSelfContext, apply_germline_checks
 from .merge import collapse_alt_isoforms, merge_sources
@@ -421,6 +430,25 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Fail immediately on manifest-vs-file header provenance conflicts or post-merge provenance invariant violations",
     )
+    pub_m = m.add_argument_group("GCS experiment archive publishing")
+    pub_m.add_argument(
+        "--publish-gcs",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="GS_BUCKET",
+        help=f"Publish the exported bundle to a UTC-timestamped folder in GCS and refresh INDEX.yaml (default bucket: {DEFAULT_EXPERIMENTS_BUCKET} or TSAMERGE_EXPERIMENTS_BUCKET)",
+    )
+    pub_m.add_argument(
+        "--experiment-name",
+        default=None,
+        help="Slug suffix for --publish-gcs folder naming (default: <sample-id>-tsamerge)",
+    )
+    pub_m.add_argument(
+        "--experiment-note",
+        default="",
+        help="Short note stored in EXPERIMENT.yaml and INDEX.yaml when --publish-gcs is set",
+    )
 
     s = sub.add_parser("score", help="Rescore a standalone peptide FASTA/TSV/list with NetMHCpan and/or MHCflurry")
     s.add_argument("--peptides", required=True, help="Input peptides file (.fasta/.fa, .tsv with 'peptide' column, or 1 peptide/line)")
@@ -464,6 +492,25 @@ def make_parser() -> argparse.ArgumentParser:
         "--exact-il",
         action="store_true",
         help="Require exact I vs L distinction during WT checking (default: I/L-indistinguishable for MS proteomics)",
+    )
+    pub_v = v.add_argument_group("GCS experiment archive publishing")
+    pub_v.add_argument(
+        "--publish-gcs",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="GS_BUCKET",
+        help=f"Publish the verification report directory to a UTC-timestamped folder in GCS and refresh INDEX.yaml (default bucket: {DEFAULT_EXPERIMENTS_BUCKET} or TSAMERGE_EXPERIMENTS_BUCKET)",
+    )
+    pub_v.add_argument(
+        "--experiment-name",
+        default=None,
+        help="Slug suffix for --publish-gcs folder naming (default: ms-verification)",
+    )
+    pub_v.add_argument(
+        "--experiment-note",
+        default="",
+        help="Short note stored in EXPERIMENT.yaml and INDEX.yaml when --publish-gcs is set",
     )
 
     iso = sub.add_parser(
@@ -514,6 +561,67 @@ def make_parser() -> argparse.ArgumentParser:
     cmp_r.add_argument("--pipelines-col", default="pipelines", help="Column holding comma-separated run IDs (default: pipelines)")
     cmp_r.add_argument("--output-dir", default=None, help="Optional directory for summary, pairwise matrix, combinations TSVs, and JSON")
     cmp_r.add_argument("--json", default=None, help="Optional JSON output path")
+
+    exp = sub.add_parser(
+        "experiments",
+        help="List, publish, pull, and reindex timestamped tsamerge experiments in Google Cloud Storage",
+    )
+    exp_sub = exp.add_subparsers(dest="experiments_command", required=True)
+
+    exp_ls = exp_sub.add_parser("list", help="List indexed experiments and shared caches in the GCS bucket")
+    exp_ls.add_argument(
+        "--bucket",
+        default=None,
+        help=f"GCS experiments bucket URI (default: TSAMERGE_EXPERIMENTS_BUCKET or {DEFAULT_EXPERIMENTS_BUCKET})",
+    )
+    exp_ls.add_argument("--live", action="store_true", help="Scan live GCS prefixes instead of reading cached INDEX.yaml")
+
+    exp_pub = exp_sub.add_parser(
+        "publish",
+        help="Publish a local experiment directory to a UTC-timestamped GCS folder and refresh INDEX.yaml",
+    )
+    exp_pub.add_argument("local_dir", help="Local directory containing experiment artifacts to publish")
+    exp_pub.add_argument("--name", default=None, help="Experiment slug label (default: directory basename)")
+    exp_pub.add_argument("--sample-id", default="", help="Optional sample identifier recorded in EXPERIMENT.yaml")
+    exp_pub.add_argument("--note", default="", help="Human-readable summary recorded in EXPERIMENT.yaml and INDEX.yaml")
+    exp_pub.add_argument(
+        "--bucket",
+        default=None,
+        help=f"Destination GCS bucket URI (default: TSAMERGE_EXPERIMENTS_BUCKET or {DEFAULT_EXPERIMENTS_BUCKET})",
+    )
+    exp_pub.add_argument(
+        "--shared-dependency",
+        action="append",
+        default=[],
+        help="Optional shared GCS URI depended on by this experiment (repeatable)",
+    )
+    exp_pub.add_argument("--no-reindex", action="store_true", help="Skip refreshing INDEX.yaml, MANIFEST.tsv, and README.md")
+    exp_pub.add_argument("--allow-overwrite", action="store_true", help="Allow overwriting an existing GCS experiment folder")
+    exp_pub.add_argument("--dry-run", action="store_true", help="Print planned folder and byte counts without uploading")
+
+    exp_re = exp_sub.add_parser(
+        "reindex",
+        help="Rebuild INDEX.yaml, MANIFEST.tsv, and README.md from live GCS bucket contents",
+    )
+    exp_re.add_argument(
+        "--bucket",
+        default=None,
+        help=f"Target GCS bucket URI (default: TSAMERGE_EXPERIMENTS_BUCKET or {DEFAULT_EXPERIMENTS_BUCKET})",
+    )
+    exp_re.add_argument("--region", default=DEFAULT_EXPERIMENTS_REGION, help=f"Bucket region recorded in INDEX.yaml (default: {DEFAULT_EXPERIMENTS_REGION})")
+    exp_re.add_argument("--dry-run", action="store_true", help="Print rebuilt summary without uploading index files")
+
+    exp_pull = exp_sub.add_parser(
+        "pull",
+        help="Download an archived experiment folder or shared cache prefix to a local directory",
+    )
+    exp_pull.add_argument("folder", help="Experiment folder name or shared/<asset> prefix")
+    exp_pull.add_argument("dest_dir", help="Local destination directory")
+    exp_pull.add_argument(
+        "--bucket",
+        default=None,
+        help=f"Source GCS bucket URI (default: TSAMERGE_EXPERIMENTS_BUCKET or {DEFAULT_EXPERIMENTS_BUCKET})",
+    )
     return parser
 
 
@@ -870,6 +978,17 @@ def _cmd_merge(args: argparse.Namespace) -> int:
         f"{len(result.excluded_no_passing_peptides)} zero-peptide, "
         f"{len(result.peptides)} peptides) -> {out}"
     )
+    if getattr(args, "publish_gcs", None) is not None:
+        exp_name = args.experiment_name or f"{args.sample_id}-tsamerge"
+        published = publish_experiment(
+            out,
+            name=exp_name,
+            sample_id=args.sample_id,
+            note=args.experiment_note or f"{args.sample_id} tsamerge merge bundle ({len(result.clean_proteins)} clean proteins, {len(result.peptides)} peptides)",
+            bucket=args.publish_gcs or None,
+            command="tsamerge merge",
+        )
+        print(f"Published experiment ({published.objects} objects, {published.size_mib:.2f} MiB) -> {published.uri}")
     return 0
 
 
@@ -1002,6 +1121,17 @@ def _cmd_verify_ms(args: argparse.Namespace) -> int:
         f"({summary['confirmed_mutant_unique_peptides']} unique peptides), "
         f"{summary['excluded_artifact_rows']} excluded artifacts -> {out}"
     )
+    if getattr(args, "publish_gcs", None) is not None:
+        exp_name = args.experiment_name or "ms-verification"
+        published = publish_experiment(
+            out,
+            name=exp_name,
+            note=args.experiment_note
+            or f"Post-MS verification ({summary['confirmed_mutant_unique_peptides']} confirmed mutant peptides, {summary['excluded_artifact_rows']} excluded artifacts)",
+            bucket=args.publish_gcs or None,
+            command="tsamerge verify-ms",
+        )
+        print(f"Published experiment ({published.objects} objects, {published.size_mib:.2f} MiB) -> {published.uri}")
     return 0
 
 
@@ -1151,6 +1281,40 @@ def _cmd_compare_runs(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_experiments(args: argparse.Namespace) -> int:
+    sub = args.experiments_command
+    if sub == "list":
+        idx = list_experiments(bucket=args.bucket, live=bool(args.live))
+        print(format_experiments_table(idx))
+        return 0
+    if sub == "publish":
+        rec = publish_experiment(
+            args.local_dir,
+            name=args.name,
+            sample_id=args.sample_id,
+            note=args.note,
+            bucket=args.bucket,
+            shared_dependencies=args.shared_dependency,
+            allow_overwrite=bool(args.allow_overwrite),
+            update_index=not bool(args.no_reindex),
+            dry_run=bool(args.dry_run),
+        )
+        verb = "Planned publish" if args.dry_run else "Published"
+        print(f"{verb} {rec.folder} ({rec.objects} objects, {rec.size_mib:.2f} MiB) -> {rec.uri}")
+        return 0
+    if sub == "reindex":
+        idx = reindex_experiments_bucket(bucket=args.bucket, region=args.region, dry_run=bool(args.dry_run))
+        print(format_experiments_table(idx))
+        if not args.dry_run:
+            print(f"\nUpdated {idx.bucket}/INDEX.yaml, MANIFEST.tsv, and README.md")
+        return 0
+    if sub == "pull":
+        dst = pull_experiment(args.folder, args.dest_dir, bucket=args.bucket)
+        print(f"Pulled {args.folder} -> {dst}")
+        return 0
+    raise ValueError(f"Unsupported experiments subcommand: {sub!r}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
@@ -1164,6 +1328,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_isolate(args)
     if args.command == "compare-runs":
         return _cmd_compare_runs(args)
+    if args.command == "experiments":
+        return _cmd_experiments(args)
     return _cmd_merge(args)
 
 
