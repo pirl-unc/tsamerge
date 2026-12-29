@@ -64,6 +64,7 @@ Before considering any task complete:
 - Preserve strict audit trails: QC flags and filtered-out antigen classes are always explicitly recorded in `audit/`, never silently dropped. Both reference WT (`--wt-action`) and patient-personalized germline (`--germline-action`) checks default to `mark`.
 - Never use unconstrained edit-distance alignment to mark WT-vs-mutant residues on frameshift/splice tails; enforce genuine collinear WT anchor blocks (`>= 6` aa) and use the self-explanatory `wt_lower_mut_UPPER` naming convention.
 - Keep `pyproject.toml` `version` and `tsamerge/__init__.py` `__version__` synchronized on every PR.
+- **Unified GCS experiment bucket**: Always archive `tsamerge` runs under `gs://tsamerge-experiments-us-east1` (overridable via `TSAMERGE_EXPERIMENTS_BUCKET`) using UTC-timestamped folders (`YYYY-MM-DD-HHhMMmSSs-<slug>/`) via `tsamerge experiments publish` / `--publish-gcs` and keep root `INDEX.yaml`, `MANIFEST.tsv`, and `README.md` synchronized via `tsamerge experiments reindex`. Store reusable multi-experiment caches under `shared/` rather than duplicating them per run, and do not leave uncataloged scratch copies in `gs://igi-sbx-984037-*`.
 
 ### Canonical Predictor & Expression Naming
 
