@@ -2,36 +2,15 @@
 1:1 PDF column width (FIG_W = 6.84 in, 2052 px wide at 300 DPI, embedded at 1.000x scale in
 ReportLab without bbox expansion or height clamping).
 
-Because every figure renders at exact 1.000x scale with one shared typography palette:
-  - Title:  10.6 pt bold
-  - Axes:    9.0 pt bold
-  - Ticks:   8.2 pt
-  - Legend:  8.0 pt
-  - Values:  7.6 pt
-every chart across the entire 29-page PDF has identical, crisp printed font sizes (~35% larger
-than the old height-clamped Figure 1).
-
-Strict Discovery -> Held-Out Blind Validation discipline:
-  - Experiment 0 (Leakage Audit):
-      * fig00_full_proteome_leakage_audit.png
-  - Discovery Cohort ONLY (Sections 4-7, ZERO COLO829/HCC1395 peeking!):
-      * fig01_discovery_transforms_combiners_coupling.png
-      * fig02_discovery_rna_vs_te_netmhcpan_ba.png
-      * fig03_discovery_rna_vs_te_mhcflurry_pres.png
-      * fig04_discovery_proc_on_flankblind.png
-      * fig05_discovery_proc_on_ensemble.png
-      * fig06_discovery_pmhc_factorial.png
-      * fig08_discovery_pairwise_synergy.png
-      * fig09_discovery_greedy_trajectory.png
-  - Experiment 5 (Cysteine Safety Audit):
-      * fig11_cysteine_safety_audit.png
-  - Final Held-Out Blind Validation Vault ONLY (COLO829 & HCC1395 unlocked ONCE):
-      * fig12_blind_validation_full_and_ctas.png
-      * fig13_blind_validation_somatic.png
-  - Experiment 6 (Mechanistic Generative Cascade vs. Monolithic MS-Trained Models):
-      * fig14_mechanistic_cascade_waterfall.png
-      * fig15_mechanistic_factorized_deconvolution.png
-      * fig16_per_allele_stability_audit.png
+Every figure shares one balanced print typography palette:
+  - Title:   9.6 pt bold
+  - Axes:    8.3 pt bold
+  - Ticks:   7.5 pt
+  - Legend:  7.3 pt
+  - Values:  7.0 pt
+with a dedicated top legend band so legends never overlap titles, exact cell lines listed per
+mass spectrometry dataset (Cell Lines | Mass Spec CRO | Scope), consistent predictor naming
+(e.g., MHCPrime everywhere), and Protein Abundance / Abundance terminology throughout.
 """
 from __future__ import annotations
 
@@ -51,11 +30,11 @@ OUT_DIR = PREPRINT_DIR / "figures"
 
 # Exact 1:1 print geometry (matches ReportLab 6.84 in column width at 1.000x scale)
 FIG_W = 6.84
-FONT_TITLE = 10.6
-FONT_AXIS = 9.0
-FONT_TICK = 8.2
-FONT_LEGEND = 8.0
-FONT_VALUE = 7.6
+FONT_TITLE = 9.6
+FONT_AXIS = 8.3
+FONT_TICK = 7.5
+FONT_LEGEND = 7.3
+FONT_VALUE = 7.0
 
 NAVY = "#0F172A"
 SLATE = "#334155"
@@ -81,24 +60,40 @@ plt.rcParams.update({
     "axes.facecolor": "white",
     "savefig.dpi": 300,
     "figure.constrained_layout.use": True,
-    "figure.constrained_layout.h_pad": 0.05,
-    "figure.constrained_layout.w_pad": 0.05,
-    "figure.constrained_layout.hspace": 0.02,
+    "figure.constrained_layout.h_pad": 0.08,
+    "figure.constrained_layout.w_pad": 0.06,
+    "figure.constrained_layout.hspace": 0.04,
 })
+
+# Canonical dataset labels: Cell Lines | Mass Spec CRO (DIA) | Scope
+DS_NUT_MSB_PROT = "TC-797, 10-15, 14169, PER403 | MS Bioworks (Orbitrap Astral DIA) | Proteome"
+DS_NUT_MSB_SHORT = "TC-797, 10-15, 14169, PER403 | MS Bioworks (DIA) | Proteome"
+DS_NUT_BGS_PROT = "TC-797, 10-15, 14169 | Biognosys (DIA) | Proteome"
+DS_NUT_MSB_CTA = "TC-797, 10-15, 14169, PER403 | MS Bioworks (DIA) | CTAs & NUTM1"
+DS_NUT_COMP = "Discovery Composite (TC-797, 10-15, 14169, PER403 | MS Bioworks & Biognosys DIA)"
+DS_CH_PROT = "COLO829, HCC1395 | Biognosys (DIA) | Proteome"
+DS_CH_CTA = "COLO829, HCC1395 | Biognosys (DIA) | CTAs (487 genes, 83 hits)"
 
 
 def clean_label(s: str) -> str:
     return (
-        s.replace("(Academic Only)", "(Non-Commercial)")
+        s.replace("MHCPrime Eluted Ligand (Conformer-Transformer)", "MHCPrime")
+        .replace("MHCPrime Eluted Ligand", "MHCPrime")
+        .replace("MHCPrime Conformer", "MHCPrime")
+        .replace("MHCPrime EL (Conformer)", "MHCPrime")
+        .replace("MHCPrime EL", "MHCPrime")
+        .replace("HLApollo With 10-aa Flanks (Academic Only)", "HLApollo (10-aa Flanks)")
+        .replace("HLApollo With 10-aa Flanks (Non-Commercial)", "HLApollo (10-aa Flanks)")
+        .replace("(Academic Only)", "(Non-Commercial)")
         .replace("(Academic Solo)", "(Solo, Non-Commercial)")
         .replace("Academic All-9 Track (+HLApollo)", "All-9 Models Track (+HLApollo)")
-        .replace("log2 Sup)", "log2(1 + Supply))")
+        .replace("log2 Sup)", "log2(1 + Abundance))")
     )
 
 
 def new_fig_with_legend(height: float, legend_rows: int = 2) -> tuple[plt.Figure, plt.Axes, plt.Axes]:
-    """Create a 2-row constrained figure with a dedicated non-overlapping top legend band."""
-    leg_h = 0.24 * legend_rows + 0.14
+    """Create a 2-row constrained figure with generous clearance between title and legend."""
+    leg_h = 0.22 * legend_rows + 0.26
     plot_h = max(height - leg_h, 2.5)
     fig, (ax_leg, ax) = plt.subplots(
         2, 1,
@@ -119,41 +114,42 @@ def finish_titled_legend(
     handles: list | None = None,
     ncol: int = 1,
 ) -> None:
-    """Place title strictly above legend band and center full-width x-axis label underneath."""
+    """Place title strictly above dedicated legend band and center full-width x-axis label."""
     fig.suptitle(title, fontsize=FONT_TITLE, fontweight="bold", color=NAVY)
     if handles is None:
         handles, labels = ax.get_legend_handles_labels()
         ax_leg.legend(
             handles, labels,
-            loc="center",
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.02),
             ncol=ncol,
             frameon=True,
             facecolor="white",
             edgecolor="#CBD5E1",
             fontsize=FONT_LEGEND,
-            borderpad=0.42,
-            labelspacing=0.30,
-            handlelength=1.8,
+            borderpad=0.40,
+            labelspacing=0.28,
+            handlelength=1.7,
         )
     else:
         ax_leg.legend(
             handles=handles,
-            loc="center",
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.02),
             ncol=ncol,
             frameon=True,
             facecolor="white",
             edgecolor="#CBD5E1",
             fontsize=FONT_LEGEND,
-            borderpad=0.42,
-            labelspacing=0.30,
-            handlelength=1.8,
+            borderpad=0.40,
+            labelspacing=0.28,
+            handlelength=1.7,
         )
     fig.supxlabel(xlabel, fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
 
 
 def save_fig(fig: plt.Figure, name: str) -> None:
     p = OUT_DIR / name
-    # Save at exact FIG_W x H (no bbox_inches='tight') so every figure embeds at 1.000x scale!
     fig.savefig(p, dpi=300, facecolor="white")
     plt.close(fig)
     print(f"  Exported 1:1 300 DPI ({FIG_W:.2f} in) -> {p.name}", flush=True)
@@ -167,18 +163,18 @@ def fig00_leakage_audit(d: dict) -> None:
         "NetMHCpan 4.2 Binding Affinity": "NetMHCpan 4.2 BA",
         "MHCflurry 2.5.45 Binding Affinity": "MHCflurry 2.5.45 BA",
         "NetMHCpan 4.2 Eluted Ligand": "NetMHCpan 4.2 EL",
-        "CapHLA Eluted Ligand (Smooth %Rank)": "CapHLA EL (Smooth %Rank)",
+        "CapHLA Eluted Ligand (Smooth %Rank)": "CapHLA EL",
         "MHCflurry 2.5.45 Presentation (No-Flank)": "MHCflurry 2.5.45 (No-Flank)",
-        "BigMHC Eluted Ligand (Smooth %Rank)": "BigMHC EL (Smooth %Rank)",
+        "BigMHC Eluted Ligand (Smooth %Rank)": "BigMHC EL",
         "MHCflurry 2.5.45 Presentation (15-aa Flanks)": "MHCflurry 2.5.45 (15-aa Flanks)",
-        "MHCPrime Eluted Ligand (Conformer-Transformer)": "MHCPrime EL (Conformer)",
+        "MHCPrime Eluted Ligand (Conformer-Transformer)": "MHCPrime",
         "MHCflurry 2.5.45 Flanked + MHCPrime (50/50)": "MHCflurry x MHCPrime (50/50)",
         "HLApollo With 10-aa Flanks (Academic Only)": "HLApollo (10-aa Flanks)",
         "MHCPrime + HLApollo Flanked (50/50)": "MHCPrime x HLApollo (50/50)",
     }
     rows = sorted(d["exp0_full_proteome_leakage_audit"], key=lambda r: r["nut_astral_seq_auroc"])
     n = len(rows)
-    fig, ax_leg, ax = new_fig_with_legend(6.9, legend_rows=3)
+    fig, ax_leg, ax = new_fig_with_legend(6.7, legend_rows=3)
     y = np.arange(n)
     h = 0.27
 
@@ -186,9 +182,9 @@ def fig00_leakage_audit(d: dict) -> None:
     v_b = [r["nut_biognosys_seq_auroc"] for r in rows]
     v_c = [r["colo_hcc_seq_auroc"] for r in rows]
 
-    ax.barh(y + h, v_a, height=h, color=BLUE, alpha=0.92, label="NUT Carcinoma MS Bioworks (Orbitrap Astral, 4 unpublished lines)")
-    ax.barh(y, v_b, height=h, color=TEAL, alpha=0.90, label="NUT Carcinoma Biognosys (DIA 2023, 3 unpublished lines)")
-    ax.barh(y - h, v_c, height=h, color=AMBER, alpha=0.88, label="COLO829 & HCC1395 Biognosys (DIA 2026, 2 public lines)")
+    ax.barh(y + h, v_a, height=h, color=BLUE, alpha=0.92, label=DS_NUT_MSB_PROT)
+    ax.barh(y, v_b, height=h, color=TEAL, alpha=0.90, label=DS_NUT_BGS_PROT)
+    ax.barh(y - h, v_c, height=h, color=AMBER, alpha=0.88, label=DS_CH_PROT)
 
     ax.set_yticks(y)
     ax.set_yticklabels([short_map.get(r["name"], clean_label(r["name"])) for r in rows], fontsize=FONT_TICK, color=NAVY)
@@ -207,7 +203,7 @@ def fig00_leakage_audit(d: dict) -> None:
     ax.grid(axis="x", linestyle="--", color=GRID)
     finish_titled_legend(
         fig, ax_leg, ax,
-        "Experiment 0: Training-Leakage Audit Across All 11.0M Rows",
+        "Experiment 0: Training-Leakage Audit Across All 11.0M Proteome Peptides",
         "Within-(Gene, Peptide Length) Sequence AUROC (Zero RNA, All 11.0M Rows)",
     )
     save_fig(fig, "fig00_full_proteome_leakage_audit.png")
@@ -218,39 +214,39 @@ def fig00_leakage_audit(d: dict) -> None:
 # ==============================================================================
 def fig01_discovery_transforms_combiners_coupling(tcc: dict) -> None:
     specs = [
-        ("OpenVax v1 (Naive Swap):\nMHCflurry Prob x sqrt(TPM)",             "P0_V1 | OpenVax v1: MHCflurry Flanked Pres (0..1) x sqrt(TPM)"),
-        ("OpenVax v1:\nNetMHCpan BA x sqrt(TPM)",                            "P0_V1 | OpenVax v1: NetMHCpan BA logistic(350,150) x sqrt(TPM)"),
-        ("MHCflurry Solo:\n-log10(%Rank) x log2(1 + Supply)",                "P1_MF | -log10(%Rank+0.01) x log2(1+S)"),
-        ("MHCflurry x MHCPrime\nx Linear (1 + Supply)",                      "P3_CPL | Mult: Core * Linear (1+S)"),
-        ("MHCflurry Solo:\ninv_rank x log2(1 + Supply)",                     "P1_MF | inv_rank^1.0 (f=0.01) x log2(1+S)"),
-        ("MHCflurry x MHCPrime\nx sqrt(Supply)",                             "P3_CPL | Mult: Core * sqrt(S) [Vaxrank]"),
-        ("Additive Z: z(log Core)\n+ 0.50 z(log2(1 + Supply))",              "P3_CPL | Additive log-z: z(log Core) + 0.50*z(log2 1+S)"),
-        ("MHCflurry x MHCPrime\nx (1 + Supply)^0.30",                        "P3_CPL | Mult: Core * (1+S)^0.30 [= log-add 0.30]"),
-        ("MHCflurry + MHCPrime (Linear Sum)\ninv_rank x log2(1 + Supply)",   "P2_MF+MP | Arithmetic mean inv_rank (linear sum)"),
-        ("MHCflurry x MHCPrime\nx Hill Supply / (Supply + 10)",              "P3_CPL | Mult: Core * Hill S/(S+10)"),
-        ("MHCflurry x MHCPrime (Geomean)\ninv_rank x log2(1 + Supply)",      "P2_MF+MP | Geomean inv_rank (multiplicative)"),
-        ("MHCflurry x MHCPrime x Pepsickle\nx log2(1 + Supply)",             "P3_CPL | Mult: Core * log2(1+S)^1.0"),
+        ("OpenVax v1 (Naive Swap):\nMHCflurry Prob x sqrt(TPM)",                "P0_V1 | OpenVax v1: MHCflurry Flanked Pres (0..1) x sqrt(TPM)"),
+        ("OpenVax v1:\nNetMHCpan BA x sqrt(TPM)",                               "P0_V1 | OpenVax v1: NetMHCpan BA logistic(350,150) x sqrt(TPM)"),
+        ("MHCflurry Solo:\n-log10(%Rank) x log2(1 + Abundance)",                "P1_MF | -log10(%Rank+0.01) x log2(1+S)"),
+        ("MHCflurry x MHCPrime\nx Linear (1 + Abundance)",                      "P3_CPL | Mult: Core * Linear (1+S)"),
+        ("MHCflurry Solo:\ninv_rank x log2(1 + Abundance)",                     "P1_MF | inv_rank^1.0 (f=0.01) x log2(1+S)"),
+        ("MHCflurry x MHCPrime\nx sqrt(Abundance)",                             "P3_CPL | Mult: Core * sqrt(S) [Vaxrank]"),
+        ("Additive Z: z(log Core)\n+ 0.50 z(log2(1 + Abundance))",              "P3_CPL | Additive log-z: z(log Core) + 0.50*z(log2 1+S)"),
+        ("MHCflurry x MHCPrime\nx (1 + Abundance)^0.30",                        "P3_CPL | Mult: Core * (1+S)^0.30 [= log-add 0.30]"),
+        ("MHCflurry + MHCPrime (Linear Sum)\ninv_rank x log2(1 + Abundance)",   "P2_MF+MP | Arithmetic mean inv_rank (linear sum)"),
+        ("MHCflurry x MHCPrime\nx Hill Abundance / (Abundance + 10)",           "P3_CPL | Mult: Core * Hill S/(S+10)"),
+        ("MHCflurry x MHCPrime (Geomean)\ninv_rank x log2(1 + Abundance)",      "P2_MF+MP | Geomean inv_rank (multiplicative)"),
+        ("MHCflurry x MHCPrime x Pepsickle\nx log2(1 + Abundance)",             "P3_CPL | Mult: Core * log2(1+S)^1.0"),
     ]
     ordered = [(lbl, tcc[k]) for lbl, k in specs if k in tcc]
     n = len(ordered)
 
-    fig, ax_leg, ax = new_fig_with_legend(7.8, legend_rows=2)
+    fig, ax_leg, ax = new_fig_with_legend(7.5, legend_rows=2)
     y = np.arange(n)
     h = 0.36
 
     v_comp = [r["nut_composite"] for _, r in ordered]
     v_ast = [r["nut_astral_auprc"] for _, r in ordered]
 
-    ax.barh(y + h / 2, v_comp, height=h, color=BLUE, alpha=0.92, label="Discovery Composite AUPRC (MS Bioworks + Biognosys + NUT CTAs)")
-    ax.barh(y - h / 2, v_ast, height=h, color=TEAL, alpha=0.90, label="NUT Carcinoma MS Bioworks (Orbitrap Astral Full Proteome)")
+    ax.barh(y + h / 2, v_comp, height=h, color=BLUE, alpha=0.92, label=DS_NUT_COMP)
+    ax.barh(y - h / 2, v_ast, height=h, color=TEAL, alpha=0.90, label=DS_NUT_MSB_SHORT)
 
     ax.set_yticks(y)
     ax.set_yticklabels([lbl for lbl, _ in ordered], fontsize=FONT_TICK, color=NAVY)
     for tick, (lbl, _) in zip(ax.get_yticklabels(), ordered):
-        if any(k in lbl for k in ("OpenVax v1", "Pepsickle", "(Geomean)", "sqrt(Supply)")):
+        if any(k in lbl for k in ("OpenVax v1", "Pepsickle", "(Geomean)", "sqrt(Abundance)")):
             tick.set_fontweight("bold")
 
-    ax.set_xlim(0, max(max(v_comp), max(v_ast)) + 0.072)
+    ax.set_xlim(0, max(max(v_comp), max(v_ast)) + 0.068)
     for i, (_, r) in enumerate(ordered):
         ax.text(r["nut_composite"] + 0.004, y[i] + h / 2, f"{r['nut_composite']:.4f}", va="center", fontsize=FONT_VALUE, color=BLUE, fontweight="bold")
         ax.text(r["nut_astral_auprc"] + 0.004, y[i] - h / 2, f"{r['nut_astral_auprc']:.4f}", va="center", fontsize=FONT_VALUE, color="#0F766E")
@@ -259,8 +255,8 @@ def fig01_discovery_transforms_combiners_coupling(tcc: dict) -> None:
     ax.grid(axis="x", linestyle="--", color=GRID)
     finish_titled_legend(
         fig, ax_leg, ax,
-        "Experiment 1 (Discovery): Uncompression, Combiners & Supply Scaling",
-        "Discovery Cohort AUPRC (NUT Carcinoma Only; Supply = peptide_tpm x exp(0.5 x SimpleTE))",
+        "Experiment 1 (Discovery): Uncompression, Combiners & Protein Abundance Scaling",
+        "Discovery AUPRC (Abundance = peptide_tpm x exp(0.5 x SimpleTE residual))",
     )
     save_fig(fig, "fig01_discovery_transforms_combiners_coupling.png")
 
@@ -285,15 +281,15 @@ def _plot_discovery_te(d: dict, anchor_key: str, title: str, xlabel: str, out_na
     ordered = [(lbl, rmap[k]) for lbl, k in keep_specs if k in rmap]
     n = len(ordered)
 
-    fig, ax_leg, ax = new_fig_with_legend(6.5, legend_rows=2)
+    fig, ax_leg, ax = new_fig_with_legend(6.3, legend_rows=2)
     y = np.arange(n)
     h = 0.36
 
     v_ast = [r["nut_astral_full"] for _, r in ordered]
     v_cta = [r["nut_cta"] for _, r in ordered]
 
-    ax.barh(y + h / 2, v_cta, height=h, color=AMBER, alpha=0.88, label="NUT Carcinoma CTAs & NUTM1 (4 lines)")
-    ax.barh(y - h / 2, v_ast, height=h, color=BLUE, alpha=0.92, label="NUT Carcinoma MS Bioworks (Orbitrap Astral Full Proteome, 4 lines)")
+    ax.barh(y + h / 2, v_cta, height=h, color=AMBER, alpha=0.88, label=DS_NUT_MSB_CTA)
+    ax.barh(y - h / 2, v_ast, height=h, color=BLUE, alpha=0.92, label=DS_NUT_MSB_SHORT)
 
     ax.set_yticks(y)
     ax.set_yticklabels([lbl for lbl, _ in ordered], fontsize=FONT_TICK, color=NAVY)
@@ -301,7 +297,7 @@ def _plot_discovery_te(d: dict, anchor_key: str, title: str, xlabel: str, out_na
         if any(k in lbl for k in ("Paralog Sum", "alpha = 0.5", "RiboNN\n(per-tx")):
             tick.set_fontweight("bold")
 
-    xmax = max(max(v_ast), max(v_cta)) * 1.26
+    xmax = max(max(v_ast), max(v_cta)) * 1.25
     ax.set_xlim(0, xmax)
     pad = xmax * 0.014
     for i, (_, r) in enumerate(ordered):
@@ -318,7 +314,7 @@ def fig02_discovery_rna_vs_te_ba(d: dict) -> None:
     _plot_discovery_te(
         d, "netmhcpan_ba",
         "Experiment 2A (Discovery): RNA vs. SimpleTE v3 vs. RiboNN on NetMHCpan 4.2 BA",
-        "Discovery AUPRC on Fixed NetMHCpan 4.2 BA (HLA-C = 0.50; NUT Carcinoma Only)",
+        "Discovery AUPRC on Fixed NetMHCpan 4.2 BA (HLA-C = 0.50; TC-797, 10-15, 14169, PER403)",
         "fig02_discovery_rna_vs_te_netmhcpan_ba.png",
     )
 
@@ -327,7 +323,7 @@ def fig03_discovery_rna_vs_te_mf(d: dict) -> None:
     _plot_discovery_te(
         d, "mhcflurry_pres",
         "Experiment 2B (Discovery): RNA vs. SimpleTE v3 vs. RiboNN on MHCflurry Flanked",
-        "Discovery AUPRC on Fixed MHCflurry 2.5.45 Flanked (HLA-C = 0.50; NUT Carcinoma Only)",
+        "Discovery AUPRC on Fixed MHCflurry 2.5.45 Flanked (HLA-C = 0.50; TC-797, 10-15, 14169, PER403)",
         "fig03_discovery_rna_vs_te_mhcflurry_pres.png",
     )
 
@@ -358,7 +354,7 @@ def _plot_discovery_proc(d: dict, base_key: str, title: str, xlabel: str, out_na
     ordered = [base] + others[-10:]
     n = len(ordered)
 
-    fig, ax_leg, ax = new_fig_with_legend(7.4, legend_rows=2)
+    fig, ax_leg, ax = new_fig_with_legend(7.2, legend_rows=2)
     y = np.arange(n)
     h = 0.36
 
@@ -368,8 +364,8 @@ def _plot_discovery_proc(d: dict, base_key: str, title: str, xlabel: str, out_na
     ax.axvline(base["nut_composite"], color=BLUE, linestyle=":", linewidth=1.2, alpha=0.75)
     ax.axvline(base["nut_astral_full"], color=TEAL, linestyle=":", linewidth=1.2, alpha=0.75)
 
-    ax.barh(y + h / 2, v_comp, height=h, color=BLUE, alpha=0.92, label="Discovery Composite AUPRC (MS Bioworks + Biognosys + NUT CTAs)")
-    ax.barh(y - h / 2, v_ast, height=h, color=TEAL, alpha=0.90, label="NUT Carcinoma MS Bioworks (Orbitrap Astral Full Proteome)")
+    ax.barh(y + h / 2, v_comp, height=h, color=BLUE, alpha=0.92, label=DS_NUT_COMP)
+    ax.barh(y - h / 2, v_ast, height=h, color=TEAL, alpha=0.90, label=DS_NUT_MSB_SHORT)
 
     lbls = [
         short_names.get(r["name"], r["name"])
@@ -384,7 +380,7 @@ def _plot_discovery_proc(d: dict, base_key: str, title: str, xlabel: str, out_na
             tick.set_fontweight("bold")
 
     xmin = max(0.0, min(min(v_comp), min(v_ast)) - 0.020)
-    xmax = max(max(v_comp), max(v_ast)) + 0.038
+    xmax = max(max(v_comp), max(v_ast)) + 0.036
     ax.set_xlim(xmin, xmax)
     pad = (xmax - xmin) * 0.018
     for i, r in enumerate(ordered):
@@ -400,8 +396,8 @@ def _plot_discovery_proc(d: dict, base_key: str, title: str, xlabel: str, out_na
 def fig04_discovery_proc_on_flankblind(d: dict) -> None:
     _plot_discovery_proc(
         d, "mhcprime_rna",
-        "Experiment 3A (Discovery): Processing Added to Flank-Blind MHCPrime x RNA",
-        "Discovery AUPRC on Fixed Flank-Blind MHCPrime x RNA (NUT Carcinoma Only)",
+        "Experiment 3A (Discovery): Processing Added to Flank-Blind MHCPrime x Abundance",
+        "Discovery AUPRC on Fixed Flank-Blind MHCPrime x Abundance (TC-797, 10-15, 14169, PER403)",
         "fig04_discovery_proc_on_flankblind.png",
         (None, "mf_flank_proc", "pep_human_nterm_cterm", "pep_human_cterm"),
     )
@@ -411,7 +407,7 @@ def fig05_discovery_proc_on_ensemble(d: dict) -> None:
     _plot_discovery_proc(
         d, "mf50_prime50_rna",
         "Experiment 3B (Discovery): Processing Added to Flanked MHCflurry x MHCPrime",
-        "Discovery AUPRC on Fixed MHCflurry (50%) x MHCPrime (50%) x RNA",
+        "Discovery AUPRC on Fixed MHCflurry (50%) x MHCPrime (50%) x Abundance",
         "fig05_discovery_proc_on_ensemble.png",
         (None, "pep_human_nterm_cterm", "pep_human_cterm", "mf_flank_proc", "netcleave_i"),
     )
@@ -425,16 +421,16 @@ def fig06_discovery_pmhc_factorial(d: dict) -> None:
         "nmp42_ba": "NetMHCpan 4.2 BA",
         "mf_ba": "MHCflurry 2.5.45 BA",
         "nmp42_el": "NetMHCpan 4.2 EL",
-        "caphla_el": "CapHLA EL\n(Smooth %Rank)",
-        "bigmhc_el": "BigMHC EL\n(Smooth %Rank)",
-        "mf_noflank": "MHCflurry\n(No-Flank)",
-        "mf_flank": "MHCflurry\n(15-aa Flanks)",
-        "mhcprime": "MHCPrime EL\n(Conformer)",
+        "caphla_el": "CapHLA EL",
+        "bigmhc_el": "BigMHC EL",
+        "mf_noflank": "MHCflurry 2.5.45\n(No-Flank)",
+        "mf_flank": "MHCflurry 2.5.45\n(15-aa Flanks)",
+        "mhcprime": "MHCPrime",
         "hlapollo": "HLApollo\n(10-aa Flanks)",
     }
     rows = sorted(d["exp4_pmhc_factorial_full_proteome"], key=lambda r: r["modes"]["mhc_rna"]["nut_composite"])
     n = len(rows)
-    fig, ax_leg, ax = new_fig_with_legend(7.5, legend_rows=4)
+    fig, ax_leg, ax = new_fig_with_legend(7.3, legend_rows=4)
     y = np.arange(n)
     h = 0.26
 
@@ -444,9 +440,9 @@ def fig06_discovery_pmhc_factorial(d: dict) -> None:
     mr_mfp = [r["modes"]["mhc_rna_mfproc"]["nut_composite"] for r in rows]
 
     ax.barh(y - h, m_only, height=h, color="#94A3B8", alpha=0.88, label="pMHC Only (Zero RNA, Zero Processing)")
-    ax.barh(y, mr_only, height=h, color=BLUE, alpha=0.92, label="+RNA (Peptide TPM x exp(0.5 x SimpleTE))")
-    ax.barh(y + h, mr_mfp, height=h, color=CORAL, alpha=0.90, label="+RNA + MHCflurry 15-aa Processing (beta=0.75)")
-    ax.scatter(mr_pep, y, color=TEAL, edgecolor="white", linewidth=0.9, s=46, zorder=5, label="+RNA + Pepsickle Joint N+C Cleavage (beta=0.25)")
+    ax.barh(y, mr_only, height=h, color=BLUE, alpha=0.92, label="+Protein Abundance (log2(1 + peptide_tpm x exp(0.5 x SimpleTE)))")
+    ax.barh(y + h, mr_mfp, height=h, color=CORAL, alpha=0.90, label="+Protein Abundance + MHCflurry 15-aa Processing (beta=0.75)")
+    ax.scatter(mr_pep, y, color=TEAL, edgecolor="white", linewidth=0.9, s=42, zorder=5, label="+Protein Abundance + Pepsickle Joint N+C Cleavage (beta=0.25)")
 
     ax.set_yticks(y)
     ax.set_yticklabels([short_m.get(r["key"], clean_label(r["name"])) for r in rows], fontsize=FONT_TICK, color=NAVY)
@@ -454,7 +450,7 @@ def fig06_discovery_pmhc_factorial(d: dict) -> None:
         if r["key"] in ("mf_flank", "mhcprime", "hlapollo"):
             tick.set_fontweight("bold")
 
-    xmax = max(max(mr_only), max(mr_mfp)) + 0.068
+    xmax = max(max(mr_only), max(mr_mfp)) + 0.065
     ax.set_xlim(0, xmax)
     for i in range(n):
         ax.text(m_only[i] + 0.004, y[i] - h, f"{m_only[i]:.3f}", va="center", fontsize=FONT_VALUE, color=SLATE)
@@ -466,8 +462,8 @@ def fig06_discovery_pmhc_factorial(d: dict) -> None:
     ax.grid(axis="x", linestyle="--", color=GRID)
     finish_titled_legend(
         fig, ax_leg, ax,
-        "Experiment 4A (Discovery): All 9 pMHC Models x RNA x Processing",
-        "Discovery Composite AUPRC (NUT Carcinoma, 7.42M Rows; blue/teal = +RNA / +Pepsickle)",
+        "Experiment 4A (Discovery): All 9 pMHC Models x Protein Abundance x Processing",
+        "Discovery Composite AUPRC (TC-797, 10-15, 14169, PER403; blue/teal = +Abundance / +Pepsickle)",
     )
     save_fig(fig, "fig06_discovery_pmhc_factorial.png")
 
@@ -476,13 +472,13 @@ def fig08_discovery_pairwise_synergy(d: dict) -> None:
     p = d["exp5_pairwise_synergy"]
     short_names = [
         "NetMHCpan\n4.2 BA",
-        "MHCflurry\nBA",
+        "MHCflurry\n2.5.45 BA",
         "NetMHCpan\n4.2 EL",
-        "CapHLA\n(Smooth)",
-        "BigMHC\n(Smooth)",
+        "CapHLA EL",
+        "BigMHC EL",
         "MHCflurry\nNo-Flank",
         "MHCflurry\n15-aa Flanks",
-        "MHCPrime\nEL",
+        "MHCPrime",
         "HLApollo\n10-aa Flanks",
     ]
     mat = np.array(p["nut_composite"], dtype=float)
@@ -494,7 +490,7 @@ def fig08_discovery_pairwise_synergy(d: dict) -> None:
             if mat[i, j] > best_v:
                 best_i, best_j, best_v = i, j, mat[i, j]
 
-    fig, ax = plt.subplots(figsize=(FIG_W, 6.7), layout="constrained")
+    fig, ax = plt.subplots(figsize=(FIG_W, 6.5), layout="constrained")
     im = ax.imshow(mat, cmap="YlGnBu", vmin=max(0.01, float(np.nanmin(mat)) * 0.8), vmax=vmax * 1.04, aspect="equal")
 
     ax.set_xticks(np.arange(n))
@@ -509,13 +505,13 @@ def fig08_discovery_pairwise_synergy(d: dict) -> None:
             txt_col = "white" if val >= mid else NAVY
             fw = "bold" if (i == j or val >= best_v * 0.92) else "normal"
             suffix = "\n(solo)" if i == j else ""
-            ax.text(j, i, f"{val:.3f}{suffix}", ha="center", va="center", fontsize=FONT_VALUE if i != j else 7.1, color=txt_col, fontweight=fw)
+            ax.text(j, i, f"{val:.3f}{suffix}", ha="center", va="center", fontsize=FONT_VALUE if i != j else 6.6, color=txt_col, fontweight=fw)
 
     for (r_idx, c_idx) in [(best_i, best_j), (best_j, best_i)]:
         ax.add_patch(Rectangle((c_idx - 0.48, r_idx - 0.48), 0.96, 0.96, fill=False, edgecolor=CORAL, linewidth=2.6))
 
     cbar = fig.colorbar(im, ax=ax, fraction=0.044, pad=0.03)
-    cbar.set_label("NUT Carcinoma Discovery Composite AUPRC", fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
+    cbar.set_label("Discovery Composite AUPRC (TC-797, 10-15, 14169, PER403)", fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
     cbar.ax.tick_params(labelsize=FONT_TICK)
     b1 = short_names[best_i].replace("\n", " ")
     b2 = short_names[best_j].replace("\n", " ")
@@ -533,19 +529,19 @@ def fig09_discovery_greedy_trajectory(d: dict) -> None:
     t_all = tracks["academic_all"]["trace"]
     t_pan = tracks["pan_mammalian"]["trace"]
 
-    fig, ax_leg, ax = new_fig_with_legend(5.5, legend_rows=3)
+    fig, ax_leg, ax = new_fig_with_legend(5.4, legend_rows=3)
     steps_o = [r["step"] for r in t_open]
     steps_a = [r["step"] for r in t_all]
     steps_p = [r["step"] for r in t_pan]
 
-    ax.plot(steps_o, [r["nut_composite"] for r in t_open], "-o", color=BLUE, linewidth=2.4, markersize=7, label="Open-Source (MHCflurry x MHCPrime): Composite")
-    ax.plot(steps_o, [r["nut_astral_full"] for r in t_open], "--s", color=BLUE, linewidth=1.7, markersize=5.2, alpha=0.65, label="Open-Source: NUT Carcinoma MS Bioworks")
+    ax.plot(steps_o, [r["nut_composite"] for r in t_open], "-o", color=BLUE, linewidth=2.3, markersize=6.5, label="Open-Source (MHCflurry x MHCPrime): Composite")
+    ax.plot(steps_o, [r["nut_astral_full"] for r in t_open], "--s", color=BLUE, linewidth=1.6, markersize=5.0, alpha=0.65, label="Open-Source: MS Bioworks (DIA) | Proteome")
 
-    ax.plot(steps_a, [r["nut_composite"] for r in t_all], "-^", color=TEAL, linewidth=2.3, markersize=7, label="All-9 Models (+HLApollo): Composite")
-    ax.plot(steps_a, [r["nut_astral_full"] for r in t_all], "--d", color=TEAL, linewidth=1.7, markersize=5.2, alpha=0.65, label="All-9 Models (+HLApollo): MS Bioworks")
+    ax.plot(steps_a, [r["nut_composite"] for r in t_all], "-^", color=TEAL, linewidth=2.2, markersize=6.5, label="All-9 Models (+HLApollo): Composite")
+    ax.plot(steps_a, [r["nut_astral_full"] for r in t_all], "--d", color=TEAL, linewidth=1.6, markersize=5.0, alpha=0.65, label="All-9 Models (+HLApollo): MS Bioworks (DIA)")
 
-    ax.plot(steps_p, [r["nut_composite"] for r in t_pan], "-v", color=AMBER, linewidth=2.2, markersize=6.5, label="Pan-Mammalian (MHCflurry x NetMHCpan): Composite")
-    ax.plot(steps_p, [r["nut_astral_full"] for r in t_pan], "--p", color=AMBER, linewidth=1.7, markersize=5.2, alpha=0.65, label="Pan-Mammalian: NUT Carcinoma MS Bioworks")
+    ax.plot(steps_p, [r["nut_composite"] for r in t_pan], "-v", color=AMBER, linewidth=2.1, markersize=6.0, label="Pan-Mammalian (MHCflurry x NetMHCpan): Composite")
+    ax.plot(steps_p, [r["nut_astral_full"] for r in t_pan], "--p", color=AMBER, linewidth=1.6, markersize=5.0, alpha=0.65, label="Pan-Mammalian: MS Bioworks (DIA) | Proteome")
 
     ax.annotate(f"{t_open[0]['nut_composite']:.3f}", (t_open[0]["step"], t_open[0]["nut_composite"]), textcoords="offset points", xytext=(10, -10), ha="left", fontsize=FONT_VALUE, color=BLUE, fontweight="bold")
     ax.annotate(f"{t_open[1]['nut_composite']:.3f}", (t_open[1]["step"], t_open[1]["nut_composite"]), textcoords="offset points", xytext=(-4, 9), ha="center", fontsize=FONT_VALUE, color=BLUE, fontweight="bold")
@@ -559,13 +555,13 @@ def fig09_discovery_greedy_trajectory(d: dict) -> None:
     all_v = [r["nut_composite"] for r in t_open + t_all + t_pan] + [r["nut_astral_full"] for r in t_open + t_all + t_pan]
     ax.set_ylim(min(all_v) * 0.88, max(all_v) * 1.13)
     ax.set_xlim(0.7, 8.6)
-    ax.set_ylabel("Discovery AUPRC (HLA-C 0.50 x RNA)", fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
+    ax.set_ylabel("Discovery AUPRC (HLA-C 0.50 x Abundance)", fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
     ax.tick_params(axis="y", labelsize=FONT_TICK)
     ax.grid(True, linestyle="--", color=GRID)
     finish_titled_legend(
         fig, ax_leg, ax,
         "Experiment 4C (Discovery): Greedy Ensemble Selection Trajectory",
-        "Greedy Forward Selection Step (Unpublished NUT Carcinoma Only)",
+        "Greedy Forward Selection Step (TC-797, 10-15, 14169, PER403 Discovery Only)",
         ncol=2,
     )
     save_fig(fig, "fig09_discovery_greedy_trajectory.png")
@@ -588,7 +584,7 @@ def fig11_cysteine_safety_audit(vault: list[dict]) -> None:
     ordered = [(lbl, vmap[k]) for lbl, k in specs if k in vmap]
     n = len(ordered)
 
-    fig, ax_leg, ax = new_fig_with_legend(6.2, legend_rows=3)
+    fig, ax_leg, ax = new_fig_with_legend(6.0, legend_rows=3)
     y = np.arange(n)
     h = 0.35
 
@@ -605,7 +601,7 @@ def fig11_cysteine_safety_audit(vault: list[dict]) -> None:
         if any(k in lbl for k in ("50/50 BA", "Gold:", "Open-Source")):
             tick.set_fontweight("bold")
 
-    ax.set_xlim(0, max(2.15, max(max(v1), max(v5)) + 0.38))
+    ax.set_xlim(0, max(2.12, max(max(v1), max(v5)) + 0.35))
     wb = dict(facecolor="white", edgecolor="none", pad=0.8, alpha=0.88)
     for i, (_, r) in enumerate(ordered):
         ax.text(v5[i] + 0.03, y[i] + h / 2, f"{v5[i]:.2f}x", va="center", fontsize=FONT_VALUE, color="#0F766E", bbox=wb, zorder=4)
@@ -636,7 +632,7 @@ def fig14_mechanistic_cascade_waterfall(dogma: dict, part: dict) -> None:
         ("6. CHAIN 2 (ZERO MS-EL pMHC):\n15-aa Proc -> 3-BA Partition + t1/2",        pm, "P15 | CHAIN 2 (Flanked Proc): Partition(Z_mean) 3-BA + t1/2(AB) x log2^1.25", "mech_hero"),
         ("7. CHAIN 2 (Full Sum Z_tot Partition,\nNO %Rank Anywhere)",                 pm, "P14 | CHAIN 2 (Flanked Proc): Partition(Z_tot) 3-BA + t1/2(AB) [Full Sum Z_a!]", "ms_obs"),
         ("MS-Trained (Flank-Blind):\nNetMHCpan 4.2 EL x RiboNN",                      dm, "M01 | MS-Trained (Flank-Blind): NetMHCpan 4.2 EL x RiboNN", "ms"),
-        ("MS-Trained (Flank-Blind):\nMHCPrime Conformer x RiboNN",                    dm, "M03 | MS-Trained (Flank-Blind): MHCPrime Conformer x RiboNN", "ms"),
+        ("MS-Trained (Flank-Blind):\nMHCPrime x RiboNN",                              dm, "M03 | MS-Trained (Flank-Blind): MHCPrime Conformer x RiboNN", "ms"),
         ("MS-Trained (15-aa Flanks):\nMHCflurry 2.5.45 x RiboNN",                     dm, "M04 | MS-Trained (15-aa Flanks): MHCflurry 2.5.45 x RiboNN", "ms"),
         ("MS-Trained (10-aa Flanks):\nHLApollo x RiboNN",                             dm, "M05 | MS-Trained (10-aa Flanks): HLApollo x RiboNN", "ms"),
         ("Frozen Open-Source Ensemble\n(MHCflurry x MHCPrime x Pepsickle)",           dm, "M06 | Frozen Open-Source Ensemble (SimpleTE)", "ens"),
@@ -646,15 +642,15 @@ def fig14_mechanistic_cascade_waterfall(dogma: dict, part: dict) -> None:
     ordered = [(lbl, src[k], grp) for lbl, src, k, grp in specs if k in src]
     n = len(ordered)
 
-    fig, ax_leg, ax = new_fig_with_legend(8.1, legend_rows=2)
+    fig, ax_leg, ax = new_fig_with_legend(7.8, legend_rows=2)
     y = np.arange(n)
     h = 0.36
 
     v_p500 = [r["blind_p500"] / 100.0 for _, r, _ in ordered]
     v_bld = [r["blind_full"] for _, r, _ in ordered]
 
-    ax.barh(y + h / 2, v_p500, height=h, color=TEAL, alpha=0.88, label="Held-Out Top-500 Precision (P@500, COLO829 & HCC1395, 3.58M rows)")
-    ax.barh(y - h / 2, v_bld, height=h, color=BLUE, alpha=0.92, label="Held-Out Full-Proteome AUPRC (COLO829 & HCC1395, 3.58M rows)")
+    ax.barh(y + h / 2, v_p500, height=h, color=TEAL, alpha=0.88, label=f"Top-500 Precision (P@500) on {DS_CH_PROT}")
+    ax.barh(y - h / 2, v_bld, height=h, color=BLUE, alpha=0.92, label=f"Full-Proteome AUPRC on {DS_CH_PROT}")
 
     sep_y = sum(1 for _, _, g in ordered if g not in ("ms", "ens")) - 0.5
     ax.axhline(sep_y, color=SLATE, linestyle="--", linewidth=1.1, alpha=0.8)
@@ -665,7 +661,7 @@ def fig14_mechanistic_cascade_waterfall(dogma: dict, part: dict) -> None:
         if grp in ("mech_hero", "ms_obs", "ens"):
             tick.set_fontweight("bold")
 
-    ax.set_xlim(0, 1.09)
+    ax.set_xlim(0, 1.07)
     for i, (_, r, grp) in enumerate(ordered):
         ax.text(r["blind_p500"] / 100.0 + 0.012, y[i] + h / 2, f"{r['blind_p500']:.1f}% (PRM {r['prm_rho']:+.2f})", va="center", fontsize=FONT_VALUE, color="#0F766E", fontweight="bold" if grp in ("mech_hero", "ms_obs", "ens") else "normal")
         ax.text(r["blind_full"] + 0.012, y[i] - h / 2, f"{r['blind_full']:.3f}", va="center", fontsize=FONT_VALUE, color=BLUE, fontweight="bold" if grp in ("mech_hero", "ms_obs", "ens") else "normal")
@@ -675,7 +671,7 @@ def fig14_mechanistic_cascade_waterfall(dogma: dict, part: dict) -> None:
     finish_titled_legend(
         fig, ax_leg, ax,
         "Experiment 6A: Mechanistic Dogma Chains vs. Monolithic MS Models",
-        "Held-Out Blind Full-Proteome Performance (Top-500 Precision Fraction & AUPRC)",
+        f"Held-Out Performance on {DS_CH_PROT} (3.58M Rows)",
     )
     save_fig(fig, "fig14_mechanistic_cascade_waterfall.png")
 
@@ -695,7 +691,7 @@ def fig15_mechanistic_factorized_deconvolution(dogma: dict, part: dict) -> None:
         ("Three-Model Ensemble\n+ HLA-A/B t1/2",                      pm, "P20 | Three-Model Ensemble + RiboNN + BJ + HLA-A/B-Gated t1/2 Sat",                 CORAL,  "*", (12, 4),    "left",   True),
     ]
 
-    fig, ax = plt.subplots(figsize=(FIG_W, 5.5), layout="constrained")
+    fig, ax = plt.subplots(figsize=(FIG_W, 5.3), layout="constrained")
     ax.axhline(1.0, color=SLATE, linestyle="--", linewidth=1.1, alpha=0.75, label="Unbiased Cysteine Parity (1.00x)")
 
     xs_on = ys_on = xs_off = ys_off = None
@@ -704,7 +700,7 @@ def fig15_mechanistic_factorized_deconvolution(dogma: dict, part: dict) -> None:
             continue
         r = src[k]
         x, yv = r["blind_p500"], r["cys_5pct"]
-        sz = 195 if mk == "*" else 100
+        sz = 180 if mk == "*" else 92
         ax.scatter(x, yv, s=sz, color=col, marker=mk, edgecolor="white", linewidth=1.0, zorder=5)
         ann_kw = dict(
             textcoords="offset points", xytext=(dx, dy),
@@ -737,21 +733,21 @@ def fig15_mechanistic_factorized_deconvolution(dogma: dict, part: dict) -> None:
     ax.tick_params(labelsize=FONT_TICK)
     ax.grid(True, linestyle="--", color=GRID)
     fig.suptitle("Experiment 6B: Mechanistic Pareto Frontier (Blind P@500 vs. Cysteine Fairness)", fontsize=FONT_TITLE, fontweight="bold", color=NAVY)
-    fig.supxlabel("Held-Out Blind Top-500 Precision P@500 (%) on COLO829 & HCC1395 (3.58M Rows)", fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
+    fig.supxlabel(f"Held-Out Top-500 Precision P@500 (%) on {DS_CH_PROT} (3.58M Rows)", fontsize=FONT_AXIS, fontweight="bold", color=NAVY)
     save_fig(fig, "fig15_mechanistic_factorized_deconvolution.png")
 
 
 def fig16_per_allele_stability_audit(dogma: dict) -> None:
     """Show exact per-allele lift of physical half-life saturation t1/2/(t1/2+1h) vs. %Rank across all HLA alleles."""
     merged: dict[str, dict] = {}
-    for cohort_lbl, key in (("Blind", "per_allele_stability_blind"), ("Discovery", "per_allele_stability_nut")):
+    for cohort_lbl, key in (("COLO829/HCC1395", "per_allele_stability_blind"), ("NUT 4 Lines", "per_allele_stability_nut")):
         for a, r in dogma.get(key, {}).items():
             if a not in merged:
                 merged[a] = {**r, "cohort": cohort_lbl}
     rows = sorted(merged.items(), key=lambda kv: kv[1]["delta_hl_sat"])
     n = len(rows)
 
-    fig, ax_leg, ax = new_fig_with_legend(7.8, legend_rows=2)
+    fig, ax_leg, ax = new_fig_with_legend(7.5, legend_rows=2)
     y = np.arange(n)
     h = 0.36
     d_hl = [r["delta_hl_sat"] for _, r in rows]
@@ -788,7 +784,7 @@ def fig16_per_allele_stability_audit(dogma: dict) -> None:
 
 
 # ==============================================================================
-# FINAL BLIND VALIDATION VAULT (COLO829 & HCC1395 UNLOCKED ONCE!)
+# FINAL BLIND VALIDATION VAULT (COLO829, HCC1395 | Biognosys DIA)
 # ==============================================================================
 def _short_vault_name(name: str) -> str:
     rep = {
@@ -815,15 +811,15 @@ def fig12_blind_validation_vault_full_and_ctas(vault: list[dict]) -> None:
     rows = sorted(rows, key=lambda r: r["full_2line_auprc"])
     n = len(rows)
 
-    fig, ax_leg, ax = new_fig_with_legend(8.1, legend_rows=2)
+    fig, ax_leg, ax = new_fig_with_legend(7.8, legend_rows=2)
     y = np.arange(n)
     h = 0.36
 
     v_cta = [r["cta_auprc"] for r in rows]
     v_fp = [r["full_2line_auprc"] for r in rows]
 
-    ax.barh(y + h / 2, v_cta, height=h, color=TEAL, alpha=0.90, label="Held-Out Stage 2B: All 487 Curated CTAs (COLO829 & HCC1395, 83 MS hits)")
-    ax.barh(y - h / 2, v_fp, height=h, color=BLUE, alpha=0.92, label="Held-Out Stage 2A: Full Non-CTA Proteome (3.58M peptides; P@500 labeled)")
+    ax.barh(y + h / 2, v_cta, height=h, color=TEAL, alpha=0.90, label=DS_CH_CTA)
+    ax.barh(y - h / 2, v_fp, height=h, color=BLUE, alpha=0.92, label=f"{DS_CH_PROT} (3.58M peptides; P@500 labeled)")
 
     ax.set_yticks(y)
     ax.set_yticklabels([_short_vault_name(r["name"]) for r in rows], fontsize=FONT_TICK, color=NAVY)
@@ -831,7 +827,7 @@ def fig12_blind_validation_vault_full_and_ctas(vault: list[dict]) -> None:
         if any(k in r["name"] for k in ("Open-Source Default", "Three-Model", "Cysteine Rescue", "Pan-Mammalian", "OpenVax v1 (", "LENS ", "pVACtools", "MuPeXI")):
             tick.set_fontweight("bold")
 
-    ax.set_xlim(0, max(max(v_cta), max(v_fp)) + 0.145)
+    ax.set_xlim(0, max(max(v_cta), max(v_fp)) + 0.14)
     for i, r in enumerate(rows):
         ax.text(r["cta_auprc"] + 0.005, y[i] + h / 2, f"{r['cta_auprc']:.3f}", va="center", fontsize=FONT_VALUE, color="#0F766E")
         ax.text(r["full_2line_auprc"] + 0.005, y[i] - h / 2, f"{r['full_2line_auprc']:.3f} ({r['full_p500']:.0f}%)", va="center", fontsize=FONT_VALUE, color=BLUE, fontweight="bold")
@@ -840,7 +836,7 @@ def fig12_blind_validation_vault_full_and_ctas(vault: list[dict]) -> None:
     ax.grid(axis="x", linestyle="--", color=GRID)
     finish_titled_legend(
         fig, ax_leg, ax,
-        "Final Blind Validation Vault (Full Proteome & 487 CTAs): Pipelines vs. Ensembles",
+        "Blind Validation: COLO829, HCC1395 | Biognosys (DIA) | Proteome & CTAs",
         "Held-Out Blind Validation AUPRC (COLO829 & HCC1395 Mean; Frozen Rules)",
     )
     save_fig(fig, "fig12_blind_validation_full_and_ctas.png")
@@ -851,7 +847,7 @@ def fig13_blind_validation_vault_somatic(vault: list[dict]) -> None:
     rows = sorted(rows, key=lambda r: r["somatic_auprc"])
     n = len(rows)
 
-    fig, ax_leg, ax = new_fig_with_legend(8.0, legend_rows=3)
+    fig, ax_leg, ax = new_fig_with_legend(7.6, legend_rows=3)
     y = np.arange(n)
     h = 0.58
 
@@ -873,7 +869,7 @@ def fig13_blind_validation_vault_somatic(vault: list[dict]) -> None:
         if any(k in r["name"] for k in ("Open-Source Default", "Three-Model", "Cysteine Rescue", "OpenVax v1 (", "LENS ", "pVACtools", "MuPeXI")):
             tick.set_fontweight("bold")
 
-    ax.set_xlim(0, max(vals) + 0.23)
+    ax.set_xlim(0, max(vals) + 0.22)
     for i, r in enumerate(rows):
         ax.text(
             r["somatic_auprc"] + 0.010, y[i],
@@ -884,14 +880,14 @@ def fig13_blind_validation_vault_somatic(vault: list[dict]) -> None:
     handles = [
         Patch(facecolor="#94A3B8", alpha=0.9, label="Published Pipeline Baselines (OpenVax v1, LENS, pVACtools, MuPeXI)"),
         Patch(facecolor=BLUE, alpha=0.9, label="Single-Model Uncompressed Inverse %Rank Baselines"),
-        Patch(facecolor=CORAL, alpha=0.9, label="Frozen Discovery-Selected Recipes (Locked on NUT Carcinoma)"),
+        Patch(facecolor=CORAL, alpha=0.9, label="Frozen Discovery-Selected Recipes (Locked on TC-797, 10-15, 14169, PER403)"),
     ]
     ax.tick_params(axis="x", labelsize=FONT_TICK)
     ax.grid(axis="x", linestyle="--", color=GRID)
     finish_titled_legend(
         fig, ax_leg, ax,
-        "Final Blind Validation Vault (1,362 Somatic Mutations): Pipelines vs. Ensembles",
-        "Held-Out Stage 2C Somatic Mutation AUPRC (1,362 Mutations; Top-5/10/20 of 12)",
+        "Blind Validation: COLO829, HCC1395 | Biognosys (DIA) | Mutant (1,362 Mutations)",
+        "Held-Out Somatic Mutation AUPRC (1,362 Mutations; Top-5/10/20 of 12 Confirmed Neoantigens)",
         handles=handles,
     )
     save_fig(fig, "fig13_blind_validation_somatic.png")
