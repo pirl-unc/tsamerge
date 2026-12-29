@@ -40,6 +40,15 @@ Both reference GRCh38 WT (`--wt-action`) and patient-personalized germline self-
 - `--self-proteome-fasta`: pre-translated patient-normal / germline protein FASTA (zero extra dependencies)
 - `--germline-cache-fasta`: cache translated germline self proteins across runs
 
+## Peptide-Level Coding-Transcript Abundance & Translation Rate Weighting
+
+`tsamerge` quantifies peptide-level coding-transcript & paralog abundance (`peptide_tpm`) and nascent protein synthesis rates using the finalized OpenVax / PIRL-UNC 4-quantity abundance vocabulary (aligned with `topiary`, `orfdata`, `vaxrank`, `isovar`, and `oncoref`):
+
+- **Multi-paralog & isoform summing (`peptide_tpm`)**: Sums TPM across all encoding protein-coding transcripts (`n_encoding_genes`, `n_encoding_txs`), excluding non-coding, retained-intron, and NMD biotypes while preserving bulk gene `tpm` and `coding_isoform_frac`.
+- **Multi-modal RNA blending (`--transcript-tpm`)**: Repeatable across short-read (`kallisto`/`Salmon`) and long-read (`PacBio Kinnex`/`pigeon` `FL_TPM`) tables (`[LABEL:]PATH[:WEIGHT]`).
+- **Explicit translation scale weighting (`--translation-efficiency-table`, `--translation-efficiency-alpha`, `--translation-rate-table`)**: Supports `ln_translation_efficiency_residual` (`exp(alpha * r)` -> `relative_translation_weight`, `relative_protein_synthesis_rate`), `ln_translation_efficiency` (`exp(alpha * s)` -> `translation_rate`, `protein_synthesis_rate`), `log2_translation_efficiency` (`2^(alpha * s)` -> `translation_rate`, `protein_synthesis_rate`), and linear `translation_rate`, while rejecting `linear_mean_ribosome_load` from log transforms and preserving missing `NaN != 0.0`.
+- **Ensembl release-mismatch auditing (`--release-mismatch-action`)**: Detects genes where bulk `gene_tpm > 0` yet matched transcript TPM is `0` (Ensembl release churn), logs `tx_release_mismatch` in `audit/<sample>_abundance_audit.tsv`, and supports `fallback_gene_tpm` (default), `mark`, or `error`.
+
 ## Antigen Taxonomy & Filtering
 
 `tsamerge` tracks both **coarse groups** and **fine-grained classes**:

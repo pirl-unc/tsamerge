@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import math
 import re
 import zipfile
 from collections import Counter
@@ -66,6 +67,8 @@ def _fmt_score_value(key: str, val: Any) -> str:
     if isinstance(val, bool):
         return str(val)
     if isinstance(val, float):
+        if math.isnan(val):
+            return ""
         kl = key.lower()
         if kl.endswith("_ba") or kl.endswith("_ba_no_flank") or "affinity" in kl or kl.endswith("_nm"):
             return f"{val:.2f}"
@@ -543,6 +546,26 @@ def _write_sample_files(
                     "germline_sv_overlap": ";".join(pr.germline_sv_overlap),
                     "mutation_summary": pr.mutation_summary,
                     "genomic_variant": pr.genomic_variant,
+                })
+
+    if result.abundance_audit:
+        ab_fields = [
+            "peptide", "genes", "flag", "gene_tpm", "coding_transcript_tpm",
+            "total_transcript_tpm", "used_gene_tpm_fallback", "details",
+        ]
+        with (out / "audit" / f"{sample}_abundance_audit.tsv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=ab_fields, delimiter="\t", lineterminator="\n")
+            w.writeheader()
+            for rec in result.abundance_audit:
+                w.writerow({
+                    "peptide": rec.peptide,
+                    "genes": ";".join(rec.genes),
+                    "flag": rec.flag,
+                    "gene_tpm": _fmt_score_value("gene_tpm", rec.gene_tpm),
+                    "coding_transcript_tpm": _fmt_score_value("coding_transcript_tpm", rec.coding_transcript_tpm),
+                    "total_transcript_tpm": _fmt_score_value("total_transcript_tpm", rec.total_transcript_tpm),
+                    "used_gene_tpm_fallback": str(rec.used_gene_tpm_fallback),
+                    "details": rec.details,
                 })
 
     prov_fields = [
