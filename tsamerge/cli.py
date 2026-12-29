@@ -61,6 +61,7 @@ from .ms_qc import (
     verify_ms_detections,
 )
 from .peptides import extract_target_peptides
+from .proteome_report import generate_proteome_report
 from .qc import flag_artifacts
 from .runs import (
     SourceRun,
@@ -622,6 +623,26 @@ def make_parser() -> argparse.ArgumentParser:
         default=None,
         help=f"Source GCS bucket URI (default: TSAMERGE_EXPERIMENTS_BUCKET or {DEFAULT_EXPERIMENTS_BUCKET})",
     )
+
+    pr = sub.add_parser(
+        "proteome-report",
+        help="Generate a diagnostic PDF, 300-DPI component PNG figures, and JSON summary from a proteome-wide prediction table",
+    )
+    pr.add_argument("--input", required=True, help="Input Parquet, TSV, or CSV proteome prediction table")
+    pr.add_argument("--output-dir", required=True, help="Output directory for proteome_report.pdf, figures/*.png, and JSON summary")
+    pr.add_argument("--sample-id", default=None, help="Sample / cohort display name (default: input stem)")
+    pr.add_argument("--ms-col", default=None, help="Optional binary MS detection column name (auto-detected when omitted)")
+    pr.add_argument(
+        "--exclude-alleles",
+        action="append",
+        nargs="+",
+        default=None,
+        help="Optional HLA alleles to mask as LOH/absent (space- or comma-separated)",
+    )
+    pr.add_argument("--no-auto-loh", action="store_true", help="Disable automatic LOH masking of severely depleted HLA alleles")
+    pr.add_argument("--target-prevalence", type=float, default=0.0025, help="Prevalence for matched AUPRC/P@k (default: 0.0025)")
+    pr.add_argument("--top-k", type=int, default=500, help="Top-k cutoff for precision@k evaluation (default: 500)")
+    pr.add_argument("--dpi", type=int, default=300, help="PNG resolution in DPI (default: 300)")
     return parser
 
 
@@ -1315,6 +1336,32 @@ def _cmd_experiments(args: argparse.Namespace) -> int:
     raise ValueError(f"Unsupported experiments subcommand: {sub!r}")
 
 
+def _cmd_proteome_report(args: argparse.Namespace) -> int:
+    res = generate_proteome_report(
+        args.input,
+        args.output_dir,
+        sample_id=args.sample_id,
+        ms_col=args.ms_col,
+        exclude_alleles=_split_csv_arg(args.exclude_alleles),
+        auto_loh=not bool(args.no_auto_loh),
+        target_prevalence=float(args.target_prevalence),
+        top_k=int(args.top_k),
+        dpi=int(args.dpi),
+    )
+    print(f"Generated {res.mode} proteome report for {res.sample_id} ({res.n_rows:,} peptides)")
+    if res.flagged_loh_alleles:
+        print(f"  Flagged functional HLA LOH alleles: {', '.join(res.flagged_loh_alleles)}")
+    if res.tryptic_qc is not None and res.tryptic_qc.flagged_tryptic_carryover:
+        print(
+            f"  WARNING: Tryptic carryover flagged ({res.tryptic_qc.nonbinder_pct:.1f}% non-binders; "
+            f"{res.tryptic_qc.full_tryptic_pct:.1f}% full-tryptic)"
+        )
+    print(f"  PDF:     {res.pdf_path}")
+    print(f"  PNGs:    {len(res.figure_paths)} figures in {res.output_dir / 'figures'}")
+    print(f"  Summary: {res.summary_json_path}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
@@ -1330,6 +1377,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_compare_runs(args)
     if args.command == "experiments":
         return _cmd_experiments(args)
+    if args.command == "proteome-report":
+        return _cmd_proteome_report(args)
     return _cmd_merge(args)
 
 

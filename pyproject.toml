@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tsamerge"
-version = "0.7.8"
+version = "0.7.9"
 description = "Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export tumor-specific antigen (TSA) predictions across pipelines"
 readme = "README.md"
 license = {text = "Apache-2.0"}
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "edlib>=1.3.9",
     "mhcgnomes>=2.0.0",
@@ -19,8 +19,8 @@ ensembl = ["pyensembl>=2.3.0"]
 germline = ["pyensembl>=2.3.0", "varcode>=14.2.3"]
 scoring = ["mhctools>=4.0.0"]
 mhcflurry = ["mhctools>=4.0.0", "mhcflurry>=2.1.0"]
-report = ["reportlab>=4.0.0"]
-all = ["pyensembl>=2.3.0", "varcode>=14.2.3", "mhctools>=4.0.0", "mhcflurry>=2.1.0", "reportlab>=4.0.0"]
+report = ["reportlab>=4.0.0", "matplotlib>=3.8.0", "numpy>=2,<3", "pandas>=3,<4", "pyarrow>=15.0.0"]
+all = ["pyensembl>=2.3.0", "varcode>=14.2.3", "mhctools>=4.0.0", "mhcflurry>=2.1.0", "reportlab>=4.0.0", "matplotlib>=3.8.0", "numpy>=2,<3", "pandas>=3,<4", "pyarrow>=15.0.0"]
 dev = ["pytest>=8.0", "ruff>=0.6.0", "ty>=1.1,<2"]
 
 [project.scripts]
@@ -31,7 +31,7 @@ include = ["tsamerge*"]
 
 [tool.ruff]
 line-length = 110
-target-version = "py39"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
@@ -42,7 +42,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ty.environment]
-python-version = "3.9"
+python-version = "3.11"
 
 [tool.ty.src]
 include = ["tsamerge"]

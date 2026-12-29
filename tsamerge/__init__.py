@@ -1,6 +1,6 @@
 """tsamerge: Merge, deduplicate, QC-flag, WT-annotate, MHC-rescore, and export TSA predictions across pipelines."""
 
-__version__ = "0.7.8"
+__version__ = "0.7.9"
 
 from .abundance import (
     ABUNDANCE_VOCABULARY_COLUMNS,
@@ -108,6 +108,24 @@ from .ms_qc import (
     verify_ms_detections,
 )
 from .peptides import extract_target_peptides
+from .proteome_report import (
+    AlleleDepletionRecord,
+    ChemistryBiasRecord,
+    PredictorMetricRecord,
+    ProteomeReportResult,
+    TrypticQcSummary,
+    audit_allele_depletion,
+    audit_chemistry_bias,
+    audit_tryptic_contamination,
+    compute_auroc,
+    compute_average_precision,
+    compute_precision_at_k,
+    detect_proteome_columns,
+    evaluate_proteome_predictors,
+    generate_proteome_report,
+    mask_loh_alleles,
+    required_proteome_columns,
+)
 from .qc import flag_artifacts
 from .report import generate_sample_pdf_report
 from .runs import (
@@ -156,11 +174,13 @@ __all__ = [
     "__version__",
     "ABUNDANCE_VOCABULARY_COLUMNS",
     "AbundanceAuditRecord",
+    "AlleleDepletionRecord",
     "AlleleScore",
     "AntigenClass",
     "AntigenFilter",
     "AntigenGroup",
     "CanonicalProtein",
+    "ChemistryBiasRecord",
     "DEFAULT_EXPERIMENTS_BUCKET",
     "DEFAULT_EXPERIMENTS_REGION",
     "DEFAULT_MULTI_ISOFORM_ORF_METHODS",
@@ -195,6 +215,8 @@ __all__ = [
     "PeptideRecord",
     "PeptideScorer",
     "PrecomputedScorer",
+    "PredictorMetricRecord",
+    "ProteomeReportResult",
     "ProvenanceEntry",
     "RELATIVE_TRANSLATION_WEIGHT_UNITS",
     "RUN_TSV_FIELDS",
@@ -214,19 +236,28 @@ __all__ = [
     "TranscriptIndex",
     "TranscriptRecord",
     "TranslationEfficiencyTable",
+    "TrypticQcSummary",
     "UNALIGNED_WT_PEPTIDES",
     "align_protein_to_wt",
     "annotate_peptide",
     "annotate_peptide_abundance",
     "apply_germline_checks",
+    "audit_allele_depletion",
+    "audit_chemistry_bias",
+    "audit_tryptic_contamination",
     "blend_transcript_abundances",
     "classify_sequencing_modality",
     "collapse_alt_isoforms",
     "compare_runs",
     "compare_runs_from_tsv",
+    "compute_auroc",
+    "compute_average_precision",
     "compute_peptide_abundance",
+    "compute_precision_at_k",
     "convert_translation_value",
+    "detect_proteome_columns",
     "discover_runs_registry",
+    "evaluate_proteome_predictors",
     "export_bundle",
     "export_ms_verification_report",
     "export_multi_sample_bundle",
@@ -235,6 +266,7 @@ __all__ = [
     "format_experiment_folder",
     "format_experiments_table",
     "format_predictor_column",
+    "generate_proteome_report",
     "generate_sample_pdf_report",
     "is_coding_biotype",
     "isolate_merge_result",
@@ -266,6 +298,7 @@ __all__ = [
     "load_transcript_tpm",
     "load_translation_efficiency_table",
     "load_vaxrank_csv",
+    "mask_loh_alleles",
     "merge_sources",
     "normalize_data_source",
     "normalize_epitope_method",
@@ -287,6 +320,7 @@ __all__ = [
     "render_experiment_yaml",
     "render_index_yaml",
     "render_manifest_tsv",
+    "required_proteome_columns",
     "resolve_experiments_bucket",
     "save_scores_tsv",
     "scan_local_experiment_dir",
