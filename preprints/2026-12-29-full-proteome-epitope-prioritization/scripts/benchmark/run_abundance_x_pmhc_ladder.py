@@ -40,7 +40,14 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from benchmark_common import default_cache_dir, default_results_dir, eval_pair, mut_rec_all_ks
+from benchmark_common import (
+    default_cache_dir,
+    default_results_dir,
+    eval_pair,
+    load_all_cohorts,
+    load_gene_symbol_to_id_map,
+    mut_rec_all_ks,
+)
 
 CACHE = default_cache_dir()
 COLO_CACHE = CACHE / "colo_hcc_full_proteome_v1"
@@ -183,8 +190,7 @@ def main() -> None:
     map_sh = dict(zip(canon["gene_id"].astype(str), (canon["simple_te_human"] - med_sh).fillna(0.0)))
     map_sj = dict(zip(canon["gene_id"].astype(str), (canon["simple_te_joint"] - med_sj).fillna(0.0)))
     map_rb = dict(zip(canon["gene_id"].astype(str), (canon["tx_ribonn_mean_te"] - med_rb).fillna(0.0)))
-    g_meta = pd.read_parquet(SC / "proteome_abundance_data" / "modal_inputs" / "genes_19745_full.parquet", columns=["gene_id", "gene_symbol"])
-    sym_to_gid = dict(zip(g_meta["gene_symbol"].astype(str), g_meta["gene_id"].astype(str)))
+    sym_to_gid = load_gene_symbol_to_id_map(CACHE)
 
     nut_proc = pd.read_parquet(NUT_CACHE / "nut_union_processing.parquet", columns=["peptide", "pep_human_nterm_cterm"]).drop_duplicates("peptide")
     nut_fp = {}
@@ -217,7 +223,7 @@ def main() -> None:
         del df
         gc.collect()
 
-    cohorts = load_all_cohorts()
+    cohorts = load_all_cohorts(CACHE)
     cta_c = pack(cohorts["cc"], map_sh, map_sj, map_rb, sym_to_gid, False, y_override=cohorts["yc"])
     cta_h = pack(cohorts["ch"], map_sh, map_sj, map_rb, sym_to_gid, False, y_override=cohorts["yh"])
     mut_c = pack(cohorts["mc"], map_sh, map_sj, map_rb, sym_to_gid, True)

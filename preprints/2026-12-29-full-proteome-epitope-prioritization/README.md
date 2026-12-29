@@ -1,7 +1,7 @@
 # Full-Proteome MHC Class I Epitope Prioritization: Discovery-to-Blind-Validation Study
 
 **Frozen Snapshot Date:** 2026-12-29
-**Synchronized Package Version:** `tsamerge 0.7.3` (ecosystem: `mhctools 4.52.16`, `mhcflurry 2.5.45`, `orfdata 0.85.1`, `topiary 6.49`, `oncoref`, `mhcgnomes`, `runplz`)
+**Synchronized Package Version:** `tsamerge 0.7.5` (ecosystem: `mhctools 4.52.16`, `mhcflurry 2.5.45`, `orfdata 0.85.1`, `topiary 6.49`, `oncoref`, `mhcgnomes`, `runplz`)
 
 > This directory is a frozen, dated point-in-time snapshot archiving the full technical report, all 15 print-native 300 DPI figures, all machine-readable experiment result JSONs, and the Modal, archive, benchmark, and report-generation scripts from our 11.0-million-peptide full-proteome MHC Class I prioritization study. Reusable multi-predictor proteome orchestration is tracked upstream in `openvax/topiary#962`, `#963`, `#964` and `pirl-unc/runplz#471`.
 

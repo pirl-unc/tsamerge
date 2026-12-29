@@ -19,7 +19,7 @@ and RNA + translation efficiency (orfdata 0.85.1 SimpleTE v3 & RiboNN) is evalua
     - Stage 2C (All 1,362 Somatic Mutations): 12 MS-confirmed mutant neoantigens (mutation-summed AUPRC + Top-K).
 
 Saves complete machine-readable results to:
-  scratch/blog_experiments/full_proteome_100pct_sweep.json
+  results/full_proteome_100pct_sweep.json
 """
 from __future__ import annotations
 
@@ -40,6 +40,8 @@ from benchmark_common import (
     default_cache_dir,
     default_results_dir,
     eval_pair,
+    load_all_cohorts,
+    load_gene_symbol_to_id_map,
     mut_rec_all_ks,
 )
 
@@ -310,11 +312,10 @@ def main() -> None:
     map_sh = dict(zip(canon["gene_id"].astype(str), (canon["simple_te_human"] - med_sh).fillna(0.0)))
     map_sj = dict(zip(canon["gene_id"].astype(str), (canon["simple_te_joint"] - med_sj).fillna(0.0)))
     map_rb = dict(zip(canon["gene_id"].astype(str), (canon["tx_ribonn_mean_te"] - med_rb).fillna(0.0)))
-    g_meta = pd.read_parquet(SC / "proteome_abundance_data" / "modal_inputs" / "genes_19745_full.parquet", columns=["gene_id", "gene_symbol"])
-    sym_to_gid = dict(zip(g_meta["gene_symbol"].astype(str), g_meta["gene_id"].astype(str)))
+    sym_to_gid = load_gene_symbol_to_id_map(CACHE)
 
-    ref_big_nut = pd.read_parquet(NUT_SCORED_SMALL / "ref_10k_bigmhc_sorted.parquet")
-    ref_cap_nut = pd.read_parquet(NUT_SCORED_SMALL / "ref_10k_caphla_sorted.parquet")
+    ref_big_nut = pd.read_parquet(NUT_CACHE / "ref_10k_bigmhc_sorted.parquet")
+    ref_cap_nut = pd.read_parquet(NUT_CACHE / "ref_10k_caphla_sorted.parquet")
     ref_big_ch = pd.read_parquet(COLO_CACHE / "ref_10k_bigmhc_sorted.parquet")
     ref_cap_ch = pd.read_parquet(COLO_CACHE / "ref_10k_caphla_sorted.parquet")
 
@@ -345,16 +346,16 @@ def main() -> None:
         gc.collect()
 
         # NUT CTAs + PRM (all 488 CTAs/NUTM1 & all 40 PRM copy-number measurements!)
-        dc = pd.read_parquet(NUT_SCORED_SMALL / f"{ck}_cta_tierB_base.parquet")
-        dp = pd.read_parquet(NUT_SCORED_SMALL / f"{ck}_prm_base.parquet")
+        dc = pd.read_parquet(CTA_CACHE / f"{ck}_cta_tierB_base.parquet")
+        dp = pd.read_parquet(CTA_CACHE / f"{ck}_prm_base.parquet")
         for suf in ("mhcprime", "nmp42", "bigmhc", "caphla", "deeptap", "processing"):
-            sdf = pd.read_parquet(NUT_SCORED_SMALL / f"{ck}_{suf}.parquet").drop_duplicates("peptide")
+            sdf = pd.read_parquet(CTA_CACHE / f"{ck}_{suf}.parquet").drop_duplicates("peptide")
             dc = dc.merge(sdf, on="peptide", how="left")
             dp = dp.merge(sdf, on="peptide", how="left")
         for dt, ap_s in ((dc, "cta"), (dp, "prm")):
             dt["bigmhc_smooth_pct"] = apply_smooth_ref_pct(dt, "bigmhc_el", "bigmhc_el_best_allele", ref_big_nut)
             dt["caphla_smooth_pct"] = apply_smooth_ref_pct(dt, "caphla_el", "caphla_el_best_allele", ref_cap_nut)
-            ap = pd.read_parquet(AP_SMALL_DIR / f"{ck}_{ap_s}_hlapollo.parquet")
+            ap = pd.read_parquet(CTA_CACHE / f"{ck}_{ap_s}_hlapollo.parquet")
             for col in ap.columns:
                 if col != "peptide":
                     dt[col] = ap[col].to_numpy()
@@ -381,11 +382,11 @@ def main() -> None:
         gc.collect()
 
     # 3. Stage 2B (All 487 Curated CTAs) & Stage 2C (All 1,362 Somatic Mutations)
-    cohorts = load_all_cohorts()
+    cohorts = load_all_cohorts(CACHE)
     cc_df, ch_df, mc_df, mh_df = cohorts["cc"].copy(), cohorts["ch"].copy(), cohorts["mc"].copy(), cohorts["mh"].copy()
     yc, yh, amc, amh = cohorts["yc"], cohorts["yh"], cohorts["amc"], cohorts["amh"]
     for dt, ap_name in ((cc_df, "COLO829_cta"), (ch_df, "HCC1395_cta"), (mc_df, "COLO829_somatic"), (mh_df, "HCC1395_somatic")):
-        ap = pd.read_parquet(AP_SMALL_DIR / f"{ap_name}_hlapollo.parquet")
+        ap = pd.read_parquet(CTA_CACHE / f"{ap_name}_hlapollo.parquet")
         for col in ap.columns:
             if col != "peptide":
                 dt[col] = ap[col].to_numpy()

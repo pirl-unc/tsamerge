@@ -204,3 +204,192 @@ def apply_smooth_ref_pct(
         pct = 100.0 * sigmoid(eta)
         out[np.flatnonzero(mask)[ok]] = pct
     return out
+
+
+def load_gene_symbol_to_id_map(cache_dir: Path | None = None) -> dict[str, str]:
+    """Build a gene_symbol -> Ensembl gene_id lookup strictly from EPITOPE_BENCH_CACHE."""
+    cache = Path(cache_dir) if cache_dir is not None else default_cache_dir()
+    sym_to_gid: dict[str, str] = {}
+
+    ens_path = cache / "ensembl115_archive" / "ensembl115_proteins.parquet"
+    if ens_path.exists():
+        enp = pd.read_parquet(ens_path, columns=["gene_id", "gene_symbol"]).dropna()
+        for sym, gid in zip(enp["gene_symbol"].astype(str), enp["gene_id"].astype(str)):
+            sym_to_gid[sym] = gid.split(".")[0]
+
+    for rel in (
+        "nut_full_proteome_v1/noncta_gene_lookup.parquet",
+        "colo_hcc_full_proteome_v1/noncta_gene_lookup.parquet",
+    ):
+        p = cache / rel
+        if p.exists():
+            df = pd.read_parquet(p, columns=["gene_id", "gene_symbol"]).dropna()
+            for sym, gid in zip(df["gene_symbol"].astype(str), df["gene_id"].astype(str)):
+                sym_to_gid[sym] = gid.split(".")[0]
+
+    cta_genes_path = cache / "cta_somatic_prm_v1" / "cta_study_genes.tsv"
+    if cta_genes_path.exists():
+        cdf = pd.read_csv(cta_genes_path, sep="\t", usecols=["gene_id", "gene_symbol"]).dropna()
+        for sym, gid in zip(cdf["gene_symbol"].astype(str), cdf["gene_id"].astype(str)):
+            sym_to_gid[sym] = gid.split(".")[0]
+
+    return sym_to_gid
+
+
+def load_gene_ribonn_te_map(cache_dir: Path | None = None) -> dict[str, float]:
+    """Build UPPER(gene_symbol) -> canonical RiboNN mean TE strictly from EPITOPE_BENCH_CACHE."""
+    cache = Path(cache_dir) if cache_dir is not None else default_cache_dir()
+    sym_te: dict[str, float] = {}
+
+    sym_to_gid = load_gene_symbol_to_id_map(cache)
+    gid_to_syms: dict[str, list[str]] = {}
+    for sym, gid in sym_to_gid.items():
+        gid_to_syms.setdefault(gid, []).append(sym.strip().upper())
+
+    te_path = cache / "orfdata_simple_te_v3.parquet"
+    if te_path.exists():
+        te_df = pd.read_parquet(te_path, columns=["gene_id", "is_canon", "tx_ribonn_mean_te"])
+        canon = te_df[te_df["is_canon"] == 1].drop_duplicates("gene_id")
+        for gid, val in zip(canon["gene_id"].astype(str), canon["tx_ribonn_mean_te"]):
+            if pd.notna(val):
+                for sym_u in gid_to_syms.get(gid.split(".")[0], ()):
+                    sym_te[sym_u] = float(val)
+
+    # Overlay exact canonical gene-level RiboNN TE from non-CTA lookups and unified CTA rows
+    for rel in (
+        "nut_full_proteome_v1/noncta_gene_lookup.parquet",
+        "colo_hcc_full_proteome_v1/noncta_gene_lookup.parquet",
+    ):
+        p = cache / rel
+        if p.exists():
+            df = pd.read_parquet(p, columns=["gene_symbol", "ribonn_mean_te"]).dropna()
+            for sym, val in zip(df["gene_symbol"].astype(str), df["ribonn_mean_te"]):
+                sym_te[sym.strip().upper()] = float(val)
+
+    for cell in ("COLO829", "HCC1395"):
+        up = cache / "unified_full_proteome_v1" / f"{cell}_full_proteome.parquet"
+        if up.exists():
+            udf = pd.read_parquet(up, columns=["primary_gene", "ribonn_te", "is_cta"])
+            udf = udf[udf["is_cta"] == 1].dropna(subset=["primary_gene", "ribonn_te"]).drop_duplicates("primary_gene")
+            for sym, val in zip(udf["primary_gene"].astype(str), udf["ribonn_te"]):
+                sym_te[sym.strip().upper()] = float(val)
+
+    return sym_te
+
+
+def load_all_cohorts(cache_dir: Path | None = None) -> dict[str, object]:
+    """Load Stage 2B CTA and Stage 2C somatic cohorts strictly from EPITOPE_BENCH_CACHE.
+
+    Returns the exact dictionary schema expected by ``run_100pct_full_proteome_sweep.py``
+    and ``run_abundance_x_pmhc_ladder.py``: ``cc``, ``ch``, ``yc``, ``yh``, ``mc``,
+    ``mh``, ``amc``, ``amh``, ``pc_c``, and ``pc_h``.
+    """
+    cache = Path(cache_dir) if cache_dir is not None else default_cache_dir()
+    cta_dir = cache / "cta_somatic_prm_v1"
+    somatic_dir = cache / "somatic_mutants_v1"
+
+    sym_te = load_gene_ribonn_te_map(cache)
+
+    cta_genes = pd.read_csv(cta_dir / "cta_study_genes.tsv", sep="\t")
+    sym_ctpm = dict(
+        zip(
+            cta_genes["gene_symbol"].astype(str).str.strip().str.upper(),
+            cta_genes["colo_tpm"].fillna(0.0).astype(float),
+        )
+    )
+    sym_htpm = dict(
+        zip(
+            cta_genes["gene_symbol"].astype(str).str.strip().str.upper(),
+            cta_genes["hcc_tpm"].fillna(0.0).astype(float),
+        )
+    )
+
+    def enrich_cta(df: pd.DataFrame, tmap: dict[str, float]) -> pd.DataFrame:
+        d = df.copy()
+        d["gene_tpm"] = d["tpm"].fillna(0.0).clip(lower=0.0)
+        pep_tpm: list[float] = []
+        psyn05: list[float] = []
+        psyn10: list[float] = []
+        tr05: list[float] = []
+        tr10: list[float] = []
+        for r in d.itertuples(index=False):
+            gs = [t.strip().upper() for t in str(r.all_cta_genes).split(";") if t.strip()]
+            pt = sum(tmap.get(g, 0.0) for g in gs)
+            s05 = sum(tmap.get(g, 0.0) * (2.0 ** (0.5 * sym_te.get(g, 0.0))) for g in gs)
+            s10 = sum(tmap.get(g, 0.0) * (2.0 ** (1.0 * sym_te.get(g, 0.0))) for g in gs)
+            base_t = max(float(r.tpm) if pd.notna(r.tpm) else 0.0, 0.0)
+            g0 = str(r.primary_gene).strip().upper()
+            te0 = sym_te.get(g0, 0.0)
+            pep_tpm.append(pt if pt > 0 else base_t)
+            psyn05.append(s05 if s05 > 0 else base_t * (2.0 ** (0.5 * te0)))
+            psyn10.append(s10 if s10 > 0 else base_t * (2.0 ** (1.0 * te0)))
+            tr05.append(2.0 ** (0.5 * te0))
+            tr10.append(2.0 ** (1.0 * te0))
+        d["peptide_tpm"] = np.asarray(pep_tpm, dtype=float)
+        d["protein_synthesis_a05"] = np.asarray(psyn05, dtype=float)
+        d["protein_synthesis_a10"] = np.asarray(psyn10, dtype=float)
+        d["translation_rate_a05"] = np.asarray(tr05, dtype=float)
+        d["translation_rate_a10"] = np.asarray(tr10, dtype=float)
+        if "eramer_k3_4_mean" not in d.columns and {"eramer_k3", "eramer_k4"}.issubset(d.columns):
+            k3 = d["eramer_k3"].to_numpy(float)
+            k4 = d["eramer_k4"].to_numpy(float)
+            with np.errstate(invalid="ignore"):
+                d["eramer_k3_4_mean"] = np.where(
+                    np.isfinite(k3) & np.isfinite(k4),
+                    0.5 * (k3 + k4),
+                    np.where(np.isfinite(k3), k3, k4),
+                )
+        d["is_hla_c"] = d["mf_flank_best_allele"].astype(str).str.contains("HLA-C", regex=False).astype(float)
+        return d
+
+    cc = enrich_cta(pd.read_parquet(cta_dir / "COLO829_cta_tierB_all_scores.parquet"), sym_ctpm)
+    ch = enrich_cta(pd.read_parquet(cta_dir / "HCC1395_cta_tierB_all_scores.parquet"), sym_htpm)
+
+    def enrich_mut(sample: str) -> pd.DataFrame:
+        m = pd.read_parquet(somatic_dir / f"{sample}_somatic_all_scores.parquet")
+        if "in_tierB" in m.columns:
+            m = m[m["in_tierB"] == 1].reset_index(drop=True)
+        else:
+            m = m.reset_index(drop=True)
+        gup = m["primary_gene"].astype(str).str.split("--").str[0].str.upper().str.strip()
+        te_v = gup.map(sym_te).fillna(0.0).to_numpy(float)
+        m["gene_tpm"] = m["patient_gene_tpm"].fillna(0.0).clip(lower=0.0)
+        m["peptide_tpm"] = m["alt_tpm"].fillna(0.0).clip(lower=0.0)
+        m["translation_rate_a05"] = np.power(2.0, 0.5 * te_v)
+        m["translation_rate_a10"] = np.power(2.0, 1.0 * te_v)
+        m["protein_synthesis_a05"] = m["peptide_tpm"].to_numpy(float) * m["translation_rate_a05"].to_numpy(float)
+        m["protein_synthesis_a10"] = m["peptide_tpm"].to_numpy(float) * m["translation_rate_a10"].to_numpy(float)
+        if "eramer_k3_4_mean" not in m.columns:
+            if "eramer_mean_34" in m.columns:
+                m["eramer_k3_4_mean"] = m["eramer_mean_34"].to_numpy(float)
+            elif {"eramer_k3", "eramer_k4"}.issubset(m.columns):
+                k3 = m["eramer_k3"].to_numpy(float)
+                k4 = m["eramer_k4"].to_numpy(float)
+                m["eramer_k3_4_mean"] = np.where(
+                    np.isfinite(k3) & np.isfinite(k4),
+                    0.5 * (k3 + k4),
+                    np.where(np.isfinite(k3), k3, k4),
+                )
+        m["is_hla_c"] = m["mf_flank_best_allele"].astype(str).str.contains("HLA-C", regex=False).astype(float)
+        return m
+
+    mc = enrich_mut("COLO829")
+    mh = enrich_mut("HCC1395")
+
+    amc = MutationAggregator(mc)
+    amh = MutationAggregator(mh)
+    pc_c = np.add.reduceat(mc["is_ms_hit"].to_numpy(int)[amc.order], amc.starts)
+    pc_h = np.add.reduceat(mh["is_ms_hit"].to_numpy(int)[amh.order], amh.starts)
+
+    return {
+        "cc": cc,
+        "ch": ch,
+        "yc": cc["is_ms_hit"].to_numpy(int),
+        "yh": ch["is_ms_hit"].to_numpy(int),
+        "mc": mc,
+        "mh": mh,
+        "amc": amc,
+        "amh": amh,
+        "pc_c": pc_c,
+        "pc_h": pc_h,
+    }
