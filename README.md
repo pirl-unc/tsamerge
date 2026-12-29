@@ -182,7 +182,7 @@ kept, excluded, raw_scores = score_and_filter_peptides(
 
 ## Technical Reports & Preprints
 
-- [2026-12-29 Full-Proteome MHC Class I Epitope Prioritization Study](preprints/2026-12-29-full-proteome-epitope-prioritization/README.md): Frozen point-in-time preprint snapshot (`tsamerge 0.7.2`), 29-page PDF & Markdown report, 15 print-native 300 DPI figures, benchmark result JSONs, Modal whole-proteome scoring scripts, and Modal cost estimates across 11.0 million full-proteome peptides, 487 CTAs, 40 targeted PRM measurements, and 1,362 somatic mutations.
+- [2026-12-29 Full-Proteome MHC Class I Epitope Prioritization Study](preprints/2026-12-29-full-proteome-epitope-prioritization/README.md): Frozen point-in-time preprint snapshot (`tsamerge 0.7.3`), 29-page PDF & Markdown report, 15 print-native 300 DPI figures, benchmark result JSONs, Modal whole-proteome scoring scripts, and Modal cost estimates across 11.0 million full-proteome peptides, 487 CTAs, 40 targeted PRM measurements, and 1,362 somatic mutations.
 
 ## License
 
