@@ -273,3 +273,19 @@ def test_cli_merge_flank_length_export_and_scoring_forwarding(tmp_path, monkeypa
     assert peps[core].c_flank == c_ctx
 
 
+def test_export_bundle_dotted_directory_name_preserves_full_name_in_zip(tmp_path):
+    """Regression (#44): export_bundle on dotted directory 'delivery_v1.2' writes 'delivery_v1.2.zip'."""
+    from tsamerge.export import export_bundle
+    from tsamerge.merge import merge_sources
+    from tsamerge.models import SourceRecord
+    from tsamerge.taxonomy import AntigenClass
+
+    res = merge_sources(
+        [SourceRecord("Isovar", "i1", "MAAAAKSSSSS", "TP53", AntigenClass.MISSENSE_SNV)],
+        sample_id="S1",
+    )
+    zip_path = export_bundle(res, tmp_path / "delivery_v1.2", create_zip=True)
+    assert zip_path == tmp_path / "delivery_v1.2.zip"
+    assert zip_path.is_file()
+
+

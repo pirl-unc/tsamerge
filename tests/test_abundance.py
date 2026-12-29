@@ -442,3 +442,67 @@ def test_orfdata_085_self_describing_table_schema_and_unavailable_reason(tmp_pat
     assert loaded.unavailable_reasons["ENST00000370257"] == "missing_5utr"
     assert loaded.transcript_versions["ENST00000370263"] == "5"
 
+
+def test_abundance_multi_release_precedence_nan_strings_and_blending_audit():
+    """Regressions (#44): multi-release first-seen precedence, NaN strings, NaN blend weight renorm, and audit accuracy."""
+    # 1. Newer release (first-seen) is never overwritten by older release record
+    idx = TranscriptIndex.from_records([
+        TranscriptRecord("ENST00000100001.5", "NEWGENE", "protein_coding", "MMMAALAEAATLGGG", ensembl_release=115),
+        TranscriptRecord("ENST00000100001.2", "OLDGENE", "nonsense_mediated_decay", "", is_coding=False, ensembl_release=107),
+    ])
+    assert idx.transcripts["ENST00000100001"].gene == "NEWGENE"
+    assert idx.transcripts["ENST00000100001"].is_coding is True
+    assert "OLDGENE" not in idx.transcripts_by_gene
+
+    # 2. NaN string values in units/gene columns never crash or pollute gene maps
+    class _MiniDF:
+        def __init__(self, rows: list[dict]):
+            self.columns = list(rows[0].keys())
+            self._rows = rows
+
+        def to_dict(self, orient: str = "records") -> list[dict]:
+            assert orient == "records"
+            return list(self._rows)
+
+    loaded_te = load_translation_efficiency_table(
+        _MiniDF([
+            {"transcript_id": "ENST00000100001", "ln_translation_efficiency_residual": 0.5, "units": "ln_compositional_regression_residual"},
+            {"transcript_id": "ENST00000100002", "ln_translation_efficiency_residual": float("nan"), "units": float("nan")},
+        ])
+    )
+    assert loaded_te.units == LN_COMPOSITIONAL_REGRESSION_RESIDUAL_UNITS
+    gmap = load_gene_tpm(_MiniDF([{"gene_name": float("nan"), "gene_tpm": 5.0}, {"gene_name": "TP53", "gene_tpm": 12.0}]))
+    assert list(gmap.keys()) == ["TP53"]
+
+    # 3. Blending with explicit None/NaN modality re-normalizes weights instead of treating NaN as 0.0
+    t1 = load_transcript_tpm({"ENST00000100001": 100.0}, name="m1")
+    t2 = load_transcript_tpm({"ENST00000100001": float("nan")}, name="m2")
+    blended = blend_transcript_abundances([t1, t2], weights=[0.5, 0.5])
+    assert blended.transcript_tpm["ENST00000100001"] == pytest.approx(100.0)
+
+    # 4. Unmeasured NaN transcript TPM does NOT falsely trigger tx_release_mismatch
+    res_unm, audit_unm = compute_peptide_abundance(
+        ["AALAEAATL"],
+        idx,
+        transcript_tpm=t2,
+        gene_tpm={"NEWGENE": 50.0},
+    )
+    assert audit_unm == []
+    assert math.isnan(res_unm["AALAEAATL"].peptide_tpm)
+
+    # 5. DNA-only mode uses consistent arithmetic mean across log2 and ln scales
+    idx2 = TranscriptIndex.from_records([
+        TranscriptRecord("ENST00000100001", "G1", "protein_coding", "MMMAALAEAATLGGG"),
+        TranscriptRecord("ENST00000100002", "G1", "protein_coding", "PPPAALAEAATLQQQ"),
+    ])
+    te_log2 = load_translation_efficiency_table(
+        {"ENST00000100001": 0.0, "ENST00000100002": 2.0}, units=LOG2_TRANSLATION_EFFICIENCY_UNITS
+    )
+    te_ln = load_translation_efficiency_table(
+        {"ENST00000100001": 0.0, "ENST00000100002": math.log(4.0)}, units=LN_TRANSLATION_EFFICIENCY_UNITS
+    )
+    r_log2, _ = compute_peptide_abundance(["AALAEAATL"], idx2, translation_table=te_log2)
+    r_ln, _ = compute_peptide_abundance(["AALAEAATL"], idx2, translation_table=te_ln)
+    assert r_log2["AALAEAATL"].translation_multiplier == pytest.approx(r_ln["AALAEAATL"].translation_multiplier)
+    assert r_log2["AALAEAATL"].translation_multiplier == pytest.approx(2.5)
+

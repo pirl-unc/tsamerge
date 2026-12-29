@@ -64,9 +64,14 @@ class _FakeMHCToolsPredictor:
 
 def test_allele_normalization() -> None:
     assert normalize_hla_allele("HLA-A01:01") == "HLA-A*01:01"
+    assert normalize_hla_allele("HLA-A0201") == "HLA-A*02:01"
+    assert normalize_hla_allele("A0201") == "HLA-A*02:01"
     assert normalize_hla_allele("c*03:04") == "HLA-C*03:04"
     assert normalize_hla_allele("B08:01") == "HLA-B*08:01"
-    assert normalize_hla_allele("H-2-Kb") == "H-2-Kb"
+    assert normalize_hla_allele("HLA-E*01:01") == "HLA-E*01:01"
+    assert normalize_hla_allele("H-2-Kb") == "H2-K*b"
+    assert normalize_hla_allele("H2-Kb") == "H2-K*b"
+    assert normalize_hla_allele("DLA-88*001:01") == "DLA-88*001:01"
 
 
 def test_mhctools_scorer_netmhcpan_and_mhcflurry_flanks() -> None:
@@ -837,6 +842,105 @@ def test_mhcflurry_flanks_default_and_no_flank_suffix_coexistence(tmp_path: Path
     assert s["mhcflurry_proc_no_flank"] == 0.40
     assert s["mhcflurry_ba_no_flank"] == 19.4
     assert s["mhcflurry_ba_pr_no_flank"] == 0.03
+
+
+def test_score_cache_flank_isolation_empty_flanks_multi_netmhcpan_and_max_affinity(tmp_path: Path):
+    """Regressions (#44): flank-aware SQLite/TSV caching + legacy migration, empty flanks omitted, multi-NetMHCpan CLI, generic max_affinity_nm."""
+    import argparse
+    import sqlite3
+
+    from tsamerge import SQLiteScoreCache, save_scores_tsv
+    from tsamerge.cli import _build_scorers
+
+    # 1. Empty flanks dict does NOT pass n_flanks=['']*N to MHCflurry
+    fake_pred = _FakeMHCToolsPredictor([
+        _FakePeptideResult(
+            "AALAEAATL",
+            [_FakePred("pMHC_presentation", "HLA-C*03:04", score=0.90, percentile_rank=0.10)],
+        )
+    ])
+    sc_mf = MHCflurryScorer(predictor=fake_pred)
+    sc_mf.score(["AALAEAATL"], ["HLA-C*03:04"], flanks={})
+    assert fake_pred.last_n_flanks is None
+    assert fake_pred.last_c_flanks is None
+
+    # 2. Legacy 11-column SQLite cache auto-migrates and isolates flanked vs unflanked cache entries
+    legacy_db = tmp_path / "legacy.sqlite"
+    with sqlite3.connect(str(legacy_db)) as conn:
+        conn.execute(
+            """
+            CREATE TABLE allele_scores (
+                predictor TEXT NOT NULL, peptide TEXT NOT NULL, allele TEXT NOT NULL,
+                rank_el_pct REAL, score_el REAL, rank_ba_pct REAL, affinity_nm REAL,
+                presentation_pct REAL, presentation_score REAL, processing_score REAL, affinity_pct REAL,
+                PRIMARY KEY (predictor, peptide, allele)
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO allele_scores VALUES ('mhcflurry','AALAEAATL','HLA-C*03:04',NULL,NULL,NULL,500.0,5.0,0.1,0.1,5.0)"
+        )
+    migrated = SQLiteScoreCache(legacy_db)
+    assert migrated.count() == 1
+    assert ("AALAEAATL", "HLA-C*03:04") in migrated.fetch("mhcflurry", ["AALAEAATL"], ["HLA-C*03:04"])
+    # Same peptide with non-empty flanks must NOT hit the stale unflanked row!
+    assert migrated.fetch(
+        "mhcflurry",
+        ["AALAEAATL"],
+        ["HLA-C*03:04"],
+        flanks={"AALAEAATL": ("ACDEFGHIKLMNPQR", "STVWYACDEFGHIKL")},
+    ) == {}
+
+    # Full score_and_filter_peptides check with TSV cache too: unflanked (5.0%) vs flanked (0.1%) never collide
+    tsv_cache = tmp_path / "flank_cache.tsv"
+    save_scores_tsv(
+        tsv_cache,
+        [AlleleScore("AALAEAATL", "HLA-C*03:04", "mhcflurry", presentation_pct=5.0, presentation_score=0.1)],
+    )
+    res_flk = merge_sources(
+        [SourceRecord("Isovar", "i1", "ACDEFGHIKLMNPQRAALAEAATLSTVWYACDEFGHIKL", "SF3B1", AntigenClass.MISSENSE_SNV)],
+        sample_id="S1",
+    )
+    res_flk.proteins[0].alignment = align_protein_to_wt(res_flk.proteins[0], None)
+    peps_flk = [p for p in extract_target_peptides(res_flk.proteins, min_length=9, max_length=9) if p.peptide == "AALAEAATL"]
+    kept_flk, _, _ = score_and_filter_peptides(
+        peps_flk,
+        alleles=["HLA-C*03:04"],
+        scorers=[sc_mf],
+        score_cache=tsv_cache,
+    )
+    assert len(kept_flk) == 1
+    assert kept_flk[0].scores["mhcflurry_pres_pr"] == 0.10
+
+    # 3. CLI --predictor NetMHCpan41 NetMHCpan42 keeps both predictors with distinct names and binaries
+    args = argparse.Namespace(
+        predictor=["NetMHCpan41", "NetMHCpan42"],
+        netmhcpan_bin=None,
+        mhcflurry_models_path=None,
+        mhcflurry_no_flanks=False,
+        mhcflurry_backend=None,
+        score_netmhcpan=False,
+        score_mhcflurry=False,
+        scores_tsv=[],
+        min_peptide_length=8,
+        max_peptide_length=15,
+    )
+    built = _build_scorers(args)
+    assert [s.name for s in built] == ["netmhcpan41", "netmhcpan42"]
+    assert "4.1" in str(built[0]._predictor_kwargs.get("program_name", ""))
+    assert "4.2" in str(built[1]._predictor_kwargs.get("program_name", ""))
+
+    # 4. SelectionCriteria.max_affinity_nm honors generic predictors (e.g. NetMHC4) and nm_ba_best
+    fake_nm4 = _FakeMHCToolsPredictor([
+        _FakePeptideResult("AALAEAATL", [_FakePred("pMHC_affinity", "HLA-C*03:04", value=15.0, percentile_rank=0.2)])
+    ])
+    kept_g, excl_g, _ = score_and_filter_peptides(
+        peps_flk,
+        alleles=["HLA-C*03:04"],
+        scorers=[MHCToolsScorer(fake_nm4, name="netmhc4")],
+        criteria=SelectionCriteria(mode="union", max_affinity_nm=500.0),
+    )
+    assert len(kept_g) == 1 and not excl_g
 
 
 

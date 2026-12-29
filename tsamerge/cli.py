@@ -169,12 +169,16 @@ def _build_scorers(args: argparse.Namespace) -> list[PeptideScorer]:
 
     use_flanks = not bool(getattr(args, "mhcflurry_no_flanks", False))
 
-    for pred_name in _split_csv_arg(args.predictor) or []:
+    requested_preds = _split_csv_arg(args.predictor) or []
+    n_netmhcpan = sum(1 for p in requested_preds if "netmhcpan" in p.lower())
+
+    for pred_name in requested_preds:
         pl = pred_name.lower()
         if "netmhcpan" in pl:
             sc = NetMHCpanScorer(
                 binary=args.netmhcpan_bin,
                 predictor_class=pred_name,
+                name=pl if n_netmhcpan > 1 else "netmhcpan",
                 min_length=min_len,
                 max_length=max_len,
             )

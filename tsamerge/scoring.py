@@ -45,23 +45,37 @@ ALLELE_SCORE_FIELDS = (
     "presentation_score",
     "processing_score",
     "affinity_pct",
+    "n_flank",
+    "c_flank",
 )
 
 
 def normalize_hla_allele(allele: str) -> str:
-    """Normalize human Class I HLA allele nomenclature to ``HLA-A*01:01`` form."""
+    """Normalize MHC allele names across species via ``mhcgnomes`` (with fallback)."""
     a = allele.strip()
     if not a:
         return a
-    m = re.fullmatch(r"(?:HLA-)?([ABC])\*?(\d{2}:\d{2,3})", a, flags=re.IGNORECASE)
+    try:
+        mhcgnomes = importlib.import_module("mhcgnomes")
+        parsed = mhcgnomes.parse(a, raise_on_error=False)
+        if parsed is not None:
+            norm = parsed.to_string()
+            if norm:
+                return norm
+    except Exception:
+        pass
+    m = re.fullmatch(r"(?:HLA-)?([ABCEFG])\*?(\d{2,3}:\d{2,3}(?::\d{2,3})*)", a, flags=re.IGNORECASE)
     if m:
         return f"HLA-{m.group(1).upper()}*{m.group(2)}"
+    m4 = re.fullmatch(r"(?:HLA-)?([ABCEFG])\*?(\d{2})(\d{2})", a, flags=re.IGNORECASE)
+    if m4:
+        return f"HLA-{m4.group(1).upper()}*{m4.group(2)}:{m4.group(3)}"
     return a
 
 
 @dataclass(frozen=True)
 class AlleleScore:
-    """One predictor's score for a single ``(peptide, allele)`` pair."""
+    """One predictor's score for a single ``(peptide, allele)`` pair (and optional flank context)."""
 
     peptide: str
     allele: str
@@ -74,6 +88,8 @@ class AlleleScore:
     presentation_score: float | None = None
     processing_score: float | None = None
     affinity_pct: float | None = None
+    n_flank: str = ""
+    c_flank: str = ""
 
 
 @dataclass(frozen=True)
@@ -179,6 +195,8 @@ def load_scores_tsv(path: str | Path) -> list[AlleleScore]:
                     presentation_score=_parse_optional_float(r.get("presentation_score")),
                     processing_score=_parse_optional_float(r.get("processing_score")),
                     affinity_pct=_parse_optional_float(r.get("affinity_pct")),
+                    n_flank=(r.get("n_flank") or "").strip().upper(),
+                    c_flank=(r.get("c_flank") or "").strip().upper(),
                 )
             )
     return rows
@@ -191,7 +209,7 @@ def save_scores_tsv(path: str | Path, scores: Sequence[AlleleScore]) -> None:
     with out.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(ALLELE_SCORE_FIELDS), delimiter="\t", lineterminator="\n")
         writer.writeheader()
-        for s in sorted(scores, key=lambda x: (x.predictor, x.peptide, x.allele)):
+        for s in sorted(scores, key=lambda x: (x.predictor, x.peptide, x.allele, x.n_flank, x.c_flank)):
             writer.writerow({
                 "peptide": s.peptide,
                 "allele": s.allele,
@@ -204,6 +222,8 @@ def save_scores_tsv(path: str | Path, scores: Sequence[AlleleScore]) -> None:
                 "presentation_score": "" if s.presentation_score is None else f"{s.presentation_score:.6f}",
                 "processing_score": "" if s.processing_score is None else f"{s.processing_score:.6f}",
                 "affinity_pct": "" if s.affinity_pct is None else f"{s.affinity_pct:.6f}",
+                "n_flank": s.n_flank,
+                "c_flank": s.c_flank,
             })
 
 
@@ -241,6 +261,8 @@ class SQLiteScoreCache:
                     predictor TEXT NOT NULL,
                     peptide TEXT NOT NULL,
                     allele TEXT NOT NULL,
+                    n_flank TEXT NOT NULL DEFAULT '',
+                    c_flank TEXT NOT NULL DEFAULT '',
                     rank_el_pct REAL,
                     score_el REAL,
                     rank_ba_pct REAL,
@@ -249,22 +271,71 @@ class SQLiteScoreCache:
                     presentation_score REAL,
                     processing_score REAL,
                     affinity_pct REAL,
-                    PRIMARY KEY (predictor, peptide, allele)
+                    PRIMARY KEY (predictor, peptide, allele, n_flank, c_flank)
                 )
                 """
             )
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(allele_scores)").fetchall()}
+            if "n_flank" not in cols or "c_flank" not in cols:
+                # Migrate legacy 3-key table cleanly to 5-key flank-aware schema
+                conn.execute(
+                    """
+                    CREATE TABLE allele_scores_v2 (
+                        predictor TEXT NOT NULL,
+                        peptide TEXT NOT NULL,
+                        allele TEXT NOT NULL,
+                        n_flank TEXT NOT NULL DEFAULT '',
+                        c_flank TEXT NOT NULL DEFAULT '',
+                        rank_el_pct REAL,
+                        score_el REAL,
+                        rank_ba_pct REAL,
+                        affinity_nm REAL,
+                        presentation_pct REAL,
+                        presentation_score REAL,
+                        processing_score REAL,
+                        affinity_pct REAL,
+                        PRIMARY KEY (predictor, peptide, allele, n_flank, c_flank)
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO allele_scores_v2 (
+                        predictor, peptide, allele, n_flank, c_flank,
+                        rank_el_pct, score_el, rank_ba_pct, affinity_nm,
+                        presentation_pct, presentation_score, processing_score, affinity_pct
+                    )
+                    SELECT predictor, peptide, allele, '', '',
+                           rank_el_pct, score_el, rank_ba_pct, affinity_nm,
+                           presentation_pct, presentation_score, processing_score, affinity_pct
+                    FROM allele_scores
+                    """
+                )
+                conn.execute("DROP TABLE allele_scores")
+                conn.execute("ALTER TABLE allele_scores_v2 RENAME TO allele_scores")
 
     def fetch(
         self,
         predictor: str,
         peptides: Sequence[str],
         alleles: Sequence[str],
+        *,
+        flanks: Mapping[str, tuple[str, str]] | None = None,
     ) -> dict[tuple[str, str], AlleleScore]:
-        """Fetch cached rows for ``(predictor, peptides, alleles)`` keyed by ``(peptide, allele)``."""
+        """Fetch cached rows for ``(predictor, peptides, alleles)`` keyed by ``(peptide, allele)``.
+
+        When ``flanks`` is provided, only rows matching each peptide's exact
+        ``(n_flank, c_flank)`` context are returned; otherwise only unflanked
+        (``("", "")``) rows match.
+        """
         if not peptides or not alleles:
             return {}
         unique_peps = list(dict.fromkeys(peptides))
         norm_alleles = list(dict.fromkeys(normalize_hla_allele(a) for a in alleles))
+        want_flank = {
+            p: (flanks.get(p, ("", "")) if flanks is not None else ("", ""))
+            for p in unique_peps
+        }
         out: dict[tuple[str, str], AlleleScore] = {}
         # Keep SQLite bind-parameter count comfortably below SQLITE_MAX_VARIABLE_NUMBER (999)
         batch_size = max(1, 900 - len(norm_alleles))
@@ -275,13 +346,17 @@ class SQLiteScoreCache:
                 pep_placeholders = ",".join("?" for _ in pep_chunk)
                 sql = (
                     "SELECT peptide, allele, predictor, rank_el_pct, score_el, rank_ba_pct, "
-                    "affinity_nm, presentation_pct, presentation_score, processing_score, affinity_pct "
+                    "affinity_nm, presentation_pct, presentation_score, processing_score, affinity_pct, "
+                    "n_flank, c_flank "
                     "FROM allele_scores "
                     f"WHERE predictor = ? AND allele IN ({al_placeholders}) "
                     f"AND peptide IN ({pep_placeholders})"
                 )
                 params: list[Any] = [predictor, *norm_alleles, *pep_chunk]
                 for row in conn.execute(sql, params):
+                    nf, cf = row[11] or "", row[12] or ""
+                    if want_flank.get(row[0], ("", "")) != (nf, cf):
+                        continue
                     sc = AlleleScore(
                         peptide=row[0],
                         allele=row[1],
@@ -294,6 +369,8 @@ class SQLiteScoreCache:
                         presentation_score=row[8],
                         processing_score=row[9],
                         affinity_pct=row[10],
+                        n_flank=nf,
+                        c_flank=cf,
                     )
                     out[(sc.peptide, sc.allele)] = sc
         return out
@@ -307,6 +384,8 @@ class SQLiteScoreCache:
                 s.predictor,
                 s.peptide,
                 normalize_hla_allele(s.allele),
+                s.n_flank,
+                s.c_flank,
                 s.rank_el_pct,
                 s.score_el,
                 s.rank_ba_pct,
@@ -322,9 +401,10 @@ class SQLiteScoreCache:
             conn.executemany(
                 """
                 INSERT OR REPLACE INTO allele_scores (
-                    predictor, peptide, allele, rank_el_pct, score_el, rank_ba_pct,
+                    predictor, peptide, allele, n_flank, c_flank,
+                    rank_el_pct, score_el, rank_ba_pct,
                     affinity_nm, presentation_pct, presentation_score, processing_score, affinity_pct
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 payload,
             )
@@ -367,6 +447,7 @@ def _peptide_results_to_allele_scores(
     results: Sequence[Any],
     *,
     predictor_name: str,
+    flanks: Mapping[str, tuple[str, str]] | None = None,
 ) -> list[AlleleScore]:
     """Convert ``mhctools`` ``PeptideResult`` objects into flat ``AlleleScore`` rows."""
     is_mhcflurry = "mhcflurry" in predictor_name.lower()
@@ -374,6 +455,7 @@ def _peptide_results_to_allele_scores(
 
     for res in results:
         pep = str(res.peptide).strip().upper()
+        nf, cf = flanks.get(pep, ("", "")) if flanks is not None else ("", "")
         proc_score: float | None = None
         by_allele: dict[str, dict[str, float | None]] = {}
 
@@ -414,6 +496,8 @@ def _peptide_results_to_allele_scores(
                     presentation_score=vals.get("presentation_score"),
                     processing_score=proc_score,
                     affinity_pct=vals.get("affinity_pct"),
+                    n_flank=nf,
+                    c_flank=cf,
                 )
             )
     return rows
@@ -507,13 +591,17 @@ class MHCToolsScorer:
 
         if hasattr(predictor, "predict"):
             kwargs: dict[str, Any] = {}
-            if self.use_flanks and flanks is not None:
-                sig = inspect.signature(predictor.predict)
-                if "n_flanks" in sig.parameters and "c_flanks" in sig.parameters:
-                    kwargs["n_flanks"] = [flanks.get(p, ("", ""))[0] for p in valid_peps]
-                    kwargs["c_flanks"] = [flanks.get(p, ("", ""))[1] for p in valid_peps]
+            used_flanks: Mapping[str, tuple[str, str]] | None = None
+            if self.use_flanks and flanks:
+                has_any_flank = any(flanks.get(p, ("", "")) != ("", "") for p in valid_peps)
+                if has_any_flank:
+                    sig = inspect.signature(predictor.predict)
+                    if "n_flanks" in sig.parameters and "c_flanks" in sig.parameters:
+                        kwargs["n_flanks"] = [flanks.get(p, ("", ""))[0] for p in valid_peps]
+                        kwargs["c_flanks"] = [flanks.get(p, ("", ""))[1] for p in valid_peps]
+                        used_flanks = flanks
             results = predictor.predict(valid_peps, **kwargs)
-            return _peptide_results_to_allele_scores(results, predictor_name=self.name)
+            return _peptide_results_to_allele_scores(results, predictor_name=self.name, flanks=used_flanks)
 
         # Fallback for legacy mhctools predictors exposing only predict_peptides()
         preds = predictor.predict_peptides(valid_peps)
@@ -556,15 +644,24 @@ def NetMHCpanScorer(
     returns **both** eluted-ligand ``%Rank_EL`` (``pMHC_presentation``) and
     binding affinity nM (``pMHC_affinity``) in a single multi-core pass.
     """
-    exe = str(binary) if binary is not None else (
-        os.environ.get("NETMHCPAN_BIN")
-        or shutil.which("netMHCpan-4.2")
-        or shutil.which("netMHCpan")
-        or "netMHCpan-4.2"
-    )
+    if binary is not None:
+        exe = str(binary)
+    else:
+        pc_low = predictor_class.lower()
+        ver_match = re.search(r"(\d)(\d)$", pc_low)
+        ver_bin = f"netMHCpan-{ver_match.group(1)}.{ver_match.group(2)}" if ver_match else "netMHCpan-4.2"
+        env_bin = os.environ.get("NETMHCPAN_BIN")
+        exe = (
+            (env_bin if (env_bin and pc_low == "netmhcpan42") else None)
+            or shutil.which(ver_bin)
+            or (env_bin if env_bin else None)
+            or shutil.which("netMHCpan")
+            or ver_bin
+        )
     return MHCToolsScorer.from_name(
         predictor_class,
         name=name,
+        use_flanks=False,
         min_length=min_length,
         max_length=max_length,
         program_name=exe,
@@ -784,10 +881,10 @@ def score_and_filter_peptides(
     unique_peps = sorted({p.peptide for p in scorable})
     flanks = {p.peptide: (p.n_flank, p.c_flank) for p in scorable if p.n_flank or p.c_flank}
 
-    # Optional score cache: incremental SQLite or legacy TSV
+    # Optional score cache: incremental SQLite or legacy TSV (keyed by flanks for flank-aware scorers)
     sqlite_cache: SQLiteScoreCache | None = None
     tsv_cache_path: Path | None = None
-    cache_map: dict[tuple[str, str, str], AlleleScore] = {}
+    cache_map: dict[tuple[str, str, str, str, str], AlleleScore] = {}
     cache_lock = threading.Lock()
     cache_updated = False
 
@@ -801,17 +898,19 @@ def score_and_filter_peptides(
             tsv_cache_path = cp
             if tsv_cache_path.exists():
                 for row in load_scores_tsv(tsv_cache_path):
-                    cache_map[(row.predictor, row.peptide, row.allele)] = row
+                    cache_map[(row.predictor, row.peptide, row.allele, row.n_flank, row.c_flank)] = row
 
     def _run_one_scorer(scorer: PeptideScorer) -> dict[tuple[str, str, str], AlleleScore]:
         nonlocal cache_updated
         pred_name = scorer.name
+        scorer_uses_flanks = bool(getattr(scorer, "use_flanks", False)) and bool(flanks)
+        scorer_flanks: Mapping[str, tuple[str, str]] | None = flanks if scorer_uses_flanks else None
         cached_rows: list[AlleleScore] = []
         missing_peps: list[str] = []
 
         if norm_alleles:
             if sqlite_cache is not None:
-                found = sqlite_cache.fetch(pred_name, unique_peps, norm_alleles)
+                found = sqlite_cache.fetch(pred_name, unique_peps, norm_alleles, flanks=scorer_flanks)
                 for pep in unique_peps:
                     pep_cached = [found[(pep, al)] for al in norm_alleles if (pep, al) in found]
                     if len(pep_cached) == len(norm_alleles):
@@ -821,10 +920,11 @@ def score_and_filter_peptides(
             else:
                 with cache_lock:
                     for pep in unique_peps:
+                        nf, cf = scorer_flanks.get(pep, ("", "")) if scorer_flanks is not None else ("", "")
                         pep_cached = [
-                            cache_map[(pred_name, pep, al)]
+                            cache_map[(pred_name, pep, al, nf, cf)]
                             for al in norm_alleles
-                            if (pred_name, pep, al) in cache_map
+                            if (pred_name, pep, al, nf, cf) in cache_map
                         ]
                         if len(pep_cached) == len(norm_alleles):
                             cached_rows.extend(pep_cached)
@@ -838,15 +938,37 @@ def score_and_filter_peptides(
             step = chunk_size if chunk_size is not None else len(missing_peps)
             for start in range(0, len(missing_peps), step):
                 pep_chunk = missing_peps[start : start + step]
-                chunk_rows = scorer.score(pep_chunk, norm_alleles, flanks=flanks)
+                chunk_rows = scorer.score(pep_chunk, norm_alleles, flanks=scorer_flanks)
                 if chunk_rows:
+                    if scorer_flanks is not None:
+                        stamped: list[AlleleScore] = []
+                        for r in chunk_rows:
+                            nf, cf = scorer_flanks.get(r.peptide, ("", ""))
+                            if r.n_flank != nf or r.c_flank != cf:
+                                r = AlleleScore(
+                                    peptide=r.peptide,
+                                    allele=r.allele,
+                                    predictor=r.predictor,
+                                    rank_el_pct=r.rank_el_pct,
+                                    score_el=r.score_el,
+                                    rank_ba_pct=r.rank_ba_pct,
+                                    affinity_nm=r.affinity_nm,
+                                    presentation_pct=r.presentation_pct,
+                                    presentation_score=r.presentation_score,
+                                    processing_score=r.processing_score,
+                                    affinity_pct=r.affinity_pct,
+                                    n_flank=nf,
+                                    c_flank=cf,
+                                )
+                            stamped.append(r)
+                        chunk_rows = stamped
                     fresh_rows.extend(chunk_rows)
                     if sqlite_cache is not None:
                         sqlite_cache.put_many(chunk_rows)
                     elif tsv_cache_path is not None:
                         with cache_lock:
                             for r in chunk_rows:
-                                cache_map[(r.predictor, r.peptide, r.allele)] = r
+                                cache_map[(r.predictor, r.peptide, r.allele, r.n_flank, r.c_flank)] = r
                             cache_updated = True
 
         merged_rows: dict[tuple[str, str, str], AlleleScore] = {}
@@ -1012,8 +1134,9 @@ def score_and_filter_peptides(
             if passed and crit.max_affinity_nm is not None:
                 affs = [
                     r.affinity_nm
-                    for r in (nm_best, mf_best)
-                    if r is not None and r.affinity_nm is not None
+                    for p_name in predictor_names
+                    for r in by_predictor_pep[p_name].get(pep, [])
+                    if r.affinity_nm is not None
                 ]
                 passed = bool(affs) and min(affs) <= crit.max_affinity_nm
 

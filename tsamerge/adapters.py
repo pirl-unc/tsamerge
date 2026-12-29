@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 import gzip
 import json
+import math
 import re
 import sys
 from collections.abc import Mapping
@@ -158,7 +159,9 @@ def _diff_window_interval(full_seq: str, wt_window: str, mut_window: str) -> tup
         s_mut -= 1
     if p < s_mut:
         return (off + p, off + s_mut)
-    return (max(0, off + p - 1), min(len(full_seq), off + p + 1))
+    if 0 < off + p < len(full_seq):
+        return (off + p, off + p)
+    return None
 
 
 def load_isovar_fasta(
@@ -247,9 +250,9 @@ def load_isovar_fasta(
                 s0, e0 = int(m["mut_start0"]), int(m["mut_end0"])
                 if 0 <= s0 < e0 <= len(cleaned):
                     somatic_intervals = ((s0, e0),)
-                elif 0 <= s0 == e0 <= len(cleaned):
-                    # In-frame deletion point: span 1 aa on either side of the junction
-                    somatic_intervals = ((max(0, s0 - 1), min(len(cleaned), s0 + 1)),)
+                elif 0 < s0 == e0 < len(cleaned):
+                    # Exact zero-width in-frame deletion breakpoint (extracts strictly crossing peptides)
+                    somatic_intervals = ((s0, s0),)
             except ValueError:
                 pass
         elif cleaned in ncorf_by_seq:
@@ -296,7 +299,7 @@ def _classify_exacto_event(gene: str, change_text: str, genomic_variant: str = "
     if "fsTer" in change_text or "frameshift" in change_text.lower():
         pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
         return AntigenClass.FRAMESHIFT, pchanges
-    if re.search(r"del|ins|dup", change_text):
+    if re.search(r"p\.[^:;\s]*(?:del|ins|dup)", change_text):
         pchanges.extend(shorten_hgvsp(m) for m in re.findall(r"(p\.[^:;\s]+)", change_text))
         return AntigenClass.INFRAME_INDEL, pchanges
     if ":p." in change_text or re.search(r"\bp\.[A-Za-z]", change_text):
@@ -354,7 +357,7 @@ def load_exacto_fasta(path: str | Path, *, sample_id: str = "") -> list[SourceRe
 def _parse_exacto_somatic_segments(
     mut_segs: str,
     seq_len: int,
-) -> tuple[tuple[tuple[int, int], ...], str]:
+) -> tuple[tuple[tuple[int, int], ...], str, bool]:
     """Extract somatic DNA-supported intervals ``(start0, end0)`` & HGVS text from Exacto ``mutant_amino_acid_segments``.
 
     Exacto encodes each altered segment as ``start0:end0_incl:rna_vars:dna_vars:ENSP:p.Change``:
@@ -363,18 +366,19 @@ def _parse_exacto_somatic_segments(
     - Germline-only SNPs carry strictly ``G<id>/...`` in ``dna_vars``.
     - Unmutated RNA-only intron-retention / cryptic-exon flanks carry empty ``dna_vars``.
 
-    When a proteoform has >= 1 somatic DNA-supported ``S*`` segment, only those
-    segments are returned (preventing both germline SNPs and unmutated RNA-only
-    flanking exons from leaking into target peptide extraction). If a proteoform
-    has zero ``S*`` segments anywhere (e.g. a pure RNA-only fusion), falls back
-    to non-germline segments.
+    Returns ``(intervals, change_text, germline_only)``. When a proteoform has >= 1
+    somatic DNA-supported ``S*`` segment, only those segments are returned. When a
+    proteoform has parsed segments and ALL of them are strictly germline (``G*``),
+    ``germline_only=True`` so callers can skip the germline-only proteoform instead of
+    falling back to empty ``somatic_intervals=()``.
     """
     if not mut_segs:
-        return (), ""
+        return (), "", False
     somatic_dna_intervals: list[tuple[int, int]] = []
     somatic_dna_chunks: list[str] = []
     fallback_intervals: list[tuple[int, int]] = []
     fallback_chunks: list[str] = []
+    n_parsed_segments = 0
 
     for seg in mut_segs.split(";"):
         seg = seg.strip()
@@ -388,10 +392,13 @@ def _parse_exacto_somatic_segments(
             e0_incl = int(parts[1])
         except ValueError:
             continue
-        s_clamped = max(0, min(s0, seq_len))
-        e_clamped = max(s_clamped + 1, min(e0_incl + 1, seq_len))
+        if s0 >= seq_len or e0_incl < 0:
+            continue
+        s_clamped = max(0, s0)
+        e_clamped = min(seq_len, max(s_clamped + 1, e0_incl + 1))
         if s_clamped >= e_clamped:
             continue
+        n_parsed_segments += 1
 
         dna_field = parts[3].strip()
         dna_toks = [t.strip() for t in dna_field.split(",") if t.strip()]
@@ -406,8 +413,10 @@ def _parse_exacto_somatic_segments(
             fallback_chunks.append(seg)
 
     if somatic_dna_intervals:
-        return tuple(sorted(set(somatic_dna_intervals))), ";".join(somatic_dna_chunks)
-    return tuple(sorted(set(fallback_intervals))), ";".join(fallback_chunks)
+        return tuple(sorted(set(somatic_dna_intervals))), ";".join(somatic_dna_chunks), False
+    if n_parsed_segments > 0 and not fallback_intervals:
+        return (), "", True
+    return tuple(sorted(set(fallback_intervals))), ";".join(fallback_chunks), False
 
 
 def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
@@ -440,7 +449,9 @@ def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list
                 sid,
             )
             mut_segs = _first_non_na(row.get("mutant_amino_acid_segments"))
-            somatic_intervals, somatic_change_text = _parse_exacto_somatic_segments(mut_segs, len(seq))
+            somatic_intervals, somatic_change_text, germline_only = _parse_exacto_somatic_segments(mut_segs, len(seq))
+            if germline_only:
+                continue
             raw_protein_changes = _first_non_na(
                 row.get("protein_changes"),
                 row.get("amino_acid_changes"),
@@ -449,8 +460,11 @@ def load_exacto_proteoform_tsv(path: str | Path, *, sample_id: str = "") -> list
                 row.get("reference_transcript_id"),
                 row.get("reference_transcript_ids"),
             )
-            # Extract clean `ENSP...:p....` tokens from somatic segments when present (avoiding `::` empty-field separators)
-            somatic_p_tokens = re.findall(r"(ENSP\d+\.\d+:p\.[^:;\s]+|p\.[^:;\s]+)", somatic_change_text)
+            # Extract clean `ENSP...:p....` tokens (preserving fusion `::` pairs!)
+            somatic_p_tokens = re.findall(
+                r"(ENSP\d+\.\d+:p\.[^:;\s]+::ENSP\d+\.\d+:p\.[^:;\s]+|ENSP\d+\.\d+:p\.[^:;\s]+|p\.[^:;\s]+)",
+                somatic_change_text,
+            )
             classify_text = ";".join(dict.fromkeys(somatic_p_tokens)) if somatic_p_tokens else raw_protein_changes
             change = classify_text or raw_protein_changes
             gv = _first_non_na(
@@ -481,10 +495,19 @@ def _load_pvacseq_rna_expressed_filter(
     *,
     min_rna_depth: float,
     min_rna_vaf: float,
-) -> tuple[set[tuple[str, str]], dict[tuple[str, str], str]]:
-    """Return ``(expressed_tx_gene_pairs, tx_gene_to_genomic_variant)`` from pVACseq epitopes TSV."""
-    expressed_keys: set[tuple[str, str]] = set()
-    gv_by_key: dict[tuple[str, str], str] = {}
+) -> tuple[
+    set[tuple[str, str]],
+    set[tuple[str, str, str]],
+    dict[tuple[str, str], str],
+    dict[tuple[str, str, str], str],
+    set[tuple[str, str]],
+]:
+    """Return coarse and variant-specific RNA expression sets and genomic variant maps from pVACseq TSV."""
+    expressed_coarse: set[tuple[str, str]] = set()
+    expressed_specific: set[tuple[str, str, str]] = set()
+    gv_coarse: dict[tuple[str, str], str] = {}
+    gv_specific: dict[tuple[str, str, str], str] = {}
+    specific_seen_coarse: set[tuple[str, str]] = set()
     with epitopes_tsv.open() as handle:
         for row in csv.DictReader(handle, delimiter="\t"):
             tx = _first_non_na(row.get("Transcript")).split(".")[0]
@@ -492,13 +515,25 @@ def _load_pvacseq_rna_expressed_filter(
             if not tx and not gene:
                 continue
             key = (tx, gene)
+            ppos = _first_non_na(row.get("Protein Position")).split("-")[0].strip()
+            aachg = _first_non_na(row.get("Amino Acid Change")).strip().upper()
+            var_tok = f"{ppos}{aachg}" if (ppos and aachg) else ppos
+            spec_key = (tx, gene, var_tok) if var_tok else None
+            if spec_key is not None:
+                specific_seen_coarse.add(key)
+
             chrom = _first_non_na(row.get("Chromosome"))
             start = _first_non_na(row.get("Start"))
             ref = _first_non_na(row.get("Reference"))
             alt = _first_non_na(row.get("Variant"))
-            if chrom and start and ref and alt and key not in gv_by_key:
+            if chrom and start and (ref or alt):
                 c_norm = chrom if chrom.startswith("chr") else f"chr{chrom}"
-                gv_by_key[key] = f"{c_norm}:{start}:{ref}>{alt}"
+                gv_val = f"{c_norm}:{start}:{ref or '-'}>{alt or '-'}"
+                gv_coarse.setdefault(key, gv_val)
+                if spec_key is not None:
+                    gv_specific.setdefault(spec_key, gv_val)
+                    if ppos:
+                        gv_specific.setdefault((tx, gene, ppos), gv_val)
 
             raw_depth = _first_non_na(row.get("Tumor RNA Depth"))
             raw_vaf = _first_non_na(row.get("Tumor RNA VAF"))
@@ -508,8 +543,12 @@ def _load_pvacseq_rna_expressed_filter(
             except ValueError:
                 continue
             if depth >= min_rna_depth and vaf >= min_rna_vaf:
-                expressed_keys.add(key)
-    return expressed_keys, gv_by_key
+                expressed_coarse.add(key)
+                if spec_key is not None:
+                    expressed_specific.add(spec_key)
+                    if ppos:
+                        expressed_specific.add((tx, gene, ppos))
+    return expressed_coarse, expressed_specific, gv_coarse, gv_specific, specific_seen_coarse
 
 
 def load_pvacseq_fasta(
@@ -530,17 +569,21 @@ def load_pvacseq_fasta(
     """
     p = Path(path)
     fuse_mode = ("pvacfuse" in str(p).lower()) if is_fusion is None else is_fusion
-    expressed_keys: set[tuple[str, str]] | None = None
-    gv_by_key: dict[tuple[str, str], str] = {}
+    expressed_coarse: set[tuple[str, str]] | None = None
+    expressed_specific: set[tuple[str, str, str]] = set()
+    specific_seen_coarse: set[tuple[str, str]] = set()
+    gv_coarse: dict[tuple[str, str], str] = {}
+    gv_specific: dict[tuple[str, str, str], str] = {}
     if epitopes_tsv is not None:
         filter_rna = (min_rna_depth is not None) or (min_rna_vaf is not None)
-        exp_keys, gv_by_key = _load_pvacseq_rna_expressed_filter(
+        exp_c, exp_s, gv_coarse, gv_specific, specific_seen_coarse = _load_pvacseq_rna_expressed_filter(
             Path(epitopes_tsv),
             min_rna_depth=min_rna_depth if min_rna_depth is not None else 0.0,
             min_rna_vaf=min_rna_vaf if min_rna_vaf is not None else 0.0,
         )
         if filter_rna:
-            expressed_keys = exp_keys
+            expressed_coarse = exp_c
+            expressed_specific = exp_s
 
     records: list[SourceRecord] = []
     for header, seq in read_fasta(p):
@@ -563,38 +606,48 @@ def load_pvacseq_fasta(
         _, kv = _parse_kv_tokens(header)
         gene = kv.get("gene", gene)
 
-        key = (tx_id.split(".")[0], gene)
-        if expressed_keys is not None and not fuse_mode and key not in expressed_keys:
-            continue
-
         pc = kv.get("protein_change") or kv.get("mutation") or ""
+        # Do not infer local sequence indices from 1-based full-protein header
+        # coordinates: pVACseq frequently emits 21-aa/29-aa windowed FASTAs where
+        # full-protein positions point at the wrong residue. Leave somatic_intervals
+        # empty so WT alignment locates the exact mutant residues accurately.
         somatic_intervals: tuple[tuple[int, int], ...] = ()
         parsed_vtype = ""
+        var_tok_exact = ""
+        var_tok_pos = ""
         m_mis = re.search(r"missense[:.](\d+)([A-Z*]+)/([A-Z*]+)", header)
         if m_mis:
             parsed_vtype = "missense"
+            var_tok_pos = m_mis.group(1)
+            var_tok_exact = f"{m_mis.group(1)}{m_mis.group(2)}/{m_mis.group(3)}".upper()
             if not pc:
                 pc = f"p.{m_mis.group(2)}{m_mis.group(1)}{m_mis.group(3)}"
-            pos0 = int(m_mis.group(1)) - 1
-            if 0 <= pos0 < len(cleaned):
-                somatic_intervals = ((pos0, min(len(cleaned), pos0 + max(1, len(m_mis.group(3))))),)
         else:
             m_fs = re.search(r"(?:FS|frameshift)[:.](\d+)([^.\s]+)", header, flags=re.IGNORECASE)
             if m_fs:
                 parsed_vtype = "frameshift"
+                var_tok_pos = m_fs.group(1)
+                var_tok_exact = f"{m_fs.group(1)}{m_fs.group(2)}".upper()
                 if not pc:
                     pc = f"p.{m_fs.group(2)}fs@{m_fs.group(1)}"
-                pos0 = int(m_fs.group(1)) - 1
-                if 0 <= pos0 < len(cleaned):
-                    somatic_intervals = ((pos0, len(cleaned)),)
             else:
                 m_ind = re.search(r"inframe_(?:ins|del)[:.](\d+)(?:-(\d+))?", header, flags=re.IGNORECASE)
                 if m_ind:
                     parsed_vtype = "inframe"
-                    p1 = max(0, int(m_ind.group(1)) - 1)
-                    p2 = int(m_ind.group(2)) if m_ind.group(2) else min(len(cleaned), p1 + 2)
-                    if p1 < len(cleaned):
-                        somatic_intervals = ((p1, min(len(cleaned), max(p1 + 1, p2))),)
+                    var_tok_pos = m_ind.group(1)
+
+        tx_clean = tx_id.split(".")[0]
+        key = (tx_clean, gene)
+        if expressed_coarse is not None and not fuse_mode:
+            if key in specific_seen_coarse and (var_tok_exact or var_tok_pos):
+                spec_hit = (
+                    (var_tok_exact and (tx_clean, gene, var_tok_exact) in expressed_specific)
+                    or (var_tok_pos and (tx_clean, gene, var_tok_pos) in expressed_specific)
+                )
+                if not spec_hit:
+                    continue
+            elif key not in expressed_coarse:
+                continue
 
         explicit_cls = kv.get("class") or kv.get("antigen_class") or ""
         vtype_tok = parsed_vtype or (tokens[4] if (not fuse_mode and len(tokens) >= 5) else "").lower()
@@ -610,7 +663,12 @@ def load_pvacseq_fasta(
             acls = AntigenClass.MISSENSE_SNV
         else:
             acls = AntigenClass.OTHER
-        gv = kv.get("variant", "") or gv_by_key.get(key, "")
+        gv = (
+            kv.get("variant", "")
+            or (gv_specific.get((tx_clean, gene, var_tok_exact), "") if var_tok_exact else "")
+            or (gv_specific.get((tx_clean, gene, var_tok_pos), "") if var_tok_pos else "")
+            or gv_coarse.get(key, "")
+        )
         prefix = "pvacfuse" if fuse_mode else "pvacseq"
         source_id = sid if sid.startswith(("pvacseq:", "pvacfuse:")) else f"{prefix}:{sid}"
         records.append(
@@ -639,22 +697,29 @@ def load_lens_report(path: str | Path, *, sample_id: str = "") -> list[SourceRec
     belonging to the same ``candidate_id``.
     """
     records: list[SourceRecord] = []
-    seen_cids: set[str] = set()
+    seen_cid_seqs: set[tuple[str, str]] = set()
+    _placeholder_ids = {"", "-", ".", "NA", "N/A", "NAN", "NONE", "NULL"}
     with Path(path).open() as handle:
         for row in csv.DictReader(handle, delimiter="\t"):
             cid = (row.get("candidate_id") or "").strip()
-            if not cid or cid in seen_cids:
+            if not cid:
                 continue
             seq = (row.get("pep_context") or row.get("peptide") or "").strip().upper().rstrip("*")
             if not seq or "*" in seq:
                 continue
-            seen_cids.add(cid)
+            if (cid, seq) in seen_cid_seqs:
+                continue
+            seen_cid_seqs.add((cid, seq))
             asrc = (row.get("antigen_source") or "").strip().upper()
+            raw_vid = (row.get("virus_id") or "").strip()
+            virus_id = "" if raw_vid.upper() in _placeholder_ids else raw_vid
+            raw_eid = (row.get("erv_orf_id") or "").strip()
+            erv_id = "" if raw_eid.upper() in _placeholder_ids else raw_eid
             gene = _first_non_na(
                 row.get("gene_name"),
                 row.get("gene_symbol"),
-                row.get("virus_id"),
-                row.get("erv_orf_id"),
+                virus_id or None,
+                erv_id or None,
                 cid,
             )
 
@@ -671,12 +736,12 @@ def load_lens_report(path: str | Path, *, sample_id: str = "") -> list[SourceRec
             sp_coords = (row.get("splice_coords") or "").strip()
             sp_desc = (row.get("splice_description") or "").strip()
 
-            if asrc == "VIRAL" or (row.get("virus_id") and row.get("virus_id") != "NA"):
+            if asrc == "VIRAL" or (not asrc and virus_id):
                 acls = AntigenClass.VIRAL
-                pchange = pchange or f"viral:{row.get('virus_id', gene)}"
-            elif asrc == "ERV" or (row.get("erv_orf_id") and row.get("erv_orf_id") != "NA"):
+                pchange = pchange or f"viral:{virus_id or gene}"
+            elif asrc == "ERV" or (not asrc and erv_id):
                 acls = AntigenClass.ERV
-                pchange = pchange or f"erv:{row.get('erv_orf_id', gene)}"
+                pchange = pchange or f"erv:{erv_id or gene}"
             elif asrc in ("CTA", "SELF", "SELF_ANTIGEN"):
                 acls = AntigenClass.CTA
                 pchange = pchange or f"cta:{gene}"
@@ -859,10 +924,12 @@ def load_isovar_csv(
         pos = _first_non_na(row.get("pos"), row.get("start"))
         ref = _first_non_na(row.get("ref"))
         alt = _first_non_na(row.get("alt"))
+        r_clean = "" if ref in {"-", "."} else ref.upper()
+        a_clean = "" if alt in {"-", "."} else alt.upper()
         gv = _first_non_na(row.get("variant"), row.get("event"))
-        if not gv and chrom and pos and ref and alt:
+        if not gv and chrom and pos and (r_clean or a_clean):
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
-            gv = f"{c_norm}:{pos}:{ref}>{alt}"
+            gv = f"{c_norm}:{pos}:{r_clean or '-'}>{a_clean or '-'}"
         gene_raw = _first_non_na(
             row.get("gene"),
             row.get("gene_name"),
@@ -1176,10 +1243,12 @@ def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRec
         pos = _first_non_na(row.get("pos"), row.get("start"))
         ref = _first_non_na(row.get("ref"))
         alt = _first_non_na(row.get("alt"))
+        r_clean = "" if ref in {"-", "."} else ref.upper()
+        a_clean = "" if alt in {"-", "."} else alt.upper()
         gv = _normalize_variant_coord(_first_non_na(row.get("variant")))
-        if not gv and chrom and pos and ref and alt:
+        if not gv and chrom and pos and (r_clean or a_clean):
             c_norm = chrom if chrom.lower().startswith("chr") else f"chr{chrom}"
-            gv = f"{c_norm}:{pos}:{ref}>{alt}"
+            gv = f"{c_norm}:{pos}:{r_clean or '-'}>{a_clean or '-'}"
         gene = _first_non_na(row.get("gene_name"), row.get("gene"), gv, f"vaxrank_{idx}")
         effect = _first_non_na(row.get("effect"), row.get("predicted_effect"), row.get("protein_change"), row.get("variant_types"))
         src_kind = _first_non_na(row.get("source_kind"), row.get("coding_context"))
@@ -1188,14 +1257,14 @@ def load_vaxrank_csv(path: str | Path, *, sample_id: str = "") -> list[SourceRec
             s_iv = _parse_int_pair_interval(row.get("mutation_start"), row.get("mutation_end"), len(seq))
         acls = _infer_class_from_effect(gene, effect, gv, src_kind)
         # Vaxrank >=3.106 emits variant_types="INDEL" without an explicit frameshift column;
-        # distinguish frameshifts via allele length delta mod 3 when ref/alt are DNA bases.
+        # distinguish frameshifts via allele length delta mod 3 (including trimmed empty/'-' indels).
         if (
             acls is AntigenClass.INFRAME_INDEL
-            and ref
-            and alt
-            and set(ref.upper()) <= set("ACGTN")
-            and set(alt.upper()) <= set("ACGTN")
-            and abs(len(ref) - len(alt)) % 3 != 0
+            and (r_clean or a_clean)
+            and r_clean != a_clean
+            and set(r_clean) <= set("ACGTN")
+            and set(a_clean) <= set("ACGTN")
+            and abs(len(r_clean) - len(a_clean)) % 3 != 0
         ):
             acls = AntigenClass.FRAMESHIFT
         records.append(
@@ -1348,12 +1417,13 @@ def load_nfcore_epitopeprediction(
 
 def _parse_optional_float(val: str | None) -> float | None:
     s = (val or "").strip()
-    if not s or s.lower() in {"-", "na", "n/a", "nan", "none", "."}:
+    if not s or s.lower() in {"-", "na", "n/a", "nan", "none", "null", "."}:
         return None
     try:
-        return float(s)
+        num = float(s)
     except ValueError:
         return None
+    return num if math.isfinite(num) else None
 
 
 def _select_nextneopi_tables(tsvs: list[Path], *, include_unfiltered: bool) -> list[Path]:
@@ -1500,32 +1570,36 @@ def load_nextneopi(
     # Avoid double-loading when pointed at a top-level results dir containing both neoantigens/ and analyses/
     search_root = p / "neoantigens" if (p / "neoantigens").is_dir() else p
 
+    fasta_suffixes = {".fa", ".fasta", ".faa"}
     records: list[SourceRecord] = []
     # 1. pVACseq canonical: prefer full mutant protein FASTAs when present, else Class I Canonical TSVs
     pvacseq_fastas = sorted(
-        f for f in search_root.rglob("*.fa*")
+        f for f in search_root.rglob("*")
         if f.is_file()
-        and ("pvacseq" in str(f).lower() or "mhc_i" in f.name.lower())
-        and "pvacsplice" not in str(f).lower()
-        and "splicing" not in str(f).lower()
+        and f.suffix.lower() in fasta_suffixes
+        and ("pvacseq" in str(f.relative_to(search_root)).lower() or "mhc_i" in f.name.lower())
+        and "pvacsplice" not in str(f.relative_to(search_root)).lower()
+        and "splicing" not in str(f.relative_to(search_root)).lower()
+        and "class_ii" not in str(f.relative_to(search_root)).lower()
+        and "mhc_ii" not in f.name.lower()
+        and "mhcii" not in f.name.lower()
         and "blast" not in f.name.lower()
         and "epitopes" not in f.name.lower()
-        and not f.name.endswith(".fai")
     )
     pvacseq_tsvs = sorted(
         f for f in search_root.rglob("*.tsv")
         if f.is_file()
         and (
-            "canonical" in str(f).lower()
+            "canonical" in str(f.relative_to(search_root)).lower()
             or "mhc_i" in f.name.lower()
             or "mhc_class_i" in f.name.lower()
-            or "pvacseq" in str(f).lower()
+            or "pvacseq" in str(f.relative_to(search_root)).lower()
         )
-        and "pvacsplice" not in str(f).lower()
-        and "splicing" not in str(f).lower()
-        and "neofuse" not in str(f).lower()
-        and "fusions" not in str(f).lower()
-        and "class_ii" not in str(f).lower()
+        and "pvacsplice" not in str(f.relative_to(search_root)).lower()
+        and "splicing" not in str(f.relative_to(search_root)).lower()
+        and "neofuse" not in str(f.relative_to(search_root)).lower()
+        and "fusions" not in str(f.relative_to(search_root)).lower()
+        and "class_ii" not in str(f.relative_to(search_root)).lower()
         and "mhc_ii" not in f.name.lower()
         and "aggregated" not in f.name.lower()
         and "unsupported" not in f.name.lower()
@@ -1555,17 +1629,26 @@ def load_nextneopi(
 
     # 2. pVACsplice: splicing neoantigens (FASTA preferred, else Class I Splicing TSV)
     pvacsplice_fastas = sorted(
-        f for f in search_root.rglob("*.fa*")
+        f for f in search_root.rglob("*")
         if f.is_file()
-        and ("pvacsplice" in str(f).lower() or "splicing" in str(f).lower())
-        and not f.name.endswith(".fai")
+        and f.suffix.lower() in fasta_suffixes
+        and (
+            "pvacsplice" in str(f.relative_to(search_root)).lower()
+            or "splicing" in str(f.relative_to(search_root)).lower()
+        )
+        and "class_ii" not in str(f.relative_to(search_root)).lower()
+        and "mhc_ii" not in f.name.lower()
+        and "mhcii" not in f.name.lower()
     )
     pvacsplice_tsvs = sorted(
         f for f in search_root.rglob("*.tsv")
         if f.is_file()
-        and ("pvacsplice" in str(f).lower() or "splicing" in str(f).lower())
+        and (
+            "pvacsplice" in str(f.relative_to(search_root)).lower()
+            or "splicing" in str(f.relative_to(search_root)).lower()
+        )
         and "mhc_ii" not in f.name.lower()
-        and "class_ii" not in str(f).lower()
+        and "class_ii" not in str(f.relative_to(search_root)).lower()
         and "aggregated" not in f.name.lower()
         and "unsupported" not in f.name.lower()
     )
@@ -1632,16 +1715,6 @@ def load_snaf(path: str | Path, *, sample_id: str = "") -> list[SourceRecord]:
             )
         )
     return records
-
-
-def _parse_optional_float(val: str | None) -> float | None:
-    text = _first_non_na(val)
-    if not text:
-        return None
-    try:
-        return float(text)
-    except ValueError:
-        return None
 
 
 def load_scanneo2(

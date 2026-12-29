@@ -722,3 +722,29 @@ def test_adversarial_provenance_conflict_and_invariant_sanity_checks(tmp_path: P
     assert any("orf_method='isovar'" in x for x in bad_issues)
     assert any("unregistered run_id" in x for x in bad_issues)
     assert any("absent from owning proteins" in x for x in bad_issues)
+
+
+def test_isolate_merge_result_preserves_filtered_abundance_audit():
+    """Regression (#44): isolate_merge_result retains abundance_audit records for kept peptides."""
+    from tsamerge.abundance import AbundanceAuditRecord
+    from tsamerge.runs import isolate_merge_result
+
+    wt_p = ReferenceProteome.from_dict(wt_by_gene={"G1": [("E1", "MAAAAASSSSS")], "G2": [("E2", "MCCCCCDDDDD")]})
+    m = merge_sources(
+        [
+            SourceRecord("run_t0", "s1", "MAAAAKSSSSS", "G1", AntigenClass.MISSENSE_SNV),
+            SourceRecord("run_t1", "s2", "MCCCCVDDDDD", "G2", AntigenClass.MISSENSE_SNV),
+        ],
+        sample_id="PAT01",
+        runs=[SourceRun("run_t0", timepoints=("T0",)), SourceRun("run_t1", timepoints=("T1",))],
+        collapse_substrings=False,
+    )
+    for prot in m.proteins:
+        prot.alignment = align_protein_to_wt(prot, wt_p)
+    m.peptides = extract_target_peptides(m.proteins, proteome=wt_p, min_length=11, max_length=11)
+    m.abundance_audit = [
+        AbundanceAuditRecord("MAAAAKSSSSS", ("G1",), "tx_release_mismatch", 10.0, 0.0, 0.0, True, "t0"),
+        AbundanceAuditRecord("MCCCCVDDDDD", ("G2",), "tx_release_mismatch", 20.0, 0.0, 0.0, True, "t1"),
+    ]
+    iso = isolate_merge_result(m, timepoints=["T0"])
+    assert [a.peptide for a in iso.abundance_audit] == ["MAAAAKSSSSS"]
