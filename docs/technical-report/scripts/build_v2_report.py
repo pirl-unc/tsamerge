@@ -38,7 +38,7 @@ FIG_DIR = ROOT / "figures"
 OUT_MD = ROOT / "epitope_prioritization_report.md"
 OUT_PDF = ROOT / "epitope_prioritization_report.pdf"
 
-PACKAGE_VERSION = "tsamerge 0.7.17"
+PACKAGE_VERSION = "tsamerge 0.7.18"
 REPORT_DATE = "2026-12-30"
 
 # Clean, calm editorial palette
@@ -54,6 +54,7 @@ RULE_FAINT = colors.HexColor("#e2e8f0")
 HEADER_BG = colors.HexColor("#f8fafc")
 CODE_BG = colors.HexColor("#f8fafc")
 LOH_TINT = colors.HexColor("#fff1f2")
+AMBER_TINT = colors.HexColor("#fef9c3")
 GOOD_TINT = colors.HexColor("#f0fdf4")
 
 MARGIN_X_IN = 0.88
@@ -472,6 +473,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
         rows: list[list[str]],
         col_widths_rel: list[float],
         highlight_rows: set[int] | None = None,
+        amber_rows: set[int] | None = None,
         good_rows: set[int] | None = None,
         appendix: bool = False,
     ) -> None:
@@ -505,6 +507,9 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
         if highlight_rows:
             for ridx in highlight_rows:
                 style_cmds.append(("BACKGROUND", (0, ridx + 1), (-1, ridx + 1), LOH_TINT))
+        if amber_rows:
+            for ridx in amber_rows:
+                style_cmds.append(("BACKGROUND", (0, ridx + 1), (-1, ridx + 1), AMBER_TINT))
         if good_rows:
             for ridx in good_rows:
                 style_cmds.append(("BACKGROUND", (0, ridx + 1), (-1, ridx + 1), GOOD_TINT))
@@ -560,7 +565,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
 
     story.append(Paragraph("Five Main Findings", s_abs_hdr))
     add_bullets([
-        ("Unreported functional HLA loss is common and strongly distorts benchmarks", f"Four of 33 germline cell-line alleles are functionally lost on the cell surface (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while normal low-expressing HLA-C alleles stay active. Excluding lost alleles lifts COLO829 accuracy from {r_os_germ['full_colo829_auprc']:.3f} to {r_os['full_colo829_auprc']:.3f} AUPRC and P@500 from {r_os_germ['full_colo829_p500']:.1f}% to {r_os['full_colo829_p500']:.1f}%."),
+        ("Unreported functional HLA loss is common and strongly distorts benchmarks", f"Four of 33 germline cell-line alleles sit at the ~1%–3% false-positive floor (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while eleven lower-abundance alleles remain clearly active on the cell surface. Masking only the four lost alleles lifts COLO829 accuracy from {r_os_germ['full_colo829_auprc']:.3f} to {r_os['full_colo829_auprc']:.3f} AUPRC and P@500 from {r_os_germ['full_colo829_p500']:.1f}% to {r_os['full_colo829_p500']:.1f}%."),
         ("Probability saturation breaks legacy formulas far more than model choice", f"Raw 0–1 neural presentation probabilities cluster near 1.0, allowing abundant weak binders to swamp true top-0.01% ligands ({r_ov1_mf['full_2line_auprc']:.3f} held-out AUPRC). Rescaling the exact same MHCflurry 2.5.45 outputs via inverse percentile rank, 1/(%Rank + 0.01), accounting for lower HLA-C surface expression (0.50x), and coupling with concave log2(1 + Peptide TPM) quadruples standalone accuracy to {r_mf_solo['full_2line_auprc']:.3f} (with predicted translation efficiency adding a modest lift)."),
         ("Architectural diversity drives ensemble gains, and open-source models rival proprietary leaders", f"Combining distinct architectures and input contexts (flanked convolutional MHCflurry 2.5.45, flank-blind Transformer MHCPrime, and calibrated BigMHC EL, plus Pepsickle cleavage) suppresses single-model false positives, lifting held-out accuracy from {r_mf_solo['full_2line_auprc']:.3f} to {r_greedy['full_2line_auprc']:.3f} proteome AUPRC ({r_greedy['full_p500']:.1f}% P@500) and {r_greedy['somatic_auprc']:.3f} on somatic mutations (7/9/9 top-5/10/20 recall), beating non-commercial HLApollo on somatic neoantigens ({r_3mod['somatic_auprc']:.3f}) and approaching its proteome ceiling ({r_3mod['full_2line_auprc']:.3f}; adding Alanine-flanked NetMHCpan 4.2f reaches {r_3mod_42f['full_2line_auprc']:.3f} and leads P@500 at {r_3mod_42f['full_p500']:.1f}% and CTAs at {r_3mod_42f['cta_auprc']:.3f})."),
         ("Protein-terminal X-padding triggers severe false-positive floods in flanked DTU models", f"DTU's default X-padding for missing protein ends causes terminal peptides to dominate top false positives ({c1_42c_el_xp['val_fp500_short_c_pct']:.1f}% in NetMHCpan 4.2c, {c1_42f_el_xp['val_fp500_short_c_pct']:.1f}% in 4.2f, and {c2_43k_xp['fp_top1_terminal_pct']:.1f}% in NetMHCIIpan 4.3k). Alanine terminal padding (default in mhctools >= 4.53.1) fixes Class I unconditionally (NetMHCpan 4.2f: {c1_42f_el_ta['full_2line_auprc']:.3f} validation, {c1_42f_el_ta['somatic_auprc']:.3f} somatic) and eliminates NetMHCIIpan 4.3k Top-1% terminal false positives ({c2_43k_ta['precision_top1pct']:.1f}% P@1%, 0.0% terminal FPs)."),
@@ -678,20 +683,20 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     add_h1("sec3", page_break=True)
     add_goal("Verify that our HLA labels, mass spectrometry workflows, and public benchmarks are trustworthy before selecting any scoring model.")
 
-    add_h2("3.1 Separating functionally lost HLA alleles from normal low HLA-C")
+    add_h2("3.1 Three-tier HLA status: separating lost alleles from low-abundance active alleles")
     add_p(
-        "Tumors frequently silence individual HLA Class I alleles via chromosome 6p21 loss of heterozygosity (LOH) or transcriptional downregulation. Scoring candidate peptides against an absent allele floods top ranks with false positives. Yet simply setting a single cutoff on raw recovery would wrongly discard healthy HLA-C alleles, which naturally express at roughly 5%–15% of HLA-A and HLA-B levels (and even lower for miR-148a-repressed HLA-C*07 alleles)."
+        "Tumors frequently silence individual HLA Class I alleles via chromosome 6p21 loss of heterozygosity (LOH) or transcriptional downregulation. Scoring candidate peptides against an absent allele floods top ranks with false positives. Yet a binary cutoff on raw recovery would wrongly discard genuinely expressed low-copy alleles, especially HLA-C (naturally 5%–15% of HLA-A/B surface abundance, and lower still for miR-148a-repressed HLA-C*07 alleles)."
     )
     add_p(
-        "To distinguish genuine allele loss from physiological low HLA-C expression, we check two axes together for every (cell line, allele) pair among expressed strong binders (NetMHCpan 4.2c EL <= 0.10%, Peptide TPM >= 10): recovery relative to the cell line's strongest HLA-A/B allele, and recovery relative to its own sister allele at the same locus (Figure 1; full 33-row table in Appendix Table A1). An allele is flagged as functionally lost only when it drops below 8% of the strongest HLA-A/B allele AND at or below 32% of its same-locus sister."
+        "We therefore classify every (cell line, allele) pair into three tiers using two axes among expressed strong binders (NetMHCpan 4.2c EL <= 0.10%, Peptide TPM >= 10): recovery relative to the cell line's strongest HLA-A/B allele, and recovery relative to its sister allele at the same locus (Figure 1; full 33-row table in Appendix Table A1). Across all 33 pairs, these two axes partition total MS ligand share into three non-overlapping bands:"
     )
     add_p(
-        "Figure 1 shows how cleanly the two axes separate biology from allele loss. All four low-bar NUT carcinoma HLA-C alleles (PER403 C*07:01 and C*04:01, TC-797 C*07:02, and 14169 C*07:02) sit high in the active gray zone at 37%–100% of their sister HLA-C allele and display textbook P2/P9 anchor motifs. In contrast, exactly four alleles fall inside the red Functional Loss Zone: COLO829 HLA-B*08:01 and HLA-C*07:06 (5.2% and 9.3% of their sister alleles, missed by genomic LOHHLA calling), PER403 HLA-B*08:01 (missing the canonical P5 Lys/Arg anchor), and 10-15 HLA-B*27:02 (3.5-fold weaker than both of its own HLA-C alleles, indicating severe subclonal or transcriptional silencing). HCC1395 expresses the exact same HLA-B*08:01 allele at 40.7% of all ligands, ruling out predictor or antibody error."
+        "First, exactly four alleles fall into the red Lost / Near-FPR zone (<8% of best HLA-A/B AND <=32% of their same-locus sister), generating only 1.9%–3.0% of total cell MS hits (right at the ~1%–3% MS false-positive and cross-assignment floor, and 3.1x–3.5x the 1.5%–2.0% weak-binder background): COLO829 HLA-B*08:01 and HLA-C*07:06 (missed by genomic LOHHLA calling), PER403 HLA-B*08:01 (missing the canonical P5 Lys/Arg anchor), and 10-15 HLA-B*27:02 (25-fold below A*02:01 and 3.5-fold below both of its own HLA-C alleles; its residual 136 hits still retain P2 Arg, consistent with severe silencing or a ~2% subclonal fraction). Second, eleven alleles fall into the amber Low Abundance (Active) tier (<15% of best HLA-A/B while above the loss floor), accounting for 3.2%–6.7% of cell MS hits with clear canonical motifs (nine HLA-C alleles plus 14169 HLA-B*44:02 at 100% P2 Glu and 10-15 HLA-B*35:01 at 74% P2 Pro) — clearly expressed on the cell surface and retained unmasked. Third, the remaining eighteen high-abundance Active alleles generate 7.2%–68.2% of cell hits (including HCC1395 HLA-B*08:01 at 40.7%, ruling out predictor or antibody error)."
     )
     add_fig(
         "fig01_allele_loh_audit.png",
         "Figure 1",
-        "Two-axis functional HLA loss audit across all 33 (cell line, allele) pairs. Normal low-expressing NUT HLA-C alleles sit high on the same-locus y-axis (37%–100% of sister HLA-C), isolating the four truly silenced alleles inside the red bottom-left loss zone.",
+        "Three-tier functional HLA status audit across all 33 (cell line, allele) pairs. Red diamonds mark the four Lost / Near-FPR alleles (1.9%–3.0% of cell hits, masked); amber points mark eleven Low Abundance (Active) alleles (3.2%–6.7% of hits, retained); blue, teal, and slate points mark eighteen high-abundance Active alleles (7.2%–68.2% of hits).",
         max_h_in=5.4,
     )
     add_p(
@@ -1200,25 +1205,33 @@ pan_mammalian = (
         "To keep the main report airy and figure-led, the complete reference tables backing Figures 1–22 are archived below."
     )
 
-    # Appendix Table A1: Full 33-allele audit
+    # Appendix Table A1: Full 33-allele three-tier audit
     al_tbl = []
     al_hi = set()
+    al_amber = set()
     for idx, r in enumerate(e0["allele_loh_audit"]):
         if r["flagged_loh"]:
             al_hi.add(idx)
+            status_lbl = "Lost"
+        elif r["vs_best_ab"] < 0.15:
+            al_amber.add(idx)
+            status_lbl = "Low (Active)"
+        else:
+            status_lbl = "Active"
         al_tbl.append([
             r["cell"], r["allele"], f"{r['rec01_pct']:.2f}%",
             f"{r['vs_best_ab']*100:.1f}%", f"{r['vs_same_locus']*100:.1f}%",
             f"{r['total_hits']:,} ({r['hit_share_pct']:.1f}%)",
             f"P2: {r['motif_p2']} | P9: {r['motif_p9']}",
-            "Lost" if r["flagged_loh"] else "Active",
+            status_lbl,
         ])
     add_table(
-        "Appendix Table A1. Complete 33-Allele Strong-Binder Recovery (TPM >= 10) and Anchor Motif Audit",
+        "Appendix Table A1. Complete 33-Allele Three-Tier Status Audit (Active, Low-Abundance Active, and Lost / Near-FPR; TPM >= 10)",
         ["Cell", "Allele", "Rec 0.1%", "vs. A/B", "vs. Locus", "MS Hits (%)", "Observed 9-mer Anchor Motif", "Status"],
         al_tbl,
-        [0.62, 0.82, 0.68, 0.60, 0.64, 0.94, 1.94, 0.50],
+        [0.60, 0.80, 0.64, 0.56, 0.60, 0.90, 1.92, 0.72],
         highlight_rows=al_hi,
+        amber_rows=al_amber,
         appendix=True,
     )
 

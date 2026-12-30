@@ -1,6 +1,6 @@
 # Full-Proteome MHC Epitope Prioritization Across Six Cancer Cell Lines and Three Mass Spectrometry Workflows
 
-*Living Technical Report | Synchronized with tsamerge 0.7.17  |  Updated 2026-12-30  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
+*Living Technical Report | Synchronized with tsamerge 0.7.18  |  Updated 2026-12-30  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
 
 
 ## Summary
@@ -9,7 +9,7 @@ Choosing which candidate peptides to put in a cancer vaccine or T-cell therapy m
 
 To understand what actually drives ranking accuracy, we evaluated eleven Class I peptide-MHC configurations (including MHCflurry 2.5.45, NetMHCpan 4.2c and 4.2f, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) and thirteen antigen processing tools across 11,107,011 Ensembl Release 115 candidate evaluations spanning six cancer cell lines, three Data-Independent Acquisition (DIA) mass spectrometry workflows, 118 cancer-testis antigen (CTA) ligands, 40 targeted Parallel Reaction Monitoring (PRM) copy-number measurements, and 1,362 expressed somatic mutations. To audit DTU minor-version flanking behavior on Class II as well, we paired this with a post-2024 human mono-allelic Class II cohort across 42 HLA-DR, HLA-DQ, and HLA-DP alleles (94,952 evaluations) comparing NetMHCIIpan 4.3h and 4.3k (broader Class II multi-tool benchmarks are planned next).
 
-- **Unreported functional HLA loss is common and strongly distorts benchmarks:** Four of 33 germline cell-line alleles are functionally lost on the cell surface (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while normal low-expressing HLA-C alleles stay active. Excluding lost alleles lifts COLO829 accuracy from 0.221 to 0.285 AUPRC and P@500 from 56.2% to 72.2%.
+- **Unreported functional HLA loss is common and strongly distorts benchmarks:** Four of 33 germline cell-line alleles sit at the ~1%–3% false-positive floor (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while eleven lower-abundance alleles remain clearly active on the cell surface. Masking only the four lost alleles lifts COLO829 accuracy from 0.221 to 0.285 AUPRC and P@500 from 56.2% to 72.2%.
 - **Probability saturation breaks legacy formulas far more than model choice:** Raw 0–1 neural presentation probabilities cluster near 1.0, allowing abundant weak binders to swamp true top-0.01% ligands (0.051 held-out AUPRC). Rescaling the exact same MHCflurry 2.5.45 outputs via inverse percentile rank, 1/(%Rank + 0.01), accounting for lower HLA-C surface expression (0.50x), and coupling with concave log2(1 + Peptide TPM) quadruples standalone accuracy to 0.197 (with predicted translation efficiency adding a modest lift).
 - **Architectural diversity drives ensemble gains, and open-source models rival proprietary leaders:** Combining distinct architectures and input contexts (flanked convolutional MHCflurry 2.5.45, flank-blind Transformer MHCPrime, and calibrated BigMHC EL, plus Pepsickle cleavage) suppresses single-model false positives, lifting held-out accuracy from 0.197 to 0.281 proteome AUPRC (73.5% P@500) and 0.661 on somatic mutations (7/9/9 top-5/10/20 recall), beating non-commercial HLApollo on somatic neoantigens (0.650) and approaching its proteome ceiling (0.297; adding Alanine-flanked NetMHCpan 4.2f reaches 0.288 and leads P@500 at 75.9% and CTAs at 0.336).
 - **Protein-terminal X-padding triggers severe false-positive floods in flanked DTU models:** DTU's default X-padding for missing protein ends causes terminal peptides to dominate top false positives (49.5% in NetMHCpan 4.2c, 34.1% in 4.2f, and 80.5% in NetMHCIIpan 4.3k). Alanine terminal padding (default in mhctools >= 4.53.1) fixes Class I unconditionally (NetMHCpan 4.2f: 0.217 validation, 0.354 somatic) and eliminates NetMHCIIpan 4.3k Top-1% terminal false positives (96.3% P@1%, 0.0% terminal FPs).
@@ -110,18 +110,18 @@ Minor builds of DTU models behave identically without flanks yet diverge sharply
 *Goal: Verify that our HLA labels, mass spectrometry workflows, and public benchmarks are trustworthy before selecting any scoring model.*
 
 
-### 3.1 Separating functionally lost HLA alleles from normal low HLA-C
+### 3.1 Three-tier HLA status: separating lost alleles from low-abundance active alleles
 
-Tumors frequently silence individual HLA Class I alleles via chromosome 6p21 loss of heterozygosity (LOH) or transcriptional downregulation. Scoring candidate peptides against an absent allele floods top ranks with false positives. Yet simply setting a single cutoff on raw recovery would wrongly discard healthy HLA-C alleles, which naturally express at roughly 5%–15% of HLA-A and HLA-B levels (and even lower for miR-148a-repressed HLA-C*07 alleles).
+Tumors frequently silence individual HLA Class I alleles via chromosome 6p21 loss of heterozygosity (LOH) or transcriptional downregulation. Scoring candidate peptides against an absent allele floods top ranks with false positives. Yet a binary cutoff on raw recovery would wrongly discard genuinely expressed low-copy alleles, especially HLA-C (naturally 5%–15% of HLA-A/B surface abundance, and lower still for miR-148a-repressed HLA-C*07 alleles).
 
-To distinguish genuine allele loss from physiological low HLA-C expression, we check two axes together for every (cell line, allele) pair among expressed strong binders (NetMHCpan 4.2c EL <= 0.10%, Peptide TPM >= 10): recovery relative to the cell line's strongest HLA-A/B allele, and recovery relative to its own sister allele at the same locus (Figure 1; full 33-row table in Appendix Table A1). An allele is flagged as functionally lost only when it drops below 8% of the strongest HLA-A/B allele AND at or below 32% of its same-locus sister.
+We therefore classify every (cell line, allele) pair into three tiers using two axes among expressed strong binders (NetMHCpan 4.2c EL <= 0.10%, Peptide TPM >= 10): recovery relative to the cell line's strongest HLA-A/B allele, and recovery relative to its sister allele at the same locus (Figure 1; full 33-row table in Appendix Table A1). Across all 33 pairs, these two axes partition total MS ligand share into three non-overlapping bands:
 
-Figure 1 shows how cleanly the two axes separate biology from allele loss. All four low-bar NUT carcinoma HLA-C alleles (PER403 C*07:01 and C*04:01, TC-797 C*07:02, and 14169 C*07:02) sit high in the active gray zone at 37%–100% of their sister HLA-C allele and display textbook P2/P9 anchor motifs. In contrast, exactly four alleles fall inside the red Functional Loss Zone: COLO829 HLA-B*08:01 and HLA-C*07:06 (5.2% and 9.3% of their sister alleles, missed by genomic LOHHLA calling), PER403 HLA-B*08:01 (missing the canonical P5 Lys/Arg anchor), and 10-15 HLA-B*27:02 (3.5-fold weaker than both of its own HLA-C alleles, indicating severe subclonal or transcriptional silencing). HCC1395 expresses the exact same HLA-B*08:01 allele at 40.7% of all ligands, ruling out predictor or antibody error.
+First, exactly four alleles fall into the red Lost / Near-FPR zone (<8% of best HLA-A/B AND <=32% of their same-locus sister), generating only 1.9%–3.0% of total cell MS hits (right at the ~1%–3% MS false-positive and cross-assignment floor, and 3.1x–3.5x the 1.5%–2.0% weak-binder background): COLO829 HLA-B*08:01 and HLA-C*07:06 (missed by genomic LOHHLA calling), PER403 HLA-B*08:01 (missing the canonical P5 Lys/Arg anchor), and 10-15 HLA-B*27:02 (25-fold below A*02:01 and 3.5-fold below both of its own HLA-C alleles; its residual 136 hits still retain P2 Arg, consistent with severe silencing or a ~2% subclonal fraction). Second, eleven alleles fall into the amber Low Abundance (Active) tier (<15% of best HLA-A/B while above the loss floor), accounting for 3.2%–6.7% of cell MS hits with clear canonical motifs (nine HLA-C alleles plus 14169 HLA-B*44:02 at 100% P2 Glu and 10-15 HLA-B*35:01 at 74% P2 Pro) — clearly expressed on the cell surface and retained unmasked. Third, the remaining eighteen high-abundance Active alleles generate 7.2%–68.2% of cell hits (including HCC1395 HLA-B*08:01 at 40.7%, ruling out predictor or antibody error).
 
 
-![Figure 1 | Two-axis functional HLA loss audit across all 33 (cell line, allele) pairs. Normal low-expressing NUT HLA-C alleles sit high on the same-locus y-axis (37%–100% of sister HLA-C), isolating the four truly silenced alleles inside the red bottom-left loss zone.](figures/fig01_allele_loh_audit.png)
+![Figure 1 | Three-tier functional HLA status audit across all 33 (cell line, allele) pairs. Red diamonds mark the four Lost / Near-FPR alleles (1.9%–3.0% of cell hits, masked); amber points mark eleven Low Abundance (Active) alleles (3.2%–6.7% of hits, retained); blue, teal, and slate points mark eighteen high-abundance Active alleles (7.2%–68.2% of hits).](figures/fig01_allele_loh_audit.png)
 
-**Figure 1 |** Two-axis functional HLA loss audit across all 33 (cell line, allele) pairs. Normal low-expressing NUT HLA-C alleles sit high on the same-locus y-axis (37%–100% of sister HLA-C), isolating the four truly silenced alleles inside the red bottom-left loss zone.
+**Figure 1 |** Three-tier functional HLA status audit across all 33 (cell line, allele) pairs. Red diamonds mark the four Lost / Near-FPR alleles (1.9%–3.0% of cell hits, masked); amber points mark eleven Low Abundance (Active) alleles (3.2%–6.7% of hits, retained); blue, teal, and slate points mark eighteen high-abundance Active alleles (7.2%–68.2% of hits).
 
 From Section 4 onward, we mask those four lost alleles to non-binder values while keeping 100% of candidate rows intact so positive prevalence is unchanged. On COLO829 somatic mutations, scores are re-aggregated over its three active alleles (HLA-A*01:01, HLA-B*40:02, and HLA-C*03:04); all five MS-confirmed COLO829 neoantigens bind HLA-B*40:02 or HLA-A*01:01.
 
@@ -453,7 +453,7 @@ Table 9 summarizes the complete decision chain from initial quality control thro
 
 ### 11.1 Recommended Topiary Scoring Formulas
 
-The six formulas below implement every locked choice directly in topiary, mhctools (>= 4.53.1), orfdata (v0.85+), and tsamerge 0.7.17. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
+The six formulas below implement every locked choice directly in topiary, mhctools (>= 4.53.1), orfdata (v0.85+), and tsamerge 0.7.18. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
 
 
 ```python
@@ -531,33 +531,33 @@ Across 11,107,011 Class I candidate proteome evaluations from six tumor cell lin
 To keep the main report airy and figure-led, the complete reference tables backing Figures 1–22 are archived below.
 
 
-**Appendix Table A1. Complete 33-Allele Strong-Binder Recovery (TPM >= 10) and Anchor Motif Audit**
+**Appendix Table A1. Complete 33-Allele Three-Tier Status Audit (Active, Low-Abundance Active, and Lost / Near-FPR; TPM >= 10)**
 
 | Cell | Allele | Rec 0.1% | vs. A/B | vs. Locus | MS Hits (%) | Observed 9-mer Anchor Motif | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TC-797 | HLA-A*02:01 | 13.01% | 100.0% | 100.0% | 4,703 (61.3%) | P2: L:78%, M:7% \| P9: V:41%, L:41% | Active |
 | TC-797 | HLA-B*07:06 | 3.01% | 23.1% | 100.0% | 1,393 (18.2%) | P2: P:97%, V:2% \| P9: L:72%, F:11% | Active |
 | TC-797 | HLA-B*18:01 | 2.89% | 22.2% | 96.2% | 760 (9.9%) | P2: E:97%, D:1% \| P9: Y:45%, F:36% | Active |
-| TC-797 | HLA-C*05:01 | 1.50% | 11.5% | 100.0% | 508 (6.6%) | P2: A:25%, L:24% \| P9: L:51%, V:20% | Active |
-| TC-797 | HLA-C*07:02 | 0.56% | 4.3% | 37.3% | 305 (4.0%) | P2: R:47%, Y:33% \| P9: Y:39%, L:29% | Active |
+| TC-797 | HLA-C*05:01 | 1.50% | 11.5% | 100.0% | 508 (6.6%) | P2: A:25%, L:24% \| P9: L:51%, V:20% | Low (Active) |
+| TC-797 | HLA-C*07:02 | 0.56% | 4.3% | 37.3% | 305 (4.0%) | P2: R:47%, Y:33% \| P9: Y:39%, L:29% | Low (Active) |
 | 10-15 | HLA-A*02:01 | 9.77% | 100.0% | 100.0% | 3,069 (54.7%) | P2: L:77%, M:8% \| P9: V:45%, L:38% | Active |
 | 10-15 | HLA-A*03:01 | 4.28% | 43.8% | 43.8% | 1,561 (27.8%) | P2: L:38%, V:20% \| P9: K:69%, R:15% | Active |
 | 10-15 | HLA-B*27:02 | 0.39% | 4.0% | 30.3% | 136 (2.4%) | P2: R:98%, Q:2% \| P9: Y:32%, F:27% | Lost |
-| 10-15 | HLA-B*35:01 | 1.29% | 13.2% | 100.0% | 333 (5.9%) | P2: P:74%, A:20% \| P9: Y:42%, F:28% | Active |
-| 10-15 | HLA-C*02:02 | 1.38% | 14.1% | 100.0% | 247 (4.4%) | P2: A:42%, V:21% \| P9: Y:47%, F:21% | Active |
-| 10-15 | HLA-C*03:03 | 1.13% | 11.6% | 82.1% | 267 (4.8%) | P2: A:55%, S:15% \| P9: L:85%, M:5% | Active |
+| 10-15 | HLA-B*35:01 | 1.29% | 13.2% | 100.0% | 333 (5.9%) | P2: P:74%, A:20% \| P9: Y:42%, F:28% | Low (Active) |
+| 10-15 | HLA-C*02:02 | 1.38% | 14.1% | 100.0% | 247 (4.4%) | P2: A:42%, V:21% \| P9: Y:47%, F:21% | Low (Active) |
+| 10-15 | HLA-C*03:03 | 1.13% | 11.6% | 82.1% | 267 (4.8%) | P2: A:55%, S:15% \| P9: L:85%, M:5% | Low (Active) |
 | 14169 | HLA-A*02:01 | 9.15% | 100.0% | 100.0% | 2,954 (57.5%) | P2: L:77%, M:7% \| P9: V:46%, L:38% | Active |
 | 14169 | HLA-A*29:02 | 1.46% | 16.0% | 16.0% | 369 (7.2%) | P2: L:18%, V:16% \| P9: Y:97%, F:2% | Active |
 | 14169 | HLA-B*07:02 | 2.64% | 28.9% | 100.0% | 1,003 (19.5%) | P2: P:92%, A:3% \| P9: L:74%, F:9% | Active |
-| 14169 | HLA-B*44:02 | 0.87% | 9.5% | 32.9% | 253 (4.9%) | P2: E:100% \| P9: Y:35%, F:35% | Active |
-| 14169 | HLA-C*05:01 | 1.14% | 12.5% | 100.0% | 342 (6.7%) | P2: A:28%, L:19% \| P9: L:53%, V:22% | Active |
-| 14169 | HLA-C*07:02 | 0.60% | 6.6% | 52.6% | 219 (4.3%) | P2: R:53%, Y:34% \| P9: Y:36%, L:30% | Active |
+| 14169 | HLA-B*44:02 | 0.87% | 9.5% | 32.9% | 253 (4.9%) | P2: E:100% \| P9: Y:35%, F:35% | Low (Active) |
+| 14169 | HLA-C*05:01 | 1.14% | 12.5% | 100.0% | 342 (6.7%) | P2: A:28%, L:19% \| P9: L:53%, V:22% | Low (Active) |
+| 14169 | HLA-C*07:02 | 0.60% | 6.6% | 52.6% | 219 (4.3%) | P2: R:53%, Y:34% \| P9: Y:36%, L:30% | Low (Active) |
 | PER403 | HLA-A*02:01 | 7.36% | 100.0% | 100.0% | 2,277 (68.2%) | P2: L:78%, I:7% \| P9: V:45%, L:39% | Active |
 | PER403 | HLA-A*24:02 | 2.05% | 27.8% | 27.8% | 394 (11.8%) | P2: Y:91%, F:7% \| P9: F:51%, L:28% | Active |
 | PER403 | HLA-B*08:01 | 0.21% | 2.9% | 18.4% | 99 (3.0%) | P2: L:35%, P:29% \| P9: L:78%, V:13% | Lost |
 | PER403 | HLA-B*35:01 | 1.15% | 15.6% | 100.0% | 344 (10.3%) | P2: P:63%, A:26% \| P9: Y:44%, F:29% | Active |
-| PER403 | HLA-C*04:01 | 0.36% | 5.0% | 100.0% | 107 (3.2%) | P2: Y:23%, F:21% \| P9: L:44%, F:39% | Active |
-| PER403 | HLA-C*07:01 | 0.29% | 4.0% | 80.2% | 120 (3.6%) | P2: R:56%, Y:19% \| P9: L:41%, Y:30% | Active |
+| PER403 | HLA-C*04:01 | 0.36% | 5.0% | 100.0% | 107 (3.2%) | P2: Y:23%, F:21% \| P9: L:44%, F:39% | Low (Active) |
+| PER403 | HLA-C*07:01 | 0.29% | 4.0% | 80.2% | 120 (3.6%) | P2: R:56%, Y:19% \| P9: L:41%, Y:30% | Low (Active) |
 | COLO829 | HLA-A*01:01 | 21.75% | 97.4% | 100.0% | 6,631 (29.6%) | P2: S:32%, T:31% \| P9: Y:91%, V:4% | Active |
 | COLO829 | HLA-B*08:01 | 1.17% | 5.2% | 5.2% | 424 (1.9%) | P2: L:23%, A:23% \| P9: L:84%, V:8% | Lost |
 | COLO829 | HLA-B*40:02 | 22.32% | 100.0% | 100.0% | 11,237 (50.2%) | P2: E:96%, D:4% \| P9: L:61%, V:14% | Active |
@@ -567,7 +567,7 @@ To keep the main report airy and figure-led, the complete reference tables backi
 | HCC1395 | HLA-B*08:01 | 13.43% | 100.0% | 100.0% | 5,415 (40.7%) | P2: L:38%, A:10% \| P9: L:73%, V:10% | Active |
 | HCC1395 | HLA-B*45:01 | 10.22% | 76.1% | 76.1% | 3,709 (27.8%) | P2: E:100% \| P9: A:69%, V:15% | Active |
 | HCC1395 | HLA-C*06:02 | 3.59% | 26.8% | 100.0% | 997 (7.5%) | P2: R:58%, A:10% \| P9: L:48%, V:34% | Active |
-| HCC1395 | HLA-C*07:01 | 1.95% | 14.5% | 54.2% | 634 (4.8%) | P2: R:60%, Y:12% \| P9: L:49%, F:25% | Active |
+| HCC1395 | HLA-C*07:01 | 1.95% | 14.5% | 54.2% | 634 (4.8%) | P2: R:60%, Y:12% \| P9: L:49%, F:25% | Low (Active) |
 
 
 **Appendix Table A2. Cross-Provider Quality Control Across All Six Cell Lines and Three Workflows**
