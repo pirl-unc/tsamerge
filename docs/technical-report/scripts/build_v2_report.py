@@ -38,7 +38,7 @@ FIG_DIR = ROOT / "figures"
 OUT_MD = ROOT / "epitope_prioritization_report.md"
 OUT_PDF = ROOT / "epitope_prioritization_report.pdf"
 
-PACKAGE_VERSION = "tsamerge 0.7.16"
+PACKAGE_VERSION = "tsamerge 0.7.17"
 REPORT_DATE = "2026-12-30"
 
 # Clean, calm editorial palette
@@ -338,9 +338,9 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     s_kicker = ParagraphStyle("Kicker", fontName="Helvetica-Bold", fontSize=8.2, leading=11.0, textColor=TEAL_ACCENT, spaceAfter=6)
     s_title = ParagraphStyle("TitleTR", fontName="Helvetica-Bold", fontSize=16.8, leading=21.2, textColor=INK, spaceAfter=6)
     s_meta = ParagraphStyle("MetaTR", fontName="Helvetica", fontSize=8.6, leading=12.0, textColor=MUTED, spaceAfter=10)
-    s_abs_hdr = ParagraphStyle("AbsHdr", fontName="Helvetica-Bold", fontSize=10.2, leading=13.0, textColor=NAVY_ACCENT, spaceBefore=5, spaceAfter=5, keepWithNext=True)
-    s_abs = ParagraphStyle("AbsBody", fontName="Times-Roman", fontSize=10.0, leading=14.0, textColor=BODY_INK, spaceAfter=7.5)
-    s_bullet = ParagraphStyle("BulletTR", fontName="Times-Roman", fontSize=9.5, leading=13.3, textColor=BODY_INK, leftIndent=14, firstLineIndent=-10, spaceAfter=4.0)
+    s_abs_hdr = ParagraphStyle("AbsHdr", fontName="Helvetica-Bold", fontSize=10.0, leading=12.6, textColor=NAVY_ACCENT, spaceBefore=4, spaceAfter=4, keepWithNext=True)
+    s_abs = ParagraphStyle("AbsBody", fontName="Times-Roman", fontSize=9.7, leading=13.4, textColor=BODY_INK, spaceAfter=6.5)
+    s_bullet = ParagraphStyle("BulletTR", fontName="Times-Roman", fontSize=9.2, leading=12.6, textColor=BODY_INK, leftIndent=14, firstLineIndent=-10, spaceAfter=3.2)
     s_h1 = ParagraphStyle("H1TR", fontName="Helvetica-Bold", fontSize=13.0, leading=16.8, textColor=NAVY_ACCENT, spaceBefore=18, spaceAfter=6, keepWithNext=True)
     s_goal = ParagraphStyle("GoalTR", fontName="Times-Italic", fontSize=9.8, leading=14.2, textColor=TEAL_ACCENT, spaceAfter=10, keepWithNext=True)
     s_h2 = ParagraphStyle("H2TR", fontName="Helvetica-Bold", fontSize=10.6, leading=14.0, textColor=INK, spaceBefore=14, spaceAfter=5, keepWithNext=True)
@@ -552,7 +552,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
 
     for para in [
         f"Choosing which candidate peptides to put in a cancer vaccine or T-cell therapy means separating a few hundred true MHC-presented ligands from millions of background proteome sequences. Modern neural presentation predictors trained on mass spectrometry immunopeptidomics outperform classic binding-affinity models, yet plugging them directly into older ranking formulas often fails in quiet, unexpected ways.",
-        f"To understand what actually drives ranking accuracy, we evaluated eleven Class I peptide-MHC configurations (including MHCflurry 2.5.45, NetMHCpan 4.2c and 4.2f, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) and thirteen antigen processing tools across {tot_rows:,} Ensembl Release 115 candidate evaluations spanning six cancer cell lines, three Data-Independent Acquisition (DIA) mass spectrometry workflows, {nut_cta_hits + val_cta_hits:,} cancer-testis antigen (CTA) ligands, 40 targeted Parallel Reaction Monitoring (PRM) copy-number measurements, and 1,362 expressed somatic mutations. We paired this with a post-2024 human mono-allelic Class II audit across {c2['n_alleles']} HLA-DR, HLA-DQ, and HLA-DP alleles ({c2['n_rows']:,} evaluations) comparing NetMHCIIpan 4.3b, 4.3h, and 4.3k.",
+        f"To understand what actually drives ranking accuracy, we evaluated eleven Class I peptide-MHC configurations (including MHCflurry 2.5.45, NetMHCpan 4.2c and 4.2f, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) and thirteen antigen processing tools across {tot_rows:,} Ensembl Release 115 candidate evaluations spanning six cancer cell lines, three Data-Independent Acquisition (DIA) mass spectrometry workflows, {nut_cta_hits + val_cta_hits:,} cancer-testis antigen (CTA) ligands, 40 targeted Parallel Reaction Monitoring (PRM) copy-number measurements, and 1,362 expressed somatic mutations. To audit DTU minor-version flanking behavior on Class II as well, we paired this with a post-2024 human mono-allelic Class II cohort across {c2['n_alleles']} HLA-DR, HLA-DQ, and HLA-DP alleles ({c2['n_rows']:,} evaluations) comparing NetMHCIIpan 4.3h and 4.3k (broader Class II multi-tool benchmarks are planned next).",
     ]:
         if emit_md:
             md_lines.append(f"{para}\n")
@@ -560,11 +560,11 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
 
     story.append(Paragraph("Five Main Findings", s_abs_hdr))
     add_bullets([
-        ("Check which germline HLA alleles are actually expressed first", f"Four of 33 germline cell-line alleles are functionally lost on the cell surface (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while normal low-expressing HLA-C alleles stay active. Masking lost alleles lifts COLO829 accuracy from {r_os_germ['full_colo829_auprc']:.3f} to {r_os['full_colo829_auprc']:.3f} AUPRC and P@500 from {r_os_germ['full_colo829_p500']:.1f}% to {r_os['full_colo829_p500']:.1f}%."),
-        ("Score scaling matters more than adding extra predictors", f"Replacing saturated 0–1 presentation probabilities with inverse percentile rank, 1/(%Rank + 0.01), an HLA-C weight of 0.50, and concave log2(1 + Peptide TPM) weighted by CPU SimpleTE v3 in orfdata quadruples standalone held-out accuracy ({r_ov1_mf['full_2line_auprc']:.3f} to {r_mf_solo['full_2line_auprc']:.3f})."),
-        ("Multiply structurally distinct neural models", f"A fully open-source ensemble of MHCflurry 2.5.45 Flanked (43%), MHCPrime (43%), and calibrated BigMHC EL (14%) with Pepsickle reaches {r_greedy['full_2line_auprc']:.3f} held-out proteome AUPRC ({r_greedy['full_p500']:.1f}% P@500) and leads somatic neoantigens at {r_greedy['somatic_auprc']:.3f} (7/9/9 top-5/10/20 recall). Adding Alanine-flanked NetMHCpan 4.2f reaches {r_3mod_42f['full_2line_auprc']:.3f} ({r_3mod_42f['full_p500']:.1f}% P@500, {r_3mod_42f['cta_auprc']:.3f} CTAs); adding HLApollo reaches {r_3mod['full_2line_auprc']:.3f}."),
-        ("Use Alanine terminal padding whenever DTU flanks are enabled", f"DTU's default X-padding for protein ends causes C-terminal peptides to flood top false positives ({c1_42c_el_xp['val_fp500_short_c_pct']:.1f}% in NetMHCpan 4.2c, {c1_42f_el_xp['val_fp500_short_c_pct']:.1f}% in 4.2f, and {c2_43k_xp['fp_top1_terminal_pct']:.1f}% in NetMHCIIpan 4.3k). Switching to Alanine padding (the default in mhctools >= 4.53.1) fixes Class I unconditionally ({c1_42f_el_ta['full_2line_auprc']:.3f} validation, {c1_42f_el_ta['somatic_auprc']:.3f} somatic) and protects Class II Top-1% precision ({c2_43k_ta['precision_top1pct']:.1f}%, 0.0% terminal FPs)."),
-        ("Rescue Cysteine epitopes selectively, not globally", f"Mass spectrometry depletes Cysteine peptides across every workflow, and eluted-ligand models inherit that blind spot. Replacing global affinity dilution with a targeted 50/50 flank-blind NetMHCpan 4.2c/4.2f BA blend on Cysteine peptides alone triples Cysteine representation ({r_os['cys_top5pct']:.2f}x to {r_cys50['cys_top5pct']:.2f}x) with minimal precision loss."),
+        ("Unreported functional HLA loss is common and strongly distorts benchmarks", f"Four of 33 germline cell-line alleles are functionally lost on the cell surface (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while normal low-expressing HLA-C alleles stay active. Excluding lost alleles lifts COLO829 accuracy from {r_os_germ['full_colo829_auprc']:.3f} to {r_os['full_colo829_auprc']:.3f} AUPRC and P@500 from {r_os_germ['full_colo829_p500']:.1f}% to {r_os['full_colo829_p500']:.1f}%."),
+        ("Probability saturation breaks legacy formulas far more than model choice", f"Raw 0–1 neural presentation probabilities cluster near 1.0, allowing abundant weak binders to swamp true top-0.01% ligands ({r_ov1_mf['full_2line_auprc']:.3f} held-out AUPRC). Rescaling the exact same MHCflurry 2.5.45 outputs via inverse percentile rank, 1/(%Rank + 0.01), accounting for lower HLA-C surface expression (0.50x), and coupling with concave log2(1 + Peptide TPM) quadruples standalone accuracy to {r_mf_solo['full_2line_auprc']:.3f} (with predicted translation efficiency adding a modest lift)."),
+        ("Architectural diversity drives ensemble gains, and open-source models rival proprietary leaders", f"Combining distinct architectures and input contexts (flanked convolutional MHCflurry 2.5.45, flank-blind Transformer MHCPrime, and calibrated BigMHC EL, plus Pepsickle cleavage) suppresses single-model false positives, lifting held-out accuracy from {r_mf_solo['full_2line_auprc']:.3f} to {r_greedy['full_2line_auprc']:.3f} proteome AUPRC ({r_greedy['full_p500']:.1f}% P@500) and {r_greedy['somatic_auprc']:.3f} on somatic mutations (7/9/9 top-5/10/20 recall), beating non-commercial HLApollo on somatic neoantigens ({r_3mod['somatic_auprc']:.3f}) and approaching its proteome ceiling ({r_3mod['full_2line_auprc']:.3f}; adding Alanine-flanked NetMHCpan 4.2f reaches {r_3mod_42f['full_2line_auprc']:.3f} and leads P@500 at {r_3mod_42f['full_p500']:.1f}% and CTAs at {r_3mod_42f['cta_auprc']:.3f})."),
+        ("Protein-terminal X-padding triggers severe false-positive floods in flanked DTU models", f"DTU's default X-padding for missing protein ends causes terminal peptides to dominate top false positives ({c1_42c_el_xp['val_fp500_short_c_pct']:.1f}% in NetMHCpan 4.2c, {c1_42f_el_xp['val_fp500_short_c_pct']:.1f}% in 4.2f, and {c2_43k_xp['fp_top1_terminal_pct']:.1f}% in NetMHCIIpan 4.3k). Alanine terminal padding (default in mhctools >= 4.53.1) fixes Class I unconditionally (NetMHCpan 4.2f: {c1_42f_el_ta['full_2line_auprc']:.3f} validation, {c1_42f_el_ta['somatic_auprc']:.3f} somatic) and eliminates NetMHCIIpan 4.3k Top-1% terminal false positives ({c2_43k_ta['precision_top1pct']:.1f}% P@1%, 0.0% terminal FPs)."),
+        ("MS Cysteine depletion imprints a blind spot that only targeted affinity rescue fixes", f"Every DIA workflow depletes Cysteine peptides, and MS-trained eluted-ligand models inherit that bias. Global 10% affinity blending lowers overall precision without restoring Cysteine, whereas blending flank-blind NetMHCpan 4.2f BA strictly onto Cysteine-containing peptides triples Cysteine representation ({r_os['cys_top5pct']:.2f}x to {r_cys50['cys_top5pct']:.2f}x) with minimal precision loss."),
     ])
 
     # ==================================================================
@@ -586,7 +586,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
         ("sec6", "How eleven peptide-MHC models compare alone, in pairs, and under stepwise selection"),
         ("sec7", "How to protect Cysteine epitopes without weakening overall ranking precision"),
         ("sec8", "Held-out evaluation of all locked rules on COLO829 melanoma, HCC1395 breast cancer, and somatic variants"),
-        ("sec9", "Head-to-head audit of NetMHCpan 4.2c vs. 4.2f and NetMHCIIpan 4.3b/4.3h/4.3k with flanking context"),
+        ("sec9", "Head-to-head audit of NetMHCpan 4.2c vs. 4.2f and NetMHCIIpan 4.3h vs. 4.3k with flanking context"),
         ("sec10", "How closely a stepwise biochemical cascade matches monolithic MS-trained predictors"),
         ("sec11", "End-to-end synthesis, copy-ready Topiary scoring recipes, and conclusions"),
         ("app", "Full 33-allele audit, provider QC, 13-model processing, 25-rule validation, DTU, and mechanistic tables"),
@@ -656,7 +656,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
 
     t3_rows = [
         ["NetMHCpan 4.2c & 4.2f", "DTU 4.2c and 4.2f (EL & BA)", "Tested across No-Flank, DTU X-Pad, and Alanine -termAcon flanks"],
-        ["NetMHCIIpan 4.3b, 4.3h & 4.3k", "DTU 4.3b, 4.3h, and 4.3k (EL & BA)", "Tested on 42 post-2024 human Class II alleles across all 3 modes"],
+        ["NetMHCIIpan 4.3h & 4.3k", "DTU 4.3h and 4.3k (EL & BA)", "Tested on 42 post-2024 human Class II alleles across all 3 modes (4.3b == 4.3h)"],
         ["mhctools", "OpenVax >= 4.53.1 (4.54.0 latest)", "GRCh38 Ensembl 115 %Rank calibration + Alanine terminal-flank default"],
         ["MHCflurry 2.5.45", "OpenVax 2.5.45 (15-aa flanks & no-flank)", "Class I presentation, binding affinity, and antigen processing"],
         ["MHCPrime / BigMHC EL / CapHLA EL", "Open-source Class I EL models", "Native MHCPrime %Rank; BigMHC/CapHLA calibrated on 10k GRCh38 peptides"],
@@ -894,7 +894,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     )
     add_takeaway(
         "Section 7 takeaway",
-        "Drop global 90/10 affinity dilution; apply a targeted 50/50 flank-blind NetMHCpan 4.2c/4.2f BA rescue exclusively to Cysteine-containing peptides when Cysteine epitope coverage matters.",
+        "Drop global 90/10 affinity dilution; apply a targeted 50/50 flank-blind NetMHCpan 4.2f BA rescue exclusively to Cysteine-containing peptides when Cysteine epitope coverage matters.",
     )
 
     # ==================================================================
@@ -969,7 +969,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     # 9. DTU MINOR VERSIONS AND FLANKING CONTEXT (CLASS I & CLASS II)
     # ==================================================================
     add_h1("sec9", page_break=True)
-    add_goal("Audit whether recent DTU minor versions (NetMHCpan 4.2c vs. 4.2f; NetMHCIIpan 4.3b/4.3h vs. 4.3k) change real proteome accuracy once 3-aa flanking context is enabled.")
+    add_goal("Audit whether recent DTU minor versions (NetMHCpan 4.2c vs. 4.2f; NetMHCIIpan 4.3h vs. 4.3k) change real proteome accuracy once 3-aa flanking context is enabled.")
 
     add_h2("9.1 Flank-free parity versus sharp flanking divergence")
     add_p(
@@ -1020,12 +1020,12 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
         max_h_in=4.7,
     )
 
-    add_h2("9.3 Class II biology: interior gains versus terminal-padding split in NetMHCIIpan 4.3")
+    add_h2("9.3 Class II biology: interior gains versus terminal-padding split in NetMHCIIpan 4.3h and 4.3k")
     add_p(
-        f"In our 42-allele post-2024 human Class II cohort (Figure 20, Table 7; full 18-row table in Appendix Table A6), protein-terminal peptides (2.46% of rows) are biologically fourfold enriched for genuine MS ligands (33.5% vs. 8.5% interior) because endosomal cathepsins easily cleave single-ended protein termini. On the 97.5% interior peptides with full 3+3 flanks, NetMHCIIpan 4.3k cleanly beat 4.3b/4.3h ({c2_43k_ta['interior_auprc']:.4f} vs. {c2_43h_ta['interior_auprc']:.4f})."
+        f"In our 42-allele post-2024 human Class II cohort (Figure 20, Table 7; full 12-row table in Appendix Table A6), protein-terminal peptides (2.46% of rows) are biologically fourfold enriched for genuine MS ligands (33.5% vs. 8.5% interior) because endosomal cathepsins easily cleave single-ended protein termini. On the 97.5% interior peptides with full 3+3 flanks, NetMHCIIpan 4.3k cleanly beat 4.3h ({c2_43k_ta['interior_auprc']:.4f} vs. {c2_43h_ta['interior_auprc']:.4f})."
     )
     add_p(
-        f"At protein termini, however, 4.3h and 4.3k responded oppositely to X- versus Alanine-padding (verified exact against FASTA -termAcon). In 4.3k, X-padding aggressively boosts terminal peptides (AUROC {c2_43k_xp['auroc']:.4f}) but floods Top-1% false positives ({c2_43k_xp['fp_top1_terminal_pct']:.1f}% terminal FPs, cutting P@1% to {c2_43k_xp['precision_top1pct']:.1f}% and HLA-DQ to {c2_43k_xp['by_locus']['HLA-DQ']['auprc']:.4f}). Alanine padding eliminates 4.3k's terminal false positives (0.0%), restores P@1% ({c2_43k_ta['precision_top1pct']:.1f}%), and wins HLA-DQ ({c2_43k_ta['by_locus']['HLA-DQ']['auprc']:.4f}) and HLA-DP ({c2_43k_ta['by_locus']['HLA-DP']['auprc']:.4f}), while slightly under-scoring terminal HLA-DR ligands. Meanwhile, 4.3b/4.3h paired with Alanine padding achieved the highest overall Class II AUPRC ({c2_43h_ta['auprc']:.4f}, {c2_43h_ta['precision_top1pct']:.1f}% P@1%)."
+        f"At protein termini, however, 4.3h and 4.3k responded oppositely to X- versus Alanine-padding (verified exact against FASTA -termAcon). In 4.3k, X-padding aggressively boosts terminal peptides (AUROC {c2_43k_xp['auroc']:.4f}) but floods Top-1% false positives ({c2_43k_xp['fp_top1_terminal_pct']:.1f}% terminal FPs, cutting P@1% to {c2_43k_xp['precision_top1pct']:.1f}% and HLA-DQ to {c2_43k_xp['by_locus']['HLA-DQ']['auprc']:.4f}). Alanine padding eliminates 4.3k's terminal false positives (0.0%), restores P@1% ({c2_43k_ta['precision_top1pct']:.1f}%), and wins HLA-DQ ({c2_43k_ta['by_locus']['HLA-DQ']['auprc']:.4f}) and HLA-DP ({c2_43k_ta['by_locus']['HLA-DP']['auprc']:.4f}), while slightly under-scoring terminal HLA-DR ligands. Meanwhile, 4.3h paired with Alanine padding achieved the highest overall Class II AUPRC ({c2_43h_ta['auprc']:.4f}, {c2_43h_ta['precision_top1pct']:.1f}% P@1%)."
     )
 
     t7_c2 = [
@@ -1033,7 +1033,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
         for r in [c2_43k_nf, c2_43h_xp, c2_43k_xp, c2_43h_ta, c2_43k_ta]
     ]
     add_table(
-        "Table 7. Class II Summary: NetMHCIIpan 4.3h vs. 4.3k on 42 Post-2024 Human Alleles (4.3b == 4.3h; Full Table in Appendix Table A6)",
+        "Table 7. Class II Summary: NetMHCIIpan 4.3h vs. 4.3k on 42 Post-2024 Human Alleles (Full Table in Appendix Table A6)",
         ["NetMHCIIpan EL Configuration", "All (Interior)", "P@1%", "Term FP%", "HLA-DR", "HLA-DQ", "HLA-DP"],
         t7_c2,
         [2.36, 1.04, 0.56, 0.64, 0.71, 0.71, 0.72],
@@ -1043,8 +1043,8 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     add_fig(
         "fig18_netmhciipan_43_versions_flanks.png",
         "Figure 20",
-        "Class II NetMHCIIpan 4.3b, 4.3h, and 4.3k across No-Flank, DTU X-padding, and Alanine padding across all 42 alleles and individual HLA-DR, HLA-DQ, and HLA-DP loci.",
-        max_h_in=6.0,
+        "Class II NetMHCIIpan 4.3h vs. 4.3k across No-Flank, DTU X-padding, and Alanine padding across all 42 alleles and individual HLA-DR, HLA-DQ, and HLA-DP loci.",
+        max_h_in=5.4,
     )
     add_takeaway(
         "Section 9 takeaway",
@@ -1109,7 +1109,7 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
         ["Score & RNA (Sec. 4)", "1/(%Rank + 0.01), HLA-C 0.50, geomean, log2(1 + Peptide TPM x SimpleTE)", f"Solo MHCflurry {r_ov1_mf['full_2line_auprc']:.3f} -> {r_mf_solo['full_2line_auprc']:.3f}; CPU SimpleTE matches RiboNN"],
         ["Processing (Sec. 5)", "Pepsickle N+C (beta = 0.15) on flanked ensembles; MHCflurry Proc for flank-blind", f"Pepsickle beats re-added MHCflurry Proc ({r_os['full_2line_auprc']:.3f} vs. {r_os_mfproc['full_2line_auprc']:.3f})"],
         ["Ensembling (Sec. 6 & 8)", "43/43/14 (+BigMHC EL) open-source, +4.2f Flanked, or +HLApollo", f"Open-source 3-model {r_greedy['full_2line_auprc']:.3f} full / {r_greedy['somatic_auprc']:.3f} somatic; +4.2f {r_3mod_42f['full_2line_auprc']:.3f}"],
-        ["Cysteine (Sec. 7)", "Targeted 50/50 flank-blind NetMHCpan 4.2c/4.2f BA on Cysteine peptides", f"Triples Cysteine top-5% ({r_os['cys_top5pct']:.2f}x -> {r_cys50['cys_top5pct']:.2f}x) with no global dilution"],
+        ["Cysteine (Sec. 7)", "Targeted 50/50 flank-blind NetMHCpan 4.2f BA on Cysteine peptides", f"Triples Cysteine top-5% ({r_os['cys_top5pct']:.2f}x -> {r_cys50['cys_top5pct']:.2f}x) with no global dilution"],
         ["DTU Flanks (Sec. 9)", "Alanine -termAcon padding via mhctools >= 4.53.1 for 4.2f & 4.3k", f"C-term FPs {c1_42f_el_xp['val_fp500_short_c_pct']:.1f}% -> {c1_42f_el_ta['val_fp500_short_c_pct']:.1f}%; 4.2f somatic {c1_42f_el_ta['somatic_auprc']:.3f}; 4.3k #1 interior"],
         ["Mechanistic (Sec. 10)", "Bekker-Jensen (w = 0.25) optional; keep NetMHCstabpan 1.0a opt-in", f"Bekker-Jensen lifts P@500 ({m_os_st['full_p500']:.1f}% -> {m_os_bj['full_p500']:.1f}%); half-life hurts ensembles"],
     ]
@@ -1149,7 +1149,7 @@ open_source_3model = (
     * abundance
 )
 
-# 3. Targeted Cysteine Rescue (uses flank-blind NetMHCpan 4.2c/4.2f BA)
+# 3. Targeted Cysteine Rescue (uses flank-blind NetMHCpan 4.2f BA)
 ba_nmp = locus_w * (1.0 / (netmhcpan42f_ba_pr_no_flank + 0.01))
 cysteine_rescue = (
     (0.50 * open_source_core + 0.50 * ba_nmp) if ("C" in peptide) else open_source_core
@@ -1189,7 +1189,7 @@ pan_mammalian = (
 
     add_h2("11.2 Conclusion")
     add_p(
-        f"Across {tot_rows:,} Class I candidate proteome evaluations from six tumor cell lines and {c2['n_rows']:,} post-2024 human mono-allelic Class II evaluations across 42 HLA-DR/DQ/DP alleles, reliable MHC epitope prioritization rests on five clean fundamentals: auditing and masking functionally lost HLA alleles, scaling neural percentile ranks via 1/(%Rank + 0.01) paired with concave logarithmic peptide abundance, multiplying distinct neural architectures, padding protein terminal flanks with Alanine in NetMHCpan 4.2f and NetMHCIIpan 4.3k (via mhctools >= 4.53.1), and rescuing Cysteine epitopes selectively via flank-blind NetMHCpan 4.2c/4.2f BA."
+        f"Across {tot_rows:,} Class I candidate proteome evaluations from six tumor cell lines and {c2['n_rows']:,} post-2024 human mono-allelic Class II evaluations across 42 HLA-DR/DQ/DP alleles, reliable MHC epitope prioritization rests on five clean fundamentals: auditing and masking functionally lost HLA alleles, scaling neural percentile ranks via 1/(%Rank + 0.01) paired with HLA-C locus weighting and concave logarithmic peptide abundance, multiplying distinct neural architectures, padding protein terminal flanks with Alanine in NetMHCpan 4.2f and NetMHCIIpan 4.3k (via mhctools >= 4.53.1), and rescuing Cysteine epitopes selectively via flank-blind NetMHCpan 4.2f BA."
     )
 
     # ==================================================================
@@ -1314,9 +1314,10 @@ pan_mammalian = (
         appendix=True,
     )
 
-    # Appendix Table A6: Complete 18-row Class II NetMHCIIpan 4.3b/h/k (BA + EL)
+    # Appendix Table A6: Complete 12-row Class II NetMHCIIpan 4.3h vs 4.3k (BA + EL; 4.3b == 4.3h)
+    c2_two_ver = [r for r in c2["models"] if "4.3b" not in r["name"]]
     t_a6, a6_hi, a6_good = [], set(), set()
-    for idx, r in enumerate(c2["models"]):
+    for idx, r in enumerate(c2_two_ver):
         if r["fp_top1_terminal_pct"] >= 25.0:
             a6_hi.add(idx)
         if ("4.3h EL (3-aa Flanks, Alanine-Pad)" in r["name"]) or ("4.3k EL (3-aa Flanks, Alanine-Pad)" in r["name"]):
@@ -1332,7 +1333,7 @@ pan_mammalian = (
             f"{r['by_locus']['HLA-DP']['auprc']:.4f}",
         ])
     add_table(
-        "Appendix Table A6. Complete 18-Configuration Class II NetMHCIIpan 4.3b, 4.3h, and 4.3k Audit (42 Alleles, 94,952 Rows)",
+        "Appendix Table A6. Complete 12-Configuration Class II NetMHCIIpan 4.3h vs. 4.3k Audit (42 Alleles, 94,952 Rows; 4.3b == 4.3h)",
         ["NetMHCIIpan Configuration", "All (Interior)", "AUROC", "P@1%", "Term FP%", "HLA-DR", "HLA-DQ", "HLA-DP"],
         t_a6,
         [2.20, 0.98, 0.54, 0.48, 0.56, 0.66, 0.66, 0.66],
