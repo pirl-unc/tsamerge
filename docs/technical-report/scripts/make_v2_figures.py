@@ -703,10 +703,14 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     paths.append(_save(fig, "fig17b_terminal_fp_collapse.png"))
 
     # ------------------------------------------------------------------
-    # Fig 18: NetMHCIIpan 4.3b / 4.3h / 4.3k Across Flanking & Padding Modes
+    # Fig 18: NetMHCIIpan 4.3h vs. 4.3k Across Flanking & Padding Modes
+    # (4.3b is byte-identical to 4.3h and omitted for clean 2-version parity)
     # ------------------------------------------------------------------
-    c2_el = [r for r in e8["class2_2025_2026_monoallelic"]["models"] if " EL " in r["name"]]
-    fig, ax = plt.subplots(figsize=(10.6, 6.8))
+    c2_el = [
+        r for r in e8["class2_2025_2026_monoallelic"]["models"]
+        if " EL " in r["name"] and "4.3b" not in r["name"]
+    ]
+    fig, ax = plt.subplots(figsize=(10.4, 5.4))
     y = np.arange(len(c2_el))[::-1]
     h = 0.20
     ax.barh(y + 1.5 * h, [r["auprc"] for r in c2_el], height=h, color=BLUE, label="All 42 Class II Alleles (94,952 rows)")
@@ -714,9 +718,9 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.barh(y - 0.5 * h, [r["by_locus"]["HLA-DQ"]["auprc"] for r in c2_el], height=h, color=AMBER, label="HLA-DQ (13 alleles, 407 ligands)")
     ax.barh(y - 1.5 * h, [r["by_locus"]["HLA-DP"]["auprc"] for r in c2_el], height=h, color=PURPLE, label="HLA-DP (7 alleles, 213 ligands)")
     ax.set_yticks(y)
-    ax.set_yticklabels([r["name"] for r in c2_el], fontsize=8.4)
+    ax.set_yticklabels([r["name"] for r in c2_el], fontsize=8.6)
     ax.set_xlabel("Eluted-Ligand AUPRC (Post-2024 Human Mono-Allelic Mass Spectrometry Cohort)")
-    ax.set_title("NetMHCIIpan 4.3b, 4.3h, and 4.3k Across Flanking Modes and HLA-DR/DQ/DP Loci", fontweight="bold", pad=48, color=NAVY)
+    ax.set_title("NetMHCIIpan 4.3h vs. 4.3k Across Flanking Modes and HLA-DR/DQ/DP Loci", fontweight="bold", pad=48, color=NAVY)
     _clean_ax(ax, "x")
     for idx_r, r in enumerate(c2_el):
         yi = y[idx_r]
