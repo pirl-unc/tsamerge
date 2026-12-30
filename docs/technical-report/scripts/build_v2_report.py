@@ -38,7 +38,7 @@ FIG_DIR = ROOT / "figures"
 OUT_MD = ROOT / "epitope_prioritization_report.md"
 OUT_PDF = ROOT / "epitope_prioritization_report.pdf"
 
-PACKAGE_VERSION = "tsamerge 0.7.15"
+PACKAGE_VERSION = "tsamerge 0.7.16"
 REPORT_DATE = "2026-12-30"
 
 # Clean, calm editorial palette
@@ -607,18 +607,18 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     )
 
     t1_rows = [
-        ["TC-797, 10-15, 14169, PER403 | MS Bioworks | Proteome", "Discovery (Class I)", "Orbitrap Astral DIA (July 2026, MSB-12946; TCEP/IAA)", f"{nut_msb_hits:,} ligands (0.293%)"],
-        ["TC-797, 10-15, 14169 | Biognosys | Proteome", "Discovery (Class I)", "Biognosys DIA (Oct 2023, Study 4056; 3 lines)", f"{nut_bgs_hits:,} ligands"],
-        ["TC-797, 10-15, 14169, PER403 | MS Bioworks | CTAs & PRM", "Discovery (Class I)", "Astral DIA (487 CTAs + NUTM1) & heavy-isotope PRM", f"{nut_cta_hits:,} CTAs; 40 PRM pairs"],
-        ["COLO829, HCC1395 | Biognosys | Proteome & CTAs", "Validation (Class I)", "Bruker timsUltra-AIP diaPASEF (Dec 2026)", f"{val_noncta_hits:,} ligands; {val_cta_hits:,} CTAs"],
-        ["COLO829, HCC1395 | Biognosys | Mutant", "Validation (Class I)", "SEQC2 expressed somatic variants (SNVs, indels, frameshifts)", "1,362 mutations (10 MS hits)"],
-        ["42 Mono-Allelic Human Lines | Public MS (2025–2026)", "Class II Audit", "Four post-2024 studies (1:10 Ensembl 115 decoys)", f"{c2['n_positives']:,} ligands / {c2['n_rows']:,} rows"],
+        ["TC-797, 10-15, 14169, PER403", "MS Bioworks", "Proteome", "Discovery", "Orbitrap Astral DIA (July 2026, MSB-12946; TCEP/IAA)", f"{nut_msb_hits:,} ligands (0.293%)"],
+        ["TC-797, 10-15, 14169", "Biognosys", "Proteome", "Discovery", "Biognosys DIA (Oct 2023, Study 4056; 3 lines)", f"{nut_bgs_hits:,} ligands"],
+        ["TC-797, 10-15, 14169, PER403", "MS Bioworks", "CTAs & PRM", "Discovery", "Astral DIA (487 CTAs + NUTM1) & heavy-isotope PRM", f"{nut_cta_hits:,} CTAs; 40 PRM pairs"],
+        ["COLO829, HCC1395", "Biognosys", "Proteome & CTAs", "Validation", "Bruker timsUltra-AIP diaPASEF (Dec 2026)", f"{val_noncta_hits:,} ligands; {val_cta_hits:,} CTAs"],
+        ["COLO829, HCC1395", "Biognosys", "Somatic Mutant", "Validation", "SEQC2 expressed variants (SNVs, indels, frameshifts)", "1,362 mutations (10 MS hits)"],
+        ["42 Mono-Allelic Lines", "Public MS", "Class II Panel", "Class II Audit", "Four post-2024 studies (1:10 Ensembl 115 decoys)", f"{c2['n_positives']:,} ligands / {c2['n_rows']:,} rows"],
     ]
     add_table(
         "Table 1. Mass Spectrometry Cohorts Across Discovery, Held-Out Validation, and Class II Audit",
-        ["Cell Lines | Mass Spec Provider | Scope", "Role", "Instrument and Protocol", "Observed Ligands"],
+        ["Cell Lines", "Provider", "Scope", "Split", "Instrument and Protocol", "Observed Ligands"],
         t1_rows,
-        [2.32, 1.08, 2.04, 1.30],
+        [1.22, 0.78, 0.80, 0.74, 1.94, 1.26],
     )
 
     add_h2("2.2 HLA allele provenance and cell-line haplotype architecture")
@@ -633,20 +633,20 @@ def build_report(data: dict[str, Any], *, _page_map: dict[str, int] | None = Non
     )
 
     t2_rows = [
-        ["TC-797 (Discovery)", "A*02:01, B*07:06, B*18:01, C*05:01, C*07:02", "None (5/5 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.28 TPM)"],
-        ["10-15 (Discovery)", "A*02:01, A*03:01, B*27:02*, B*35:01, C*02:02, C*03:03", "B*27:02 (5/6 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.07 TPM)"],
-        ["14169 (Discovery)", "A*02:01, A*29:02, B*07:02, B*44:02, C*05:01, C*07:02", "None (6/6 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.10 TPM)"],
-        ["PER403 (Discovery)", "A*02:01, A*24:02, B*08:01*, B*35:01, C*04:01, C*07:01", "B*08:01 (5/6 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.13 TPM)"],
-        ["COLO829 (Validation)", "A*01:01, B*08:01*, B*40:02, C*03:04, C*07:06*", "B*08:01, C*07:06 (3/5)", "PMID 26589293 + WGS/RNA", "Low/untyped (0.46 TPM)"],
-        ["HCC1395 (Validation)", "A*29:02, B*08:01, B*45:01, C*06:02, C*07:01", "None (5/5 active)", "Cellosaurus + DNA HLA-HD", "Low (0.90 TPM; DR/DQ/DP)"],
-        ["Class II Mono-Allelic", "42 alleles: 22 HLA-DR, 13 HLA-DQ, 7 HLA-DP", "N/A (mono-allelic)", "4 post-2024 PMIDs", "Direct Class II IP"],
-        ["Broad Archive Plan", "84 Class I (101+ w/ mono); 71 Class II (98 w/ mono)", "Per-haplotype QC", "tsarina panels + 37 lines", "Per-allele + haplotype"],
+        ["TC-797", "Discovery", "A*02:01, B*07:06, B*18:01, C*05:01, C*07:02", "None (5/5 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.28 TPM)"],
+        ["10-15", "Discovery", "A*02:01, A*03:01, B*27:02*, B*35:01, C*02:02, C*03:03", "B*27:02 (5/6 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.07 TPM)"],
+        ["14169", "Discovery", "A*02:01, A*29:02, B*07:02, B*44:02, C*05:01, C*07:02", "None (6/6 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.10 TPM)"],
+        ["PER403", "Discovery", "A*02:01, A*24:02, B*08:01*, B*35:01, C*04:01, C*07:01", "B*08:01 (5/6 active)", "JITC 2026 (PMID 41644270)", "Silent (CIITA 0.13 TPM)"],
+        ["COLO829", "Validation", "A*01:01, B*08:01*, B*40:02, C*03:04, C*07:06*", "B*08:01, C*07:06 (3/5)", "PMID 26589293 + WGS/RNA", "Low/untyped (0.46 TPM)"],
+        ["HCC1395", "Validation", "A*29:02, B*08:01, B*45:01, C*06:02, C*07:01", "None (5/5 active)", "Cellosaurus + DNA HLA-HD", "Low (0.90 TPM; DR/DQ/DP)"],
+        ["Class II Panel", "Class II Audit", "42 alleles: 22 HLA-DR, 13 HLA-DQ, 7 HLA-DP", "N/A (mono-allelic)", "4 post-2024 PMIDs", "Direct Class II IP"],
+        ["Broad Archive", "Planned", "84 Class I (101+ w/ mono); 71 Class II (98 w/ mono)", "Per-haplotype QC", "tsarina panels + 37 lines", "Per-allele + haplotype"],
     ]
     add_table(
         "Table 2. HLA Allele Provenance and Cell-Line Haplotype Architecture (* = Functionally Lost in Section 3)",
-        ["Cell Line / Panel", "Germline HLA-A/B/C Haplotype or Scope", "Active Status", "Primary Provenance", "Class II Status"],
+        ["Cell Line / Panel", "Split", "Germline HLA-A/B/C Haplotype or Scope", "Active Status", "Primary Provenance", "Class II Status"],
         t2_rows,
-        [1.12, 2.08, 0.96, 1.44, 1.14],
+        [0.84, 0.72, 1.94, 0.92, 1.24, 1.08],
     )
 
     add_h2("2.3 Exact predictor minor and patch versions")
@@ -1226,8 +1226,11 @@ pan_mammalian = (
     cro_tbl = []
     for r in cro_rows:
         short_cro = "MS Bioworks (2026)" if "Bioworks" in r["cro"] else ("Biognosys (2023)" if "2023" in r["cro"] else "Biognosys (2026)")
+        split_lbl = "Validation" if r["cell"] in ("COLO829", "HCC1395") else "Discovery"
         cro_tbl.append([
-            f"{r['cell']} | {short_cro}",
+            r["cell"],
+            short_cro,
+            split_lbl,
             f"{r['n_noncta_hits']:,} ({r['prevalence_pct']:.2f}%)",
             f"{r['pct_nonbinders_gt5']:.1f}%",
             f"{r['nb_full_tryptic_pct']:.1f}%",
@@ -1238,9 +1241,9 @@ pan_mammalian = (
         ])
     add_table(
         "Appendix Table A2. Cross-Provider Quality Control Across All Six Cell Lines and Three Workflows",
-        ["Cell Line | Provider", "Hits (Prev.)", ">5% EL", "Tryptic", "Raw AUPRC (Germ -> Act)", "@0.25%", "AUROC", "P@500 (Germ -> Act)"],
+        ["Cell Line", "Provider", "Split", "Hits (Prev.)", ">5% EL", "Tryptic", "Raw AUPRC (Germ -> Act)", "@0.25%", "AUROC", "P@500 (Germ -> Act)"],
         cro_tbl,
-        [1.40, 0.92, 0.48, 0.54, 1.20, 0.54, 0.50, 1.16],
+        [0.56, 0.90, 0.56, 0.84, 0.44, 0.46, 0.98, 0.56, 0.52, 0.92],
         appendix=True,
     )
 

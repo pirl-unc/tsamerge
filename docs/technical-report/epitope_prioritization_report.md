@@ -1,6 +1,6 @@
 # Full-Proteome MHC Epitope Prioritization Across Six Cancer Cell Lines and Three Mass Spectrometry Workflows
 
-*Living Technical Report | Synchronized with tsamerge 0.7.15  |  Updated 2026-12-30  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
+*Living Technical Report | Synchronized with tsamerge 0.7.16  |  Updated 2026-12-30  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
 
 
 ## Summary
@@ -52,14 +52,14 @@ All modeling decisions are locked strictly on our four unpublished NUT carcinoma
 
 **Table 1. Mass Spectrometry Cohorts Across Discovery, Held-Out Validation, and Class II Audit**
 
-| Cell Lines \| Mass Spec Provider \| Scope | Role | Instrument and Protocol | Observed Ligands |
-| --- | --- | --- | --- |
-| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| Proteome | Discovery (Class I) | Orbitrap Astral DIA (July 2026, MSB-12946; TCEP/IAA) | 21,763 ligands (0.293%) |
-| TC-797, 10-15, 14169 \| Biognosys \| Proteome | Discovery (Class I) | Biognosys DIA (Oct 2023, Study 4056; 3 lines) | 22,019 ligands |
-| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| CTAs & PRM | Discovery (Class I) | Astral DIA (487 CTAs + NUTM1) & heavy-isotope PRM | 35 CTAs; 40 PRM pairs |
-| COLO829, HCC1395 \| Biognosys \| Proteome & CTAs | Validation (Class I) | Bruker timsUltra-AIP diaPASEF (Dec 2026) | 35,717 ligands; 83 CTAs |
-| COLO829, HCC1395 \| Biognosys \| Mutant | Validation (Class I) | SEQC2 expressed somatic variants (SNVs, indels, frameshifts) | 1,362 mutations (10 MS hits) |
-| 42 Mono-Allelic Human Lines \| Public MS (2025–2026) | Class II Audit | Four post-2024 studies (1:10 Ensembl 115 decoys) | 8,632 ligands / 94,952 rows |
+| Cell Lines | Provider | Scope | Split | Instrument and Protocol | Observed Ligands |
+| --- | --- | --- | --- | --- | --- |
+| TC-797, 10-15, 14169, PER403 | MS Bioworks | Proteome | Discovery | Orbitrap Astral DIA (July 2026, MSB-12946; TCEP/IAA) | 21,763 ligands (0.293%) |
+| TC-797, 10-15, 14169 | Biognosys | Proteome | Discovery | Biognosys DIA (Oct 2023, Study 4056; 3 lines) | 22,019 ligands |
+| TC-797, 10-15, 14169, PER403 | MS Bioworks | CTAs & PRM | Discovery | Astral DIA (487 CTAs + NUTM1) & heavy-isotope PRM | 35 CTAs; 40 PRM pairs |
+| COLO829, HCC1395 | Biognosys | Proteome & CTAs | Validation | Bruker timsUltra-AIP diaPASEF (Dec 2026) | 35,717 ligands; 83 CTAs |
+| COLO829, HCC1395 | Biognosys | Somatic Mutant | Validation | SEQC2 expressed variants (SNVs, indels, frameshifts) | 1,362 mutations (10 MS hits) |
+| 42 Mono-Allelic Lines | Public MS | Class II Panel | Class II Audit | Four post-2024 studies (1:10 Ensembl 115 decoys) | 8,632 ligands / 94,952 rows |
 
 
 ### 2.2 HLA allele provenance and cell-line haplotype architecture
@@ -73,16 +73,16 @@ For reusable population-scale proteome archives in topiary (OpenVax's epitope pr
 
 **Table 2. HLA Allele Provenance and Cell-Line Haplotype Architecture (* = Functionally Lost in Section 3)**
 
-| Cell Line / Panel | Germline HLA-A/B/C Haplotype or Scope | Active Status | Primary Provenance | Class II Status |
-| --- | --- | --- | --- | --- |
-| TC-797 (Discovery) | A*02:01, B*07:06, B*18:01, C*05:01, C*07:02 | None (5/5 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.28 TPM) |
-| 10-15 (Discovery) | A*02:01, A*03:01, B*27:02*, B*35:01, C*02:02, C*03:03 | B*27:02 (5/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.07 TPM) |
-| 14169 (Discovery) | A*02:01, A*29:02, B*07:02, B*44:02, C*05:01, C*07:02 | None (6/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.10 TPM) |
-| PER403 (Discovery) | A*02:01, A*24:02, B*08:01*, B*35:01, C*04:01, C*07:01 | B*08:01 (5/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.13 TPM) |
-| COLO829 (Validation) | A*01:01, B*08:01*, B*40:02, C*03:04, C*07:06* | B*08:01, C*07:06 (3/5) | PMID 26589293 + WGS/RNA | Low/untyped (0.46 TPM) |
-| HCC1395 (Validation) | A*29:02, B*08:01, B*45:01, C*06:02, C*07:01 | None (5/5 active) | Cellosaurus + DNA HLA-HD | Low (0.90 TPM; DR/DQ/DP) |
-| Class II Mono-Allelic | 42 alleles: 22 HLA-DR, 13 HLA-DQ, 7 HLA-DP | N/A (mono-allelic) | 4 post-2024 PMIDs | Direct Class II IP |
-| Broad Archive Plan | 84 Class I (101+ w/ mono); 71 Class II (98 w/ mono) | Per-haplotype QC | tsarina panels + 37 lines | Per-allele + haplotype |
+| Cell Line / Panel | Split | Germline HLA-A/B/C Haplotype or Scope | Active Status | Primary Provenance | Class II Status |
+| --- | --- | --- | --- | --- | --- |
+| TC-797 | Discovery | A*02:01, B*07:06, B*18:01, C*05:01, C*07:02 | None (5/5 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.28 TPM) |
+| 10-15 | Discovery | A*02:01, A*03:01, B*27:02*, B*35:01, C*02:02, C*03:03 | B*27:02 (5/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.07 TPM) |
+| 14169 | Discovery | A*02:01, A*29:02, B*07:02, B*44:02, C*05:01, C*07:02 | None (6/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.10 TPM) |
+| PER403 | Discovery | A*02:01, A*24:02, B*08:01*, B*35:01, C*04:01, C*07:01 | B*08:01 (5/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.13 TPM) |
+| COLO829 | Validation | A*01:01, B*08:01*, B*40:02, C*03:04, C*07:06* | B*08:01, C*07:06 (3/5) | PMID 26589293 + WGS/RNA | Low/untyped (0.46 TPM) |
+| HCC1395 | Validation | A*29:02, B*08:01, B*45:01, C*06:02, C*07:01 | None (5/5 active) | Cellosaurus + DNA HLA-HD | Low (0.90 TPM; DR/DQ/DP) |
+| Class II Panel | Class II Audit | 42 alleles: 22 HLA-DR, 13 HLA-DQ, 7 HLA-DP | N/A (mono-allelic) | 4 post-2024 PMIDs | Direct Class II IP |
+| Broad Archive | Planned | 84 Class I (101+ w/ mono); 71 Class II (98 w/ mono) | Per-haplotype QC | tsarina panels + 37 lines | Per-allele + haplotype |
 
 
 ### 2.3 Exact predictor minor and patch versions
@@ -453,7 +453,7 @@ Table 9 summarizes the complete decision chain from initial quality control thro
 
 ### 11.1 Recommended Topiary Scoring Formulas
 
-The six formulas below implement every locked choice directly in topiary, mhctools (>= 4.53.1), orfdata (v0.85+), and tsamerge 0.7.15. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
+The six formulas below implement every locked choice directly in topiary, mhctools (>= 4.53.1), orfdata (v0.85+), and tsamerge 0.7.16. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
 
 
 ```python
@@ -572,17 +572,17 @@ To keep the main report airy and figure-led, the complete reference tables backi
 
 **Appendix Table A2. Cross-Provider Quality Control Across All Six Cell Lines and Three Workflows**
 
-| Cell Line \| Provider | Hits (Prev.) | >5% EL | Tryptic | Raw AUPRC (Germ -> Act) | @0.25% | AUROC | P@500 (Germ -> Act) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-797 \| MS Bioworks (2026) | 7,669 (0.42%) | 2.7% | 5.3% | 0.258 -> 0.258 | 0.184 | 0.947 | 64.6% -> 64.6% |
-| TC-797 \| Biognosys (2023) | 11,432 (0.63%) | 8.0% | 65.4% | 0.220 -> 0.220 | 0.111 | 0.912 | 54.8% -> 54.8% |
-| 10-15 \| MS Bioworks (2026) | 5,613 (0.31%) | 2.6% | 1.4% | 0.189 -> 0.212 | 0.181 | 0.941 | 48.8% -> 52.0% |
-| 10-15 \| Biognosys (2023) | 7,107 (0.40%) | 9.0% | 57.0% | 0.139 -> 0.159 | 0.111 | 0.900 | 39.6% -> 42.4% |
-| 14169 \| MS Bioworks (2026) | 5,140 (0.24%) | 2.6% | 3.8% | 0.178 -> 0.178 | 0.184 | 0.950 | 45.2% -> 45.2% |
-| 14169 \| Biognosys (2023) | 3,480 (0.16%) | 25.9% | 73.4% | 0.085 -> 0.085 | 0.120 | 0.804 | 27.8% -> 27.8% |
-| PER403 \| MS Bioworks (2026) | 3,341 (0.20%) | 3.8% | 4.7% | 0.208 -> 0.225 | 0.258 | 0.944 | 50.0% -> 52.2% |
-| COLO829 \| Biognosys (2026) | 22,399 (1.15%) | 2.9% | 12.2% | 0.215 -> 0.282 | 0.093 | 0.914 | 52.6% -> 72.8% |
-| HCC1395 \| Biognosys (2026) | 13,318 (0.81%) | 7.8% | 6.2% | 0.223 -> 0.223 | 0.099 | 0.889 | 69.6% -> 69.6% |
+| Cell Line | Provider | Split | Hits (Prev.) | >5% EL | Tryptic | Raw AUPRC (Germ -> Act) | @0.25% | AUROC | P@500 (Germ -> Act) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-797 | MS Bioworks (2026) | Discovery | 7,669 (0.42%) | 2.7% | 5.3% | 0.258 -> 0.258 | 0.184 | 0.947 | 64.6% -> 64.6% |
+| TC-797 | Biognosys (2023) | Discovery | 11,432 (0.63%) | 8.0% | 65.4% | 0.220 -> 0.220 | 0.111 | 0.912 | 54.8% -> 54.8% |
+| 10-15 | MS Bioworks (2026) | Discovery | 5,613 (0.31%) | 2.6% | 1.4% | 0.189 -> 0.212 | 0.181 | 0.941 | 48.8% -> 52.0% |
+| 10-15 | Biognosys (2023) | Discovery | 7,107 (0.40%) | 9.0% | 57.0% | 0.139 -> 0.159 | 0.111 | 0.900 | 39.6% -> 42.4% |
+| 14169 | MS Bioworks (2026) | Discovery | 5,140 (0.24%) | 2.6% | 3.8% | 0.178 -> 0.178 | 0.184 | 0.950 | 45.2% -> 45.2% |
+| 14169 | Biognosys (2023) | Discovery | 3,480 (0.16%) | 25.9% | 73.4% | 0.085 -> 0.085 | 0.120 | 0.804 | 27.8% -> 27.8% |
+| PER403 | MS Bioworks (2026) | Discovery | 3,341 (0.20%) | 3.8% | 4.7% | 0.208 -> 0.225 | 0.258 | 0.944 | 50.0% -> 52.2% |
+| COLO829 | Biognosys (2026) | Validation | 22,399 (1.15%) | 2.9% | 12.2% | 0.215 -> 0.282 | 0.093 | 0.914 | 52.6% -> 72.8% |
+| HCC1395 | Biognosys (2026) | Validation | 13,318 (0.81%) | 7.8% | 6.2% | 0.223 -> 0.223 | 0.099 | 0.889 | 69.6% -> 69.6% |
 
 
 **Appendix Table A3. Complete Sweep of Thirteen Antigen Processing Predictors on Discovery**
