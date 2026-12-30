@@ -1,138 +1,130 @@
-# Full-Proteome MHC Class I Epitope Prioritization: Functional HLA LOH Audit, Mass Spectrometry Forensics, and Unified Discovery-to-Validation Study
+# Full-Proteome MHC Class I Epitope Prioritization Across Six Cancer Cell Lines and Three Mass Spectrometry Workflows
 
-*Living Technical Report (v2) | Synchronized with tsamerge 0.7.10 | Updated 2026-12-29 | Single Unified Ensembl Release 115 Archive (11,107,011 rows across 6 cancer cell lines)*
-
-
-## Executive Summary: What Actually Drives Signal?
-
-This living technical report evaluates full-proteome MHC Class I epitope prioritization across six human tumor cell lines spanning 11,107,011 Ensembl Release 115 candidate 8 to 12mers, three independent Data-Independent Acquisition (DIA) mass spectrometry workflows (21,763 MS Bioworks Orbitrap Astral ligands, 22,019 Biognosys 2023 ligands, 35,717 Biognosys 2026 ligands, 118 cancer-testis antigen ligands, 40 targeted Parallel Reaction Monitoring absolute copy-number measurements, and 1,362 expressed somatic mutations). Every table and figure is computed from one unified Parquet archive so all cross-section numbers match identically.
-
-**Ranked Causal Signal Hierarchy (Ordered by Empirical Effect Size):**
-
-- **1. Score Uncompression (`1 / (%Rank + 0.01)`) + Concave Tumor RNA (`log2(1 + Peptide TPM)`) [5x to 10x AUPRC]:** Raw 0..1 neural presentation probabilities saturate in `[0.95, 0.999]`, allowing abundant mediocre binders to swamp top-0.01% ligands (`OpenVax v1 + MHCflurry Pres`: `0.051` held-out AUPRC). Simply uncompressing the exact same scores via `1 / (%Rank + 0.01)` with `HLA-C = 0.50` and `log2(1 + Peptide TPM)` jumps solo MHCflurry Flanked to `0.197` held-out AUPRC (`P@500 = 59.0%`, CTAs `0.273`, somatic `0.531`).
-- **2. Deep Eluted-Ligand Model Capacity + Flanking Context [2x to 7x over in-vitro binding affinity]:** Conditioned strictly within identical `(gene, peptide length)` strata with zero RNA on unpublished MS Bioworks Astral immunopeptidomes, pure sequence AUROC rises from `0.735` (NetMHCpan 4.2 BA) to `0.838` (NetMHCpan 4.2 EL), `0.884` (MHCflurry 2.5.45 Flanked), `0.920` (MHCPrime), and `0.931` (HLApollo 10-aa Flanks), proving zero memorization leakage.
-- **3. Functional HLA Loss of Heterozygosity (LOH) / Allele Expression Detection [+0.064 AUPRC and +16.0% P@500 on COLO829]:** Auditing all 33 `(cell line, allele)` pairs before model selection detects four severely depleted alleles (`COLO829 HLA-B*08:01` & `HLA-C*07:06`, `PER403 HLA-B*08:01`, `10-15 HLA-B*27:02`). On COLO829, masking the lost chr6p21 `B*08:01 / C*07:06` haplotype raises Open-Source Default AUPRC from `0.221` to `0.285` and Top-500 precision from `56.2%` to `72.2%` at identical positive prevalence (a 10x to 30x larger gain than any secondary processing or translation-efficiency feature).
-- **4. Cross-Architecture Multiplicative Ensembling (`geomean(inv_rank)`) [+25% to +50% AUPRC]:** Pairing a flanked CNN (`MHCflurry 2.5.45`) with a flank-blind Conformer-Transformer (`MHCPrime`) plus `Pepsickle` lifts LOH-aware NUT MS Bioworks from `0.157` to `0.220` and held-out validation from `0.197` to `0.254` (`P@500 = 69.7%`, CTAs `0.313`, somatic `0.658` with `7/9/9` Top-5/10/20 recall). Adding a third open-source architecture (`14% BigMHC EL`, selected strictly via Discovery Greedy search) pushes **100% open-source** held-out performance to **`0.281`** (`P@500 = 73.5%`, CTAs `0.322`, somatic **`0.661`**, `7/9/9`). Replacing `BigMHC EL` with non-commercial `HLApollo` (equal 33/33/33) reaches `0.297` (`P@500 = 75.5%`, CTAs `0.328`, somatic `0.650`).
-- **5. Targeted Second-Order Refinements and Cysteine Rescue:** Zero-GPU `orfdata` SimpleTE v3 matches neural RiboNN (`+0.001` to `+0.003` with RNA; `+0.008` to `+0.016` without RNA). Removing the previously used 10% global MHCflurry BA Soft-OR recovers `+0.011` NUT MS Bioworks AUPRC (`0.209` -> `0.220`), because MHCflurry BA itself exhibits Cysteine depletion while failing to protect Cysteine epitopes. Applying **Explicit Cysteine Rescue (50/50 Cysteine-neutral NetMHCpan 4.2 BA strictly on Cysteine peptides)** lifts top-5% Cysteine selection from `0.20x` to `0.71x` while holding held-out precision nearly flat (`0.251`, `P@500 = 69.8%`, CTAs `0.308`).
-
-## 1. Introduction and Motivation
-
-Prioritizing MHC Class I epitopes across an entire expressed human proteome (~50 million 8 to 12mers) or a patient's somatic neoantigen repertoire requires combining three distinct quantities: peptide-MHC presentation predictions, transcript/protein abundance, and antigen processing signals. Published neoantigen pipelines (such as OpenVax v1 / Vaxrank, LENS, pVACtools, and MuPeXI) were originally calibrated around in-vitro binding affinity IC50 values. When teams drop modern deep eluted-ligand presentation scores (`MHCflurry`, `MHCPrime`, `HLApollo`, `BigMHC`, `CapHLA`) into legacy formulas, sigmoid probability compression, unmodeled tumor HLA allele loss, and mass spectrometry chemistry artifacts can silently degrade ranking precision.
-
-This study establishes a rigorous, reproducible two-stage protocol. All design decisions (functional LOH criteria, score transforms, combiner algebra, expression scaling, translation efficiency, antigen processing weights, and ensemble composition) are locked strictly on **Stage 1 Discovery** (four unpublished NUT carcinoma cell lines profiled by MS Bioworks Orbitrap Astral DIA, Biognosys 2023 DIA, and targeted PRM), and then evaluated zero-shot on the **Stage 2 Held-Out Blind Validation Vault** (COLO829 melanoma and HCC1395 breast cancer profiled by Biognosys December 2026 timsUltra-AIP DIA across whole proteomes, 487 cancer-testis antigens, and 1,362 expressed somatic mutations). Finally, Section 10 conducts a post-vault apples-to-apples mechanistic audit comparing piece-by-piece antigen processing dogma against monolithic MS-trained predictors.
+*Living Technical Report | Synchronized with tsamerge 0.7.11 | Updated 2026-12-29 | Unified Ensembl Release 115 Archive (11,107,011 peptides)*
 
 
-**Table 0. Paper Roadmap: Questions Asked, Experimental Sequence, and Preview of Findings**
+## Abstract
 
-| Section | Stage | Question Answered | Preview of Conclusion |
+Ranking MHC Class I epitopes across an entire expressed human proteome or a patient's somatic neoantigen repertoire requires combining peptide-MHC presentation models, transcript abundance, and antigen processing signals. Yet legacy pipelines calibrated on in-vitro binding affinity fail unexpectedly when paired with modern deep eluted-ligand predictors, silent tumor HLA allele loss, and mass spectrometry chemistry biases. Here we present a systematic, strictly two-stage evaluation spanning 11,107,011 Ensembl Release 115 peptides across six tumor cell lines, three independent Data-Independent Acquisition (DIA) mass spectrometry workflows (21,763 MS Bioworks Orbitrap Astral ligands, 22,019 Biognosys 2023 ligands, and 35,717 Biognosys 2026 ligands), 118 cancer-testis antigen ligands, 40 targeted Parallel Reaction Monitoring absolute copy-number measurements, and 1,362 expressed somatic mutations.
+
+Locking every design choice solely on four unpublished NUT carcinoma discovery lines and testing zero-shot on held-out COLO829 melanoma and HCC1395 breast cancer immunopeptidomes reveals four dominant principles. First, auditing per-allele strong-binder recovery before model selection identifies four functionally lost HLA alleles (including the COLO829 HLA-B*08:01/HLA-C*07:06 haplotype missed by genomic callers); masking them raises COLO829 Open-Source Default precision from 0.221 to 0.285 AUPRC and top-500 precision from 56.2% to 72.2% at identical prevalence. Second, uncompressing neural percentile ranks via 1/(%Rank + 0.01) with an HLA-C weight of 0.50 and concave logarithmic peptide abundance (log2(1 + Peptide TPM) weighted by zero-GPU orfdata SimpleTE v3) quadruples standalone accuracy over legacy probability products. Third, multiplying structurally complementary architectures yields large reproducible gains: a fully open-source three-model ensemble combining MHCflurry 2.5.45 Flanked (43%), MHCPrime (43%), and calibrated BigMHC EL (14%) with Pepsickle reaches 0.281 held-out full-proteome AUPRC (P@500 = 73.5%), 0.322 on cancer-testis antigens, and 0.661 on somatic mutations (7/9/9 top-5/10/20 recall), matching or exceeding non-commercial HLApollo on neoantigens. Fourth, eliminating global binding-affinity dilution and applying targeted 50/50 NetMHCpan 4.2 BA rescue strictly to Cysteine-containing peptides triples Cysteine representation (0.20x to 0.71x) without compromising whole-proteome accuracy.
+
+
+## 1. Introduction
+
+Selecting genuine MHC Class I ligands from tens of millions of candidate 8- to 12-mer peptides is the central ranking problem in personalized cancer vaccine design and tumor-specific antigen discovery. Widely used neoantigen pipelines, including OpenVax v1 (Vaxrank), LENS, pVACtools, and MuPeXI, were designed around in-vitro IC50 binding affinity measurements. Over the past five years, however, deep eluted-ligand presentation models trained on large-scale immunopeptidomics datasets (MHCflurry 2.5, NetMHCpan 4.2 EL, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) have substantially outperformed binding affinity alone.
+
+In practice, substituting modern eluted-ligand scores into legacy ranking formulas rarely yields the expected improvement. Saturated presentation probabilities near 1.0 allow abundant mediocre binders to drown true top-0.01% ligands; post-transcriptional or subclonal HLA allele silencing turns valid germline alleles into false-positive factories; and un-alkylated mass spectrometry workflows severely deplete Cysteine-containing peptides, imprinting systematic blind spots onto every eluted-ligand model trained on them.
+
+To separate genuine biological signal from algebraic, technical, and evaluation artifacts, we conduct a single unified study built on strict Discovery-to-Validation discipline. In Section 2 we describe the standardized Ensembl Release 115 archive spanning six tumor cell lines and three independent DIA mass spectrometry workflows. Section 3 (Experiment 0) audits data integrity before any predictor selection, diagnosing functional HLA loss of heterozygosity (LOH), resolving why Biognosys and MS Bioworks yield divergent raw AUPRCs, and verifying that modern neural predictors do not memorize public datasets. Sections 4 through 8 (Experiments 1–5) lock each component strictly on four unpublished NUT carcinoma discovery lines: score transformation and abundance coupling, RNA and translation efficiency scaling, thirteen antigen processing tools, nine-model pMHC ensembling, and Cysteine rescue. Section 9 unlocks the held-out COLO829 melanoma and HCC1395 breast cancer validation vault once across eighteen pre-registered rules spanning whole proteomes, 487 cancer-testis antigens, and 1,362 expressed somatic mutations. Section 10 then performs a post-vault apples-to-apples dissection comparing step-by-step biochemical antigen processing dogma against monolithic MS-trained predictors, and Section 11 synthesizes every experimental lesson into concise production recipes and the tsamerge proteome-report diagnostic tool.
+
+
+**Table 1. Study Roadmap: Experimental Sequence, Questions Addressed, and Summary of Findings**
+
+| Section | Stage | Question Addressed | Principal Finding |
 | --- | --- | --- | --- |
-| Sec. 2 | Unified Archive | How are all 6 cell lines and 3 MS workflows standardized without leakage? | Single Ensembl 115 Parquet archive (11.0M rows); strict Discovery vs. Validation split. |
-| Sec. 3 (Exp 0) | QC, LOH & Leakage | Are alleles silently lost, do CROs pre-filter, and do models memorize public MS? | 4 alleles flagged as functional LOH; no NetMHCpan filter (3.4x prevalence illusion); zero leakage. |
-| Sec. 4 (Exp 1) | Score Algebra | How should pMHC scores be transformed, combined, and coupled with RNA? | Uncompressed 1/(%Rank+0.01), HLA-C 0.50, geometric mean, concave log2(1 + Abundance). |
-| Sec. 5 (Exp 2) | RNA & Translation | How much does RNA help, and does zero-GPU SimpleTE v3 match neural RiboNN? | RNA adds 2x-4x AUPRC; SimpleTE v3 matches RiboNN to 3 decimal places. |
-| Sec. 6 (Exp 3) | Antigen Processing | Which of 13 processing tools add orthogonal signal to flank-blind vs. flanked models? | MHCflurry Processing rescues flank-blind models; Pepsickle N+C (beta=0.15) aids flanked ensembles. |
-| Sec. 7 (Exp 4) | pMHC Ensembling | Which predictor architectures complement each other under Discovery-only selection? | Symmetric 50/50 (MHCflurry x MHCPrime), 43/43/14 (+BigMHC EL), and 33/33/33 (+HLApollo). |
-| Sec. 8 (Exp 5) | Cysteine Safety | Does a 10% global BA blend protect Cysteine epitopes, or is targeted rescue needed? | Drop counterproductive global BA; apply 50/50 NetMHCpan 4.2 BA strictly to Cysteine peptides. |
-| Sec. 9 | Blind Validation | Do all Discovery-locked decisions hold zero-shot on unseen COLO829 & HCC1395? | Confirmed zero-shot: Open-Source 3-Model hits 0.281 full / 0.661 somatic; LOH adds +0.064 COLO829. |
-| Sec. 10 | Mechanistic Dogma | Can a step-by-step biochemical cascade match MS-trained predictors apples-to-apples? | Chain 2 matches MHCflurry on validation with unbiased Cys; deep EL still leads 2x on Astral NUT. |
-| Sec. 11 | Synthesis & Recipes | What concrete recipes and CLI tools should teams run in production? | Experiment-by-experiment recap, 5 Topiary DSL recipes, and tsamerge proteome-report. |
+| Section 2 | Unified Archive | Standardize 6 cell lines and 3 DIA workflows without leakage | Single Ensembl 115 archive (11.0M rows); strict Discovery vs. Validation split |
+| Section 3 | Experiment 0 | Audit HLA allele loss, CRO bias, tryptic carryover, and leakage | 4 LOH alleles flagged; 3.4x prevalence illusion; zero model memorization |
+| Section 4 | Experiment 1 | Optimize score transform, combiner algebra, and RNA coupling | 1/(%Rank + 0.01), HLA-C 0.50, geometric mean, concave log2(1 + Abundance) |
+| Section 5 | Experiment 2 | Compare RNA transforms, SimpleTE v3, and neural RiboNN | RNA adds 2x–4x AUPRC; zero-GPU SimpleTE v3 matches RiboNN to 3 decimals |
+| Section 6 | Experiment 3 | Sweep all 13 antigen processing models on two baseline regimes | MHCflurry Processing aids flank-blind models; Pepsickle aids flanked ensembles |
+| Section 7 | Experiment 4 | Identify minimal multi-architecture pMHC ensembles on Discovery | 50/50 default, 43/43/14 (+BigMHC EL), 33/33/33 (+HLApollo), Pan-Mammalian |
+| Section 8 | Experiment 5 | Resolve mass spectrometry Cysteine suppression without BA dilution | Drop 10% global BA; apply 50/50 NetMHCpan 4.2 BA strictly on Cysteine peptides |
+| Section 9 | Blind Validation | Evaluate all 18 pre-registered rules zero-shot on COLO829/HCC1395 | Open-Source 3-Model reaches 0.281 full and 0.661 somatic; LOH adds +0.064 |
+| Section 10 | Mechanistic Audit | Compare biochemical dogma vs. MS models with identical features | Chain 2 matches MHCflurry on validation with unbiased Cys; deep EL leads 2x on NUT |
+| Section 11 | Synthesis | Summarize evidence and distill production recipes and CLI QC | Experiment recap table, 5 Topiary DSL recipes, and tsamerge proteome-report |
 
 
 ## 2. Datasets, Mass Spectrometry Workflows, and Unified Archive
 
+All six cancer cell lines were enumerated from Ensembl Release 115 (245,535 protein-coding transcripts representing 160,811 unique protein sequences), retaining exact 15-amino-acid N- and C-terminal flanking context for every peptide occurrence. To enable exhaustive nine-predictor and thirteen-processing-tool evaluation without label bias, each cell line was filtered into a uniform Tier-B proteome comprising all 8- to 12-mers scoring within the top 2% by either MHCflurry 2.5.45 or NetMHCpan 4.2 EL plus all observed MS detections, stored in a single unified Parquet archive with an explicit cancer-testis antigen indicator covering all 487 oncoref cancer-testis antigens and NUTM1.
 
-> **What This Section Covers:** We define the exact cell-line genotypes, mass spectrometry instruments, peptide universe, and strict Stage 1 Discovery vs. Stage 2 Held-Out Validation boundary shared by every subsequent experiment.
-
-All six cell lines were enumerated from Ensembl Release 115 (245,535 protein-coding isoforms; 160,811 unique protein sequences), pre-screened into a label-blind Tier-B proteome (`MHCflurry <= 2%` or `NetMHCpan 4.2 EL <= 2%` plus all MS hits), and stored in a single unified Parquet archive (`unified_full_proteome_v1/`) with `is_cta` flags unifying Non-CTA genes and all 487 `oncoref` cancer-testis antigens plus `NUTM1`.
+To eliminate data leakage and post-hoc tuning, we enforce a strict two-stage cohort split (Table 2). Stage 1 Discovery comprises four unpublished NUT carcinoma cell lines (TC-797, 10-15, 14169, and PER403) profiled by MS Bioworks Orbitrap Astral DIA (2026), Biognosys DIA (2023; three lines), and targeted Parallel Reaction Monitoring (PRM) heavy-isotope absolute copy-number standards (40 peptide-cell measurements). Stage 2 Held-Out Blind Validation comprises COLO829 melanoma and HCC1395 breast cancer profiled by Biognosys timsUltra-AIP diaPASEF (December 2026) across whole proteomes, 487 cancer-testis antigens, and 1,362 expressed SEQC2 somatic mutations containing 10 MS-confirmed neoantigens. Every number in this report is computed from this single archive, guaranteeing zero numerical drift across sections.
 
 
-**Table 1. Mass Spectrometry Cohorts, Instruments, and Exact Hit Counts (Unified Ensembl 115 Archive)**
+**Table 2. Mass Spectrometry Cohorts, Instrumentation, and Exact Ground-Truth Counts in the Unified Ensembl 115 Archive**
 
-| Cell Lines \| Mass Spec CRO \| Scope | Study Split | Instrument & Protocol | Ground-Truth Hits |
+| Cell Lines \| Mass Spec CRO \| Scope | Study Split | Instrument and Protocol | Ground-Truth Hits |
 | --- | --- | --- | --- |
-| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| Proteome | Stage 1 Discovery | Orbitrap Astral DIA (July 2026, MSB-12946; TCEP/IAA alkylated) | 21,763 Non-CTA ligands (prev 0.293%) |
-| TC-797, 10-15, 14169 \| Biognosys \| Proteome | Stage 1 Discovery | Biognosys DIA (Oct 2023, Study 4056; no PER403) | 22,019 Non-CTA ligands (note tryptic QC in Sec. 3.2) |
-| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| CTAs & NUTM1 | Stage 1 Discovery | Orbitrap Astral DIA (unified is_cta == 1 across 488 genes) | 35 CTA & NUTM1 ligands |
-| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| Targeted PRM | Stage 1 Discovery | Heavy-isotope synthetic standards (10 peptides x 4 lines) | 40 quantitative copy-number/cell measurements |
-| COLO829, HCC1395 \| Biognosys \| Proteome | Stage 2 Validation | Bruker timsUltra-AIP diaPASEF, Spectronaut 21.3 directDIA (Dec 2026) | 35,717 Non-CTA ligands (prev 0.996%) |
-| COLO829, HCC1395 \| Biognosys \| CTAs | Stage 2 Validation | Bruker timsUltra-AIP diaPASEF (unified is_cta == 1, 487 CTAs) | 83 CTA ligands |
-| COLO829, HCC1395 \| Biognosys \| Mutant | Stage 2 Validation | SEQC2 expressed somatic mutations (SNVs, indels, frameshifts) | 1,362 mutations (10 MS-confirmed mutant epitopes) |
+| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| Proteome | Stage 1 Discovery | Orbitrap Astral DIA (July 2026, MSB-12946; TCEP/IAA alkylated) | 21,763 Non-CTA ligands (0.293%) |
+| TC-797, 10-15, 14169 \| Biognosys \| Proteome | Stage 1 Discovery | Biognosys DIA (Oct 2023, Study 4056; excludes PER403) | 22,019 Non-CTA ligands (see Sec. 3.2) |
+| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| CTAs | Stage 1 Discovery | Orbitrap Astral DIA (487 CTAs plus NUTM1) | 35 CTA and NUTM1 ligands |
+| TC-797, 10-15, 14169, PER403 \| MS Bioworks \| PRM | Stage 1 Discovery | Heavy-isotope synthetic standards (10 peptides x 4 lines) | 40 copy-number/cell measurements |
+| COLO829, HCC1395 \| Biognosys \| Proteome | Stage 2 Validation | Bruker timsUltra-AIP diaPASEF, Spectronaut 21.3 (Dec 2026) | 35,717 Non-CTA ligands (0.996%) |
+| COLO829, HCC1395 \| Biognosys \| CTAs | Stage 2 Validation | Bruker timsUltra-AIP diaPASEF (487 CTAs) | 83 CTA ligands |
+| COLO829, HCC1395 \| Biognosys \| Mutant | Stage 2 Validation | SEQC2 expressed somatic variants (SNVs, indels, frameshifts) | 1,362 mutations (10 MS-confirmed) |
 
 
-> **Section 2 Takeaway:** Every number in this report flows from one unified Ensembl Release 115 Parquet archive (11,107,011 peptide rows across 6 cell lines), keeping Stage 1 Discovery (NUT carcinoma) strictly separated from Stage 2 Validation (COLO829 and HCC1395) until Section 9.
+## 3. Functional HLA Loss, CRO Forensics, and Leakage Audit (Experiment 0)
+
+Before evaluating any epitope prioritization formula, we addressed three foundational data-integrity questions: whether germline HLA typing accurately reflects expressed cell-surface alleles in each tumor line, why raw AUPRC differed sharply between Biognosys and MS Bioworks, and whether modern deep eluted-ligand models owe their accuracy to training-set overlap.
 
 
-## 3. Experiment 0: Functional HLA LOH, CRO Forensics, and Leakage Audit
+### 3.1 Early functional HLA LOH and allele-depletion audit
+
+Tumors frequently silence individual HLA Class I alleles through chromosome 6p21 loss of heterozygosity or post-transcriptional downregulation. Scoring peptides against an absent allele floods top rankings with false positives. Across all 33 (cell line, allele) pairs, we measured MS recovery among strongly expressed top-0.1% predicted binders (NetMHCpan 4.2 EL <= 0.10% and Peptide TPM >= 10). To separate genuine functional loss from naturally lower-expressing HLA-C alleles such as miR-148a-regulated HLA-C*07, we applied a single objective rule across all six lines: an allele is flagged as functionally lost if its top-0.1% recovery falls below 8% of the sample's strongest HLA-A/B allele and at or below 32% of its sister allele at the same locus.
+
+Exactly four alleles triggered this rule (Table 3, Figure 1): COLO829 HLA-B*08:01 (1.17% vs. 22.32% for sister HLA-B*40:02) and HLA-C*07:06 (1.20% vs. 12.94% for HLA-C*03:04), PER403 HLA-B*08:01 (0.21% vs. 7.36% for HLA-A*02:01), and 10-15 HLA-B*27:02 (0.39% vs. 9.77% for HLA-A*02:01, and 3.5-fold lower than both HLA-C alleles). Crucially, HCC1395 expresses the identical HLA-B*08:01 allele at 13.43% recovery, accounting for 40.7% of all HCC1395 ligands and ruling out predictor or immunoprecipitation bias. Notably, genomic LOHHLA analysis of COLO829 returned INSUFFICIENT_DATA for HLA-B*08:01 (p = 0.91) and p = 0.58 for HLA-C*07, showing that immunopeptidomics-versus-prediction auditing detects functional HLA loss missed by sequencing callers.
+
+For all experiments from Section 4 onward, these four functionally lost alleles are masked to non-binder values across every predictor while retaining 100% of candidate rows so positive prevalence is never artificially inflated. On COLO829 somatic mutations, predictions are re-aggregated strictly over the three active alleles (HLA-A*01:01, HLA-B*40:02, and HLA-C*03:04); all five MS-confirmed COLO829 neoantigens bind HLA-B*40:02 or HLA-A*01:01.
 
 
-> **What This Section Tests:** Before choosing any scoring formula, we run three essential data-integrity audits: (1) whether any germline HLA allele is functionally silenced or lost in each cell line, (2) why Biognosys raw AUPRC looked higher than MS Bioworks, and (3) whether modern eluted-ligand models memorize public immunopeptidomes or inherit mass spectrometry chemistry bias.
+**Table 3. Per-Allele Top-0.1% Strong-Binder Recovery (TPM >= 10) and Functional HLA LOH Audit Across All Six Cell Lines**
 
-
-### 3.1 Early Functional HLA LOH / Allele-Depletion Audit (All 33 Alleles Across 6 Cell Lines)
-
-Before selecting or comparing any epitope predictors, we audited strong-binder MS recovery (`NetMHCpan 4.2 EL <= 0.10%` and `Peptide TPM >= 10`) for every germline HLA Class I allele across all six cell lines. To distinguish genuine functional loss or silencing from naturally lower-expressing HLA-C alleles (such as miR-148a-regulated `HLA-C*07`), we applied a single objective rule across all 33 `(cell line, allele)` pairs: an allele is flagged as functionally lost (LOH) if its Top-0.1% strong-binder recovery is **< 8% of the cell line's best HLA-A/B allele AND <= 32% of its sister allele at the same locus**.
-
-Exactly **four alleles** trigger across the six cell lines: **COLO829 `HLA-B*08:01`** (`1.17%` vs. `22.32%` sister `HLA-B*40:02`, `0.05x`), **COLO829 `HLA-C*07:06`** (`1.20%` vs. `12.94%` sister `HLA-C*03:04`, `0.09x`), **PER403 `HLA-B*08:01`** (`0.21%` vs. `7.36%` `HLA-A*02:01` and `1.15%` sister `HLA-B*35:01`), and **10-15 `HLA-B*27:02`** (`0.39%` vs. `9.77%` `HLA-A*02:01`, `0.30x` sister `HLA-B*35:01`, and 3.5x lower than both `HLA-C` alleles). Crucially, `HCC1395` expresses the exact same `HLA-B*08:01` allele at **`13.43%` recovery (40.7% of all HCC1395 ligands)**, proving that `HLA-B*08:01` is neither poorly predicted by NetMHCpan nor poorly captured by W6/32 immunoprecipitation. Notably, DNA/RNA LOHHLA on COLO829 reported `INSUFFICIENT_DATA` (`p = 0.91`) for `HLA-B*08:01` and `p = 0.58` for `HLA-C*07`, demonstrating that immunopeptidomics-vs-prediction auditing detects post-transcriptional or subclonal HLA surface loss missed by genomic callers.
-
-**LOH Policy Applied to the Entire Study:** From Section 4 onward, these four functionally lost alleles are masked to non-binder values (`%Rank = 100`, `score = 0`) across all predictors while preserving 100% of candidate rows in every full-proteome table (so positive prevalence is never artificially inflated). On COLO829 somatic mutations (where per-allele scores are archived), predictions are re-aggregated strictly over the three active alleles (`HLA-A*01:01`, `HLA-B*40:02`, `HLA-C*03:04`); all five MS-confirmed COLO829 mutant ligands belong to `HLA-B*40:02` (3) or `HLA-A*01:01` (2).
-
-
-**Table 2. Functional HLA LOH / Allele-Depletion Audit Across All 33 (Cell Line, Allele) Pairs**
-
-| Cell Line | Allele | Top-0.1% Rec. | vs Best A/B | vs Locus | MS Hits (%) | Observed 9-mer Anchor Motif | Status |
+| Cell Line | Allele | Top-0.1% Rec. | vs. Best A/B | vs. Locus | MS Hits (%) | Observed 9-mer Anchor Motif | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-797 | HLA-A*02:01 | 13.01% | 1.00x | 1.00x | 4,703 (61.3%) | P2:L:78%, M:7% \| P9:V:41%, L:41% | Active |
-| TC-797 | HLA-B*07:06 | 3.01% | 0.23x | 1.00x | 1,393 (18.2%) | P2:P:97%, V:2% \| P9:L:72%, F:11% | Active |
-| TC-797 | HLA-B*18:01 | 2.89% | 0.22x | 0.96x | 760 (9.9%) | P2:E:97%, D:1% \| P9:Y:45%, F:36% | Active |
-| TC-797 | HLA-C*05:01 | 1.50% | 0.11x | 1.00x | 508 (6.6%) | P2:A:25%, L:24% \| P9:L:51%, V:20% | Active |
-| TC-797 | HLA-C*07:02 | 0.56% | 0.04x | 0.37x | 305 (4.0%) | P2:R:47%, Y:33% \| P9:Y:39%, L:29% | Active |
-| 10-15 | HLA-A*02:01 | 9.77% | 1.00x | 1.00x | 3,069 (54.7%) | P2:L:77%, M:8% \| P9:V:45%, L:38% | Active |
-| 10-15 | HLA-A*03:01 | 4.28% | 0.44x | 0.44x | 1,561 (27.8%) | P2:L:38%, V:20% \| P9:K:69%, R:15% | Active |
-| 10-15 | HLA-B*27:02 | 0.39% | 0.04x | 0.30x | 136 (2.4%) | P2:R:98%, Q:2% \| P9:Y:32%, F:27% | LOH |
-| 10-15 | HLA-B*35:01 | 1.29% | 0.13x | 1.00x | 333 (5.9%) | P2:P:74%, A:20% \| P9:Y:42%, F:28% | Active |
-| 10-15 | HLA-C*02:02 | 1.38% | 0.14x | 1.00x | 247 (4.4%) | P2:A:42%, V:21% \| P9:Y:47%, F:21% | Active |
-| 10-15 | HLA-C*03:03 | 1.13% | 0.12x | 0.82x | 267 (4.8%) | P2:A:55%, S:15% \| P9:L:85%, M:5% | Active |
-| 14169 | HLA-A*02:01 | 9.15% | 1.00x | 1.00x | 2,954 (57.5%) | P2:L:77%, M:7% \| P9:V:46%, L:38% | Active |
-| 14169 | HLA-A*29:02 | 1.46% | 0.16x | 0.16x | 369 (7.2%) | P2:L:18%, V:16% \| P9:Y:97%, F:2% | Active |
-| 14169 | HLA-B*07:02 | 2.64% | 0.29x | 1.00x | 1,003 (19.5%) | P2:P:92%, A:3% \| P9:L:74%, F:9% | Active |
-| 14169 | HLA-B*44:02 | 0.87% | 0.10x | 0.33x | 253 (4.9%) | P2:E:100% \| P9:Y:35%, F:35% | Active |
-| 14169 | HLA-C*05:01 | 1.14% | 0.13x | 1.00x | 342 (6.7%) | P2:A:28%, L:19% \| P9:L:53%, V:22% | Active |
-| 14169 | HLA-C*07:02 | 0.60% | 0.07x | 0.53x | 219 (4.3%) | P2:R:53%, Y:34% \| P9:Y:36%, L:30% | Active |
-| PER403 | HLA-A*02:01 | 7.36% | 1.00x | 1.00x | 2,277 (68.2%) | P2:L:78%, I:7% \| P9:V:45%, L:39% | Active |
-| PER403 | HLA-A*24:02 | 2.05% | 0.28x | 0.28x | 394 (11.8%) | P2:Y:91%, F:7% \| P9:F:51%, L:28% | Active |
-| PER403 | HLA-B*08:01 | 0.21% | 0.03x | 0.18x | 99 (3.0%) | P2:L:35%, P:29% \| P9:L:78%, V:13% | LOH |
-| PER403 | HLA-B*35:01 | 1.15% | 0.16x | 1.00x | 344 (10.3%) | P2:P:63%, A:26% \| P9:Y:44%, F:29% | Active |
-| PER403 | HLA-C*04:01 | 0.36% | 0.05x | 1.00x | 107 (3.2%) | P2:Y:23%, F:21% \| P9:L:44%, F:39% | Active |
-| PER403 | HLA-C*07:01 | 0.29% | 0.04x | 0.80x | 120 (3.6%) | P2:R:56%, Y:19% \| P9:L:41%, Y:30% | Active |
-| COLO829 | HLA-A*01:01 | 21.75% | 0.97x | 1.00x | 6,631 (29.6%) | P2:S:32%, T:31% \| P9:Y:91%, V:4% | Active |
-| COLO829 | HLA-B*08:01 | 1.17% | 0.05x | 0.05x | 424 (1.9%) | P2:L:23%, A:23% \| P9:L:84%, V:8% | LOH |
-| COLO829 | HLA-B*40:02 | 22.32% | 1.00x | 1.00x | 11,237 (50.2%) | P2:E:96%, D:4% \| P9:L:61%, V:14% | Active |
-| COLO829 | HLA-C*03:04 | 12.94% | 0.58x | 1.00x | 3,594 (16.0%) | P2:A:61%, S:16% \| P9:L:86%, V:4% | Active |
-| COLO829 | HLA-C*07:06 | 1.20% | 0.05x | 0.09x | 513 (2.3%) | P2:R:62%, Q:11% \| P9:L:54%, Y:21% | LOH |
-| HCC1395 | HLA-A*29:02 | 7.58% | 0.56x | 1.00x | 2,563 (19.2%) | P2:L:19%, V:16% \| P9:Y:98%, F:2% | Active |
-| HCC1395 | HLA-B*08:01 | 13.43% | 1.00x | 1.00x | 5,415 (40.7%) | P2:L:38%, A:10% \| P9:L:73%, V:10% | Active |
-| HCC1395 | HLA-B*45:01 | 10.22% | 0.76x | 0.76x | 3,709 (27.8%) | P2:E:100% \| P9:A:69%, V:15% | Active |
-| HCC1395 | HLA-C*06:02 | 3.59% | 0.27x | 1.00x | 997 (7.5%) | P2:R:58%, A:10% \| P9:L:48%, V:34% | Active |
-| HCC1395 | HLA-C*07:01 | 1.95% | 0.15x | 0.54x | 634 (4.8%) | P2:R:60%, Y:12% \| P9:L:49%, F:25% | Active |
+| TC-797 | HLA-A*02:01 | 13.01% | 1.00x | 1.00x | 4,703 (61.3%) | P2: L:78%, M:7% \| P9: V:41%, L:41% | Active |
+| TC-797 | HLA-B*07:06 | 3.01% | 0.23x | 1.00x | 1,393 (18.2%) | P2: P:97%, V:2% \| P9: L:72%, F:11% | Active |
+| TC-797 | HLA-B*18:01 | 2.89% | 0.22x | 0.96x | 760 (9.9%) | P2: E:97%, D:1% \| P9: Y:45%, F:36% | Active |
+| TC-797 | HLA-C*05:01 | 1.50% | 0.11x | 1.00x | 508 (6.6%) | P2: A:25%, L:24% \| P9: L:51%, V:20% | Active |
+| TC-797 | HLA-C*07:02 | 0.56% | 0.04x | 0.37x | 305 (4.0%) | P2: R:47%, Y:33% \| P9: Y:39%, L:29% | Active |
+| 10-15 | HLA-A*02:01 | 9.77% | 1.00x | 1.00x | 3,069 (54.7%) | P2: L:77%, M:8% \| P9: V:45%, L:38% | Active |
+| 10-15 | HLA-A*03:01 | 4.28% | 0.44x | 0.44x | 1,561 (27.8%) | P2: L:38%, V:20% \| P9: K:69%, R:15% | Active |
+| 10-15 | HLA-B*27:02 | 0.39% | 0.04x | 0.30x | 136 (2.4%) | P2: R:98%, Q:2% \| P9: Y:32%, F:27% | LOH |
+| 10-15 | HLA-B*35:01 | 1.29% | 0.13x | 1.00x | 333 (5.9%) | P2: P:74%, A:20% \| P9: Y:42%, F:28% | Active |
+| 10-15 | HLA-C*02:02 | 1.38% | 0.14x | 1.00x | 247 (4.4%) | P2: A:42%, V:21% \| P9: Y:47%, F:21% | Active |
+| 10-15 | HLA-C*03:03 | 1.13% | 0.12x | 0.82x | 267 (4.8%) | P2: A:55%, S:15% \| P9: L:85%, M:5% | Active |
+| 14169 | HLA-A*02:01 | 9.15% | 1.00x | 1.00x | 2,954 (57.5%) | P2: L:77%, M:7% \| P9: V:46%, L:38% | Active |
+| 14169 | HLA-A*29:02 | 1.46% | 0.16x | 0.16x | 369 (7.2%) | P2: L:18%, V:16% \| P9: Y:97%, F:2% | Active |
+| 14169 | HLA-B*07:02 | 2.64% | 0.29x | 1.00x | 1,003 (19.5%) | P2: P:92%, A:3% \| P9: L:74%, F:9% | Active |
+| 14169 | HLA-B*44:02 | 0.87% | 0.10x | 0.33x | 253 (4.9%) | P2: E:100% \| P9: Y:35%, F:35% | Active |
+| 14169 | HLA-C*05:01 | 1.14% | 0.13x | 1.00x | 342 (6.7%) | P2: A:28%, L:19% \| P9: L:53%, V:22% | Active |
+| 14169 | HLA-C*07:02 | 0.60% | 0.07x | 0.53x | 219 (4.3%) | P2: R:53%, Y:34% \| P9: Y:36%, L:30% | Active |
+| PER403 | HLA-A*02:01 | 7.36% | 1.00x | 1.00x | 2,277 (68.2%) | P2: L:78%, I:7% \| P9: V:45%, L:39% | Active |
+| PER403 | HLA-A*24:02 | 2.05% | 0.28x | 0.28x | 394 (11.8%) | P2: Y:91%, F:7% \| P9: F:51%, L:28% | Active |
+| PER403 | HLA-B*08:01 | 0.21% | 0.03x | 0.18x | 99 (3.0%) | P2: L:35%, P:29% \| P9: L:78%, V:13% | LOH |
+| PER403 | HLA-B*35:01 | 1.15% | 0.16x | 1.00x | 344 (10.3%) | P2: P:63%, A:26% \| P9: Y:44%, F:29% | Active |
+| PER403 | HLA-C*04:01 | 0.36% | 0.05x | 1.00x | 107 (3.2%) | P2: Y:23%, F:21% \| P9: L:44%, F:39% | Active |
+| PER403 | HLA-C*07:01 | 0.29% | 0.04x | 0.80x | 120 (3.6%) | P2: R:56%, Y:19% \| P9: L:41%, Y:30% | Active |
+| COLO829 | HLA-A*01:01 | 21.75% | 0.97x | 1.00x | 6,631 (29.6%) | P2: S:32%, T:31% \| P9: Y:91%, V:4% | Active |
+| COLO829 | HLA-B*08:01 | 1.17% | 0.05x | 0.05x | 424 (1.9%) | P2: L:23%, A:23% \| P9: L:84%, V:8% | LOH |
+| COLO829 | HLA-B*40:02 | 22.32% | 1.00x | 1.00x | 11,237 (50.2%) | P2: E:96%, D:4% \| P9: L:61%, V:14% | Active |
+| COLO829 | HLA-C*03:04 | 12.94% | 0.58x | 1.00x | 3,594 (16.0%) | P2: A:61%, S:16% \| P9: L:86%, V:4% | Active |
+| COLO829 | HLA-C*07:06 | 1.20% | 0.05x | 0.09x | 513 (2.3%) | P2: R:62%, Q:11% \| P9: L:54%, Y:21% | LOH |
+| HCC1395 | HLA-A*29:02 | 7.58% | 0.56x | 1.00x | 2,563 (19.2%) | P2: L:19%, V:16% \| P9: Y:98%, F:2% | Active |
+| HCC1395 | HLA-B*08:01 | 13.43% | 1.00x | 1.00x | 5,415 (40.7%) | P2: L:38%, A:10% \| P9: L:73%, V:10% | Active |
+| HCC1395 | HLA-B*45:01 | 10.22% | 0.76x | 0.76x | 3,709 (27.8%) | P2: E:100% \| P9: A:69%, V:15% | Active |
+| HCC1395 | HLA-C*06:02 | 3.59% | 0.27x | 1.00x | 997 (7.5%) | P2: R:58%, A:10% \| P9: L:48%, V:34% | Active |
+| HCC1395 | HLA-C*07:01 | 1.95% | 0.15x | 0.54x | 634 (4.8%) | P2: R:60%, Y:12% \| P9: L:49%, F:25% | Active |
 
 
-![Figure 1. Per-allele Top-0.1% strong-binder recovery (TPM >= 10) normalized to each cell line's best HLA-A/B allele. Exactly 4 alleles trigger the objective LOH rule (<8% best A/B and <=32% same-locus sister allele).](figures/fig01_allele_loh_audit.png)
+![Figure 1 | Per-allele top-0.1% strong-binder recovery (TPM >= 10) normalized to each cell line's strongest HLA-A/B allele. Four of 33 (cell line, allele) pairs trigger the objective functional LOH rule (<8% best HLA-A/B and <=32% same-locus sister allele).](figures/fig01_allele_loh_audit.png)
 
-*Figure 1. Per-allele Top-0.1% strong-binder recovery (TPM >= 10) normalized to each cell line's best HLA-A/B allele. Exactly 4 alleles trigger the objective LOH rule (<8% best A/B and <=32% same-locus sister allele).*
-
-
-### 3.2 Why Biognosys Appeared Easier to Predict Than MS Bioworks (No NetMHCpan Pre-Filter!)
-
-A striking puzzle in raw AUPRC tables is that weak baselines (such as NetMHCpan 4.2 BA) appear 3x to 4x higher on Biognosys COLO829/HCC1395 than on MS Bioworks NUT carcinoma, raising the question of whether Biognosys applies an HLA-binding pre-filter. Both Biognosys's technical report (Bruker `timsUltra-AIP` diaPASEF, Spectronaut 21.3 directDIA, non-specific 7-14 aa digestion, 1% FDR, no HLA filter) and the empirical binder tails conclusively rule out any NetMHCpan pre-filter: non-binders (`NetMHCpan 4.2 EL > 5%`) persist smoothly out to a 99th percentile rank of `29.6%` in COLO829 (`2.9%` of hits) and `64.0%` in HCC1395 (`7.8%` of hits).
-
-Instead, **MS Bioworks Orbitrap Astral is actually 2x to 3x cleaner and higher-discrimination than Biognosys** (`AUROC 0.941-0.950` vs. `0.889-0.914`). The apparent reversal in raw AUPRC is a **3.4x positive base-rate (prevalence) illusion**: COLO829 (`1.151%` prevalence, 22,399 hits / 1,945,226 rows) and HCC1395 (`0.812%` prevalence) sit 2.8x to 4.0x higher in prevalence than NUT MS Bioworks (`0.201%-0.424%`, mean `0.294%`). Once reweighted analytically to a common **0.25% prevalence**, NUT MS Bioworks Astral achieves `@0.25% AUPRC = 0.181-0.258`, well above COLO829 (`0.093` LOH-aware, `0.062` germline) and HCC1395 (`0.099`).
-
-**Tryptic Carryover Discovery in Biognosys 2023 (Study 4056), Fixed by 2026:** On the exact same NUT lines (`TC-797`, `10-15`, `14169`), Biognosys 2023 contains a fixed floor of ~640 to 920 `>5% EL` non-binders (`8.0%`, `9.0%`, and `25.9%` of `14169`!), of which **57.0% to 73.4% are full-tryptic peptides (`Prev AA in {K, R}` AND `C-term in {K, R}`)** from serum/housekeeping proteins (`APOB`, `C3`, `ALB`, `C4B`, `H4C11`, `ACTB`, `VIM`). By contrast, MS Bioworks 2026 on the exact same cell lines has only `1.4%-5.2%` full-tryptic non-binders, and Biognosys 2026 on COLO829/HCC1395 is completely clean of tryptic carryover.
+**Figure 1 |** Per-allele top-0.1% strong-binder recovery (TPM >= 10) normalized to each cell line's strongest HLA-A/B allele. Four of 33 (cell line, allele) pairs trigger the objective functional LOH rule (<8% best HLA-A/B and <=32% same-locus sister allele).
 
 
-**Table 3. Cross-CRO Forensic Audit: Prevalence Base-Rate Illusion, Full-Tryptic Carryover, and Functional LOH Impact**
+### 3.2 Cross-CRO forensics: prevalence base-rate illusion and 2023 tryptic carryover
 
-| Cell Line \| CRO | Hits (Prev.) | >5% EL | Full Tryptic | Raw AUPRC (Germ -> LOH) | @0.25% AUPRC | AUROC | P@500 (Germ -> LOH) |
+A striking anomaly in raw AUPRC benchmarks is that weak affinity baselines score 3- to 4-fold higher on Biognosys COLO829/HCC1395 than on MS Bioworks NUT carcinoma, raising the question of whether Biognosys applies an HLA-binding pre-filter. Both Biognosys's acquisition protocol (Bruker timsUltra-AIP diaPASEF with Spectronaut 21.3 directDIA, non-specific 7–14 amino acid search at 1% FDR) and the empirical binder tails exclude any NetMHCpan pre-filter: non-binders (>5% NetMHCpan 4.2 EL) persist smoothly to a 99th-percentile rank of 29.6% in COLO829 and 64.0% in HCC1395.
+
+Instead, MS Bioworks Orbitrap Astral exhibits substantially higher discrimination than Biognosys (AUROC 0.941–0.950 vs. 0.889–0.914; Table 4). The raw AUPRC reversal is a 3.4-fold positive prevalence illusion: COLO829 (1.15% prevalence) and HCC1395 (0.81%) detect more than three times as many ligands per proteome as NUT MS Bioworks (0.20%–0.42%, mean 0.29%). Reweighting every sample analytically to a common 0.25% reference prevalence restores the true cleanliness ordering, placing NUT MS Bioworks Astral (@0.25% AUPRC 0.181–0.258) well above COLO829 (0.093 LOH-aware, 0.062 germline) and HCC1395 (0.099; Figure 2A).
+
+Inspection of >5% EL non-binders also uncovered a clear technical artifact in the older Biognosys 2023 NUT study (Study 4056): 57.0% to 73.4% of its non-binder hits are full-tryptic peptides (preceding and C-terminal Lys or Arg) derived primarily from serum and housekeeping carryover proteins (APOB, C3, ALB, C4B, H4C11, ACTB, and VIM). Both MS Bioworks 2026 on the exact same cell lines (1.4%–5.2% full-tryptic) and Biognosys 2026 on COLO829/HCC1395 (6.2%–12.2%) are free of this carryover (Figure 2B).
+
+
+**Table 4. Cross-CRO Forensic Audit: Prevalence Base-Rate Illusion, Full-Tryptic Carryover, and Functional LOH Impact**
+
+| Cell Line \| CRO | Hits (Prev.) | >5% EL | Full Tryptic | Raw AUPRC (Germ -> LOH) | @0.25% | AUROC | P@500 (Germ -> LOH) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TC-797 \| MS Bioworks (2026) | 7,669 (0.42%) | 2.7% | 5.3% | 0.258 -> 0.258 | 0.184 | 0.947 | 64.6% -> 64.6% |
 | TC-797 \| Biognosys (2023) | 11,432 (0.63%) | 8.0% | 65.4% | 0.220 -> 0.220 | 0.111 | 0.912 | 54.8% -> 54.8% |
@@ -145,22 +137,22 @@ Instead, **MS Bioworks Orbitrap Astral is actually 2x to 3x cleaner and higher-d
 | HCC1395 \| Biognosys (2026) | 13,318 (0.81%) | 7.8% | 6.2% | 0.223 -> 0.223 | 0.099 | 0.889 | 69.6% -> 69.6% |
 
 
-![Figure 2A. Raw vs. prevalence-matched (@0.25%) AUPRC across all 6 cell lines and both CROs, with red diamonds showing germline (pre-LOH) scores. Matching prevalence reveals MS Bioworks Astral's higher cleanliness, while LOH masking lifts COLO829 by +0.067 AUPRC and +20.2% P@500.](figures/fig02a_cro_raw_vs_prevalence_matched.png)
+![Figure 2A | Raw versus prevalence-matched (@0.25%) whole-proteome AUPRC across all six cell lines and both CROs, with red diamonds indicating pre-LOH germline scores. Matching prevalence reveals MS Bioworks Astral's higher signal-to-noise ratio, while LOH masking lifts COLO829 by +0.067 AUPRC and +20.2% P@500.](figures/fig02a_cro_raw_vs_prevalence_matched.png)
 
-*Figure 2A. Raw vs. prevalence-matched (@0.25%) AUPRC across all 6 cell lines and both CROs, with red diamonds showing germline (pre-LOH) scores. Matching prevalence reveals MS Bioworks Astral's higher cleanliness, while LOH masking lifts COLO829 by +0.067 AUPRC and +20.2% P@500.*
-
-
-![Figure 2B. Non-binder (>5% NetMHCpan EL) fraction and full-tryptic (Preceding AA and C-terminal K/R) percentage across all three MS workflows, isolating the 57%-73% serum/housekeeping tryptic carryover in Biognosys 2023 Study 4056.](figures/fig02b_tryptic_carryover_qc.png)
-
-*Figure 2B. Non-binder (>5% NetMHCpan EL) fraction and full-tryptic (Preceding AA and C-terminal K/R) percentage across all three MS workflows, isolating the 57%-73% serum/housekeeping tryptic carryover in Biognosys 2023 Study 4056.*
+**Figure 2A |** Raw versus prevalence-matched (@0.25%) whole-proteome AUPRC across all six cell lines and both CROs, with red diamonds indicating pre-LOH germline scores. Matching prevalence reveals MS Bioworks Astral's higher signal-to-noise ratio, while LOH masking lifts COLO829 by +0.067 AUPRC and +20.2% P@500.
 
 
-### 3.3 Training-Leakage Audit and Mass Spectrometry Chemistry Bias
+![Figure 2B | Fraction of non-binder MS identifications (>5% NetMHCpan 4.2 EL) and full-tryptic fraction among non-binders across all three workflows, isolating the 57%–73% tryptic carryover in Biognosys 2023 Study 4056.](figures/fig02b_tryptic_carryover_qc.png)
 
-Evaluating pure sequence AUROC strictly within identical `(gene, peptide length)` strata (controlling completely for expression and length priors) confirms zero memorization leakage: every modern eluted-ligand model scores **higher** on completely unpublished MS Bioworks NUT carcinoma (`HLApollo 0.9305`, `MHCPrime 0.9201`, `MHCflurry 2.5.45 Flanked 0.8839`) than on COLO829/HCC1395 (`0.8806`, `0.8474`, `0.8074`). Conditioned strictly on strong in-vitro binders (`NetMHCpan 4.2 BA <= 0.50%`, `TPM >= 1`), Cysteine is heavily depleted across all workflows (`0.08x-0.23x`), extreme hydrophilicity (`GRAVY < -1.5`) drops to `0.52x-0.72x`, and Methionine drops to `0.42x-0.73x` (Table 4).
+**Figure 2B |** Fraction of non-binder MS identifications (>5% NetMHCpan 4.2 EL) and full-tryptic fraction among non-binders across all three workflows, isolating the 57%–73% tryptic carryover in Biognosys 2023 Study 4056.
 
 
-**Table 4. Mass Spectrometry Physicochemical Detection Bias (Conditioned on NetMHCpan 4.2 BA <= 0.50%, TPM >= 1) and Isoleucine/Leucine Ambiguity**
+### 3.3 Training-leakage audit and mass spectrometry chemistry bias
+
+To test whether modern eluted-ligand models memorize published cancer immunopeptidomes, we measured pure sequence AUROC strictly within identical (gene, peptide length) strata with zero RNA across all 11.0 million peptides (Figure 3). Every modern eluted-ligand model achieved higher discrimination on our completely unpublished MS Bioworks NUT carcinoma cohort (HLApollo 0.9305, MHCPrime 0.9201, MHCflurry 2.5.45 Flanked 0.8839) than on COLO829/HCC1395 (0.8806, 0.8474, and 0.8074), compared with 0.7353 for NetMHCpan 4.2 BA and 0.8382 for NetMHCpan 4.2 EL. Conditioned on strong in-vitro binders (NetMHCpan 4.2 BA <= 0.50%, TPM >= 1), mass spectrometry detection consistently depleted Cysteine (0.08x–0.23x), highly hydrophilic peptides with GRAVY < -1.5 (0.52x–0.72x), and Methionine (0.42x–0.73x; Table 5), while Isoleucine/Leucine proteome collisions affected under 0.5% of hits.
+
+
+**Table 5. Mass Spectrometry Physicochemical Detection Bias (Conditioned on NetMHCpan 4.2 BA <= 0.50%, TPM >= 1) and I/L Ambiguity**
 
 | Cohort | Cysteine | Methionine | GRAVY < -1.5 | P1 in {Arg, Lys} | I/L Ambiguous Hits |
 | --- | --- | --- | --- | --- | --- |
@@ -169,27 +161,24 @@ Evaluating pure sequence AUROC strictly within identical `(gene, peptide length)
 | COLO829, HCC1395 \| Biognosys DIA (2026) | 0.23x | 0.73x | 0.72x | 0.66x | 0.4% |
 
 
-![Figure 3. Matched within-(gene, peptide length) pure sequence AUROC (zero RNA, LOH-aware) across all 11.0M peptides. Deep eluted-ligand models score highest on unpublished MS Bioworks NUT carcinoma.](figures/fig03_leakage_audit_within_stratum.png)
+![Figure 3 | Within-(gene, peptide length) pure sequence AUROC (zero RNA, LOH-aware) across all 11.0 million peptides. Modern deep eluted-ligand models generalize best on completely unpublished MS Bioworks NUT carcinoma.](figures/fig03_leakage_audit_within_stratum.png)
 
-*Figure 3. Matched within-(gene, peptide length) pure sequence AUROC (zero RNA, LOH-aware) across all 11.0M peptides. Deep eluted-ligand models score highest on unpublished MS Bioworks NUT carcinoma.*
-
-
-> **Experiment 0 Takeaway & Locked Policy:** We established three foundational facts before touching model selection: (1) four alleles are functionally lost (`COLO829 HLA-B*08:01/C*07:06`, `PER403 HLA-B*08:01`, `10-15 HLA-B*27:02`) and are masked in-place across all predictors for Sections 4-10 while preserving full row denominators; (2) Biognosys applies no NetMHCpan pre-filter (raw AUPRC differences stem from a 3.4x prevalence gap, and Biognosys 2023 Study 4056 suffered 57%-73% full-tryptic carryover fixed by 2026); and (3) modern eluted-ligand models show zero memorization leakage (`0.931` HLApollo / `0.920` MHCPrime on unpublished NUT Astral) while all MS workflows severely deplete Cysteine (`0.08x-0.23x`).
+**Figure 3 |** Within-(gene, peptide length) pure sequence AUROC (zero RNA, LOH-aware) across all 11.0 million peptides. Modern deep eluted-ligand models generalize best on completely unpublished MS Bioworks NUT carcinoma.
 
 
-## 4. Experiment 1 (Discovery Only): Score Uncompression, Combiner Algebra, and Abundance Coupling
+**Summary of Experiment 0.** Four functionally lost HLA alleles are identified and masked across all subsequent analyses while keeping full candidate denominators intact. Biognosys employs no NetMHCpan pre-filter (raw AUPRC gaps reflect a 3.4-fold prevalence difference, and 2023 tryptic carryover was resolved by 2026), modern eluted-ligand models exhibit zero memorization leakage, and MS Cysteine depletion is universal across workflows.
 
 
-> **What This Section Tests:** Using LOH-aware Stage 1 Discovery only, we test which mathematical transform of pMHC predictions, which multi-model combiner (linear sum vs. geometric mean), and which expression coupling function (`linear`, `sqrt`, `Hill`, or `log2`) maximize epitope discovery.
+## 4. Score Uncompression and Abundance Coupling (Experiment 1)
 
-All remaining model choices in Sections 4 through 8 are locked strictly on LOH-aware Stage 1 Discovery (`TC-797`, `10-15`, `14169`, `PER403`, with `10-15 HLA-B*27:02` and `PER403 HLA-B*08:01` masked), optimizing `Discovery Composite = mean(NUT MS Bioworks Proteome, NUT Biognosys Proteome, NUT MS Bioworks CTAs)` from the single unified Parquet archive.
+With LOH alleles masked, we began Stage 1 Discovery optimization on the four NUT carcinoma lines, maximizing the Discovery Composite (mean AUPRC across NUT MS Bioworks Proteome, NUT Biognosys Proteome, and NUT CTAs). We first asked how raw pMHC outputs should be transformed, combined across models, and coupled with transcript abundance.
 
-Three algebraic rules drive a 5x to 10x jump on Discovery before adding a second model: (1) **Inverse percentile rank uncompression `1 / (%Rank + 0.01)`** breaks sigmoid probability saturation that causes naive `OpenVax v1 + MHCflurry Pres` (`raw prob x sqrt(TPM)`) to collapse below legacy `NetMHCpan BA`; (2) **Multiplicative geometric mean (`geomean(inv_rank)`)** outperforms linear arithmetic sum, `max`, raw probability sum, and `-log10(%Rank)` sum because it suppresses single-model false positives; and (3) **Concave `log2(1 + Abundance)`** beats linear `(1 + Abundance)`, `sqrt(Abundance)`, power-law, and Hill saturation across the Discovery Composite.
+Algebraic form dominated early performance (Table 6, Figure 4). Substituting raw MHCflurry 2.5.45 probabilities into the legacy OpenVax v1 formula (probability multiplied by square-root TPM) compressed every strong binder into [0.95, 0.999] and caused NUT MS Bioworks AUPRC to fall below in-vitro NetMHCpan 4.2 BA (0.0187 vs. 0.0219). Uncompressing those exact same predictions via inverse percentile rank, 1/(%Rank + 0.01), with an HLA-C weight of 0.50 and concave log2(1 + Abundance) raised standalone MHCflurry Flanked more than eightfold on NUT MS Bioworks (0.1572, Discovery Composite 0.2209). Combining predictors via multiplicative geometric mean outperformed linear probability summation, arithmetic mean of inverse ranks, and harmonic mean because geometric mean penalizes single-model false positives. Finally, coupling core presentation scores with concave log2(1 + Abundance) outperformed linear (1 + Abundance), square-root Vaxrank scaling, and Hill saturation across the Discovery Composite and PRM copy-number correlation (Spearman rho = +0.488).
 
 
-**Table 5. Experiment 1 (Discovery Only): Transform, Combiner, and Abundance Coupling Sweep (Unified LOH-Aware Archive)**
+**Table 6. Experiment 1 (Discovery Only): Score Transformation, Multi-Model Combiner, and Abundance Coupling Sweep**
 
-| Rule / Transform | NUT MS Bioworks | @0.25% | NUT Biognosys | NUT CTAs | Discovery Composite | PRM rho |
+| Rule / Transform | NUT MS Bioworks | @0.25% | NUT Biognosys | NUT CTAs | Discovery Comp. | PRM rho |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenVax v1: NetMHCpan BA logistic(350,150) x sqrt(TPM) | 0.0219 | 0.0194 | 0.0194 | 0.0683 | 0.0366 | +0.366 |
 | OpenVax v1 + MHCflurry Pres (Naive Prob x sqrt TPM) | 0.0187 | 0.0163 | 0.0186 | 0.1883 | 0.0752 | +0.293 |
@@ -206,23 +195,22 @@ Three algebraic rules drive a 5x to 10x jump on Discovery before adding a second
 | Three-Model Geomean inv_rank x log2(1+Abund) | 0.2392 | 0.2212 | 0.1739 | 0.3918 | 0.2683 | +0.442 |
 
 
-![Figure 4. Experiment 1 (Discovery Only): step-by-step lift from legacy OpenVax v1 baselines through inverse-rank uncompression, multiplicative geometric mean, and concave log2(1 + Abundance) coupling.](figures/fig04_transforms_combiners_coupling.png)
+![Figure 4 | Stage 1 Discovery progression from legacy OpenVax v1 baselines through inverse-rank uncompression, multiplicative geometric mean, and concave log2(1 + Abundance) coupling.](figures/fig04_transforms_combiners_coupling.png)
 
-*Figure 4. Experiment 1 (Discovery Only): step-by-step lift from legacy OpenVax v1 baselines through inverse-rank uncompression, multiplicative geometric mean, and concave log2(1 + Abundance) coupling.*
-
-
-> **Experiment 1 Takeaway & Locked Rule:** We lock three algebraic rules on Discovery before moving to expression and processing: (1) uncompress neural ranks via `1 / (%Rank + 0.01)` with `HLA-C = 0.50`, (2) combine predictors multiplicatively via `geomean(inv_rank)`, and (3) multiply by concave `log2(1 + Abundance)` (Discovery Composite `0.2733` vs. `0.0366` for legacy OpenVax v1).
+**Figure 4 |** Stage 1 Discovery progression from legacy OpenVax v1 baselines through inverse-rank uncompression, multiplicative geometric mean, and concave log2(1 + Abundance) coupling.
 
 
-## 5. Experiment 2 (Discovery Only): Expression Transforms and Translation Efficiency (SimpleTE v3 vs. RiboNN)
+**Summary of Experiment 1.** Before comparing secondary features, we lock inverse-rank uncompression 1/(%Rank + 0.01), HLA-C weight 0.50, multiplicative geometric mean across pMHC predictors, and concave log2(1 + Abundance) coupling (Discovery Composite 0.2733 vs. 0.0366 for OpenVax v1).
 
 
-> **What This Section Tests:** Holding seven diverse pMHC anchors fixed (from Zero MHC and NetMHCpan 4.2 BA to MHCflurry Flanked and the 50/50 ensemble), we test how much matched tumor RNA helps, whether paralog-summed `Peptide TPM` beats `Bulk Gene TPM`, and whether zero-GPU `orfdata` SimpleTE v3 matches neural RiboNN.
+## 5. Transcript Expression and Translation Efficiency Scaling (Experiment 2)
 
-Fixing seven pMHC anchors across twelve abundance representations confirms two clean rules: (1) matched tumor RNA delivers a 2x to 4x AUPRC jump on every predictor, whereas linear `(1 + TPM)` inflates AUROC while cutting AUPRC roughly in half; and (2) zero-GPU `orfdata` SimpleTE v3 (both human and pan-mammalian joint human+mouse) matches neural RiboNN to 3 decimal places across every pMHC anchor, yielding a consistent `+0.008` to `+0.016` lift when RNA is unavailable and a clean `+0.001` to `+0.003` lift alongside `log2(1 + Peptide TPM)`.
+We next fixed seven representative pMHC anchors spanning Zero MHC, in-vitro binding affinity, standalone eluted-ligand models, and the 50/50 ensemble, and evaluated twelve abundance representations (Table 7, Figures 5 and 6). Specifically, we asked how much matched RNA contributes, whether summing across paralogous coding transcripts (Peptide TPM) improves upon bulk gene TPM, and whether the lightweight CPU translation efficiency model in orfdata (SimpleTE v3, human and pan-mammalian joint) matches the deep neural RiboNN model.
+
+Matched tumor RNA delivered a 2- to 4-fold AUPRC gain on every pMHC predictor. Importantly, linear (1 + TPM) scaling slightly inflated AUROC (0.946 vs. 0.949 on the 50/50 ensemble) while slashing AUPRC roughly in half (0.092 vs. 0.221), illustrating why AUROC alone is misleading on imbalanced whole proteomes. Across every single pMHC anchor, zero-GPU orfdata SimpleTE v3 matched GPU-trained RiboNN to three decimal places, contributing a modest +0.001 to +0.003 gain alongside matched RNA and a larger +0.008 to +0.016 gain when RNA-seq is unavailable.
 
 
-**Table 6. Experiment 2 (Discovery Only): 7-Anchor x 12-Abundance Matrix (NUT MS Bioworks AUPRC / AUROC, LOH-Aware)**
+**Table 7. Experiment 2 (Discovery Only): Seven-Anchor by Twelve-Abundance Matrix (NUT MS Bioworks AUPRC / AUROC)**
 
 | Abundance Representation | Zero MHC | NetMHCpan BA | NetMHCpan EL | MHCflurry BA | MHCflurry No-Flank | MHCflurry Flanked | 50/50 Ensemble |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -240,30 +228,27 @@ Fixing seven pMHC anchors across twelve abundance representations confirms two c
 | 6b. Peptide TPM x RiboNN TE (alpha=1.0) | 0.012 / 0.791 | 0.025 / 0.840 | 0.090 / 0.899 | 0.031 / 0.866 | 0.142 / 0.922 | 0.157 / 0.927 | 0.220 / 0.947 |
 
 
-![Figure 5. Experiment 2A (Discovery): abundance and translation efficiency sweep on fixed in-vitro NetMHCpan 4.2 BA.](figures/fig05_abundance_x_pmhc_netmhcpan_ba.png)
+![Figure 5 | Abundance and translation efficiency comparison on a fixed in-vitro NetMHCpan 4.2 BA anchor (Stage 1 Discovery).](figures/fig05_abundance_x_pmhc_netmhcpan_ba.png)
 
-*Figure 5. Experiment 2A (Discovery): abundance and translation efficiency sweep on fixed in-vitro NetMHCpan 4.2 BA.*
-
-
-![Figure 6. Experiment 2B (Discovery): abundance and translation efficiency sweep on fixed MHCflurry 2.5.45 Flanked.](figures/fig06_abundance_x_pmhc_mhcflurry.png)
-
-*Figure 6. Experiment 2B (Discovery): abundance and translation efficiency sweep on fixed MHCflurry 2.5.45 Flanked.*
+**Figure 5 |** Abundance and translation efficiency comparison on a fixed in-vitro NetMHCpan 4.2 BA anchor (Stage 1 Discovery).
 
 
-> **Experiment 2 Takeaway & Locked Rule:** Matched RNA yields a 2x-4x AUPRC jump on every pMHC anchor, while linear `(1 + TPM)` inflates AUROC yet cuts AUPRC roughly in half. Zero-GPU `orfdata` SimpleTE v3 (human and pan-mammalian joint) matches neural RiboNN to 3 decimal places across all 7 anchors, so we lock `Abundance = log2(1 + Peptide TPM * exp(0.5 * SimpleTE v3))` (using `alt_tpm` for somatic variants).
+![Figure 6 | Abundance and translation efficiency comparison on a fixed MHCflurry 2.5.45 Flanked anchor (Stage 1 Discovery).](figures/fig06_abundance_x_pmhc_mhcflurry.png)
+
+**Figure 6 |** Abundance and translation efficiency comparison on a fixed MHCflurry 2.5.45 Flanked anchor (Stage 1 Discovery).
 
 
-## 6. Experiment 3 (Discovery Only): Sweeping All 13 Antigen Processing Predictors
+**Summary of Experiment 2.** We lock concave log2(1 + Peptide TPM x exp(0.5 x SimpleTE v3)) as our default abundance factor (substituting alt_tpm for somatic variants), capturing neural RiboNN accuracy with zero GPU overhead and full pan-mammalian support.
 
 
-> **What This Section Tests:** With pMHC transform and abundance locked, we sweep all 13 antigen processing tools (proteasomal cleavage, TAP transport, ERAP trimming, Cathepsin L, Nardilysin, and MHCflurry Processing) across `beta in {0.05..1.00}` on both flank-blind and flanked baselines to determine which processing models provide non-redundant signal.
+## 6. Systematic Sweep of Thirteen Antigen Processing Predictors (Experiment 3)
 
-Sweeping all 13 antigen processing models across `beta in {0.05, 0.15, 0.25, 0.50, 0.75, 1.00}` strictly on LOH-aware Discovery separates two regimes. On **flank-blind baselines** (`MHCPrime x Abundance`, baseline Composite `0.1992`), adding `MHCflurry 15-aa Processing` (`beta = 1.00`) produces a massive jump (`+0.0627` Composite, `0.1444` -> `0.2139` NUT MS Bioworks), followed by `Pepsickle C-term` (`+0.0318`).
+With pMHC algebra and abundance locked, we evaluated thirteen antigen processing models spanning proteasomal cleavage (Pepsickle human C-term, N+C, internal survival, and NetCleave Class I), TAP transport (DeepTAP and HumanTAPSMM), aminopeptidase trimming (ERAMER), Cathepsin L, Nardilysin, and MHCflurry 15-aa Processing across exponent weights beta in {0.05, 0.15, 0.25, 0.50, 0.75, 1.00} on both flank-blind and flanked baselines (Table 8, Figures 7 and 8).
 
-On the **flanked 50/50 ensemble** (`MHCflurry x MHCPrime`, baseline Composite `0.2733`), `Pepsickle N+C` (`beta = 0.15`) adds `+0.0014` Composite (`0.2747`), while `MHCflurry 15-aa Processing` (`beta = 1.00`) achieves `+0.0045` (`0.2778`). Because `MHCflurry 15-aa Processing` is already embedded inside `MHCflurry 2.5.45 Flanked`, we maintain strict Discovery discipline without validation peeking by pre-registering **BOTH** `50/50 + Pepsickle` (orthogonal independent cleavage) AND `50/50 + MHCflurry Processing` (Discovery processing alternative) for transparent evaluation in the Section 9 Blind Validation Vault. `DeepTAP`, `HumanTAPSMM`, `ERAMER`, and `Cathepsin L` are flat or negative.
+Antigen processing separated cleanly into two regimes. On flank-blind baselines such as MHCPrime (baseline Discovery Composite 0.1992), adding MHCflurry 15-aa Processing at beta = 1.00 yielded a substantial jump (+0.0627 Composite, lifting NUT MS Bioworks from 0.1444 to 0.2139), followed by Pepsickle C-term (+0.0318). On the flanked 50/50 ensemble (baseline 0.2733), orthogonal Pepsickle N+C at beta = 0.15 added +0.0014, whereas re-adding MHCflurry 15-aa Processing at beta = 1.00 scored +0.0045 on Discovery despite already being embedded inside MHCflurry 2.5.45 Flanked. DeepTAP, HumanTAPSMM, ERAMER, and Cathepsin L were neutral or detrimental.
 
 
-**Table 7. Experiment 3 (Discovery Only): All 13 Antigen Processing Predictors on Flank-Blind MHCPrime vs. Flanked 50/50 Ensemble**
+**Table 8. Experiment 3 (Discovery Only): All Thirteen Antigen Processing Predictors on Flank-Blind MHCPrime vs. Flanked 50/50 Ensemble**
 
 | Antigen Processing Predictor | beta (MHCPrime) | MHCPrime Comp. (Delta) | beta (50/50) | 50/50 MS Bioworks | 50/50 Comp. (Delta) |
 | --- | --- | --- | --- | --- | --- |
@@ -283,58 +268,52 @@ On the **flanked 50/50 ensemble** (`MHCflurry x MHCPrime`, baseline Composite `0
 | Mechanistic (Pepsickle C-Term + DeepTAP) | 0.25 | 0.2074 (+0.0082) | 0.05 | 0.2199 | 0.2728 (-0.0005) |
 
 
-![Figure 7. Experiment 3A (Discovery): delta Discovery Composite AUPRC from adding each of the 13 antigen processing predictors to flank-blind MHCPrime.](figures/fig07_processing_on_flankblind.png)
+![Figure 7 | Change in Stage 1 Discovery Composite AUPRC from multiplying each of the 13 antigen processing predictors onto flank-blind MHCPrime.](figures/fig07_processing_on_flankblind.png)
 
-*Figure 7. Experiment 3A (Discovery): delta Discovery Composite AUPRC from adding each of the 13 antigen processing predictors to flank-blind MHCPrime.*
-
-
-![Figure 8. Experiment 3B (Discovery): delta Discovery Composite AUPRC from adding each processing predictor to the flanked MHCflurry (50%) x MHCPrime (50%) ensemble.](figures/fig08_processing_on_ensemble.png)
-
-*Figure 8. Experiment 3B (Discovery): delta Discovery Composite AUPRC from adding each processing predictor to the flanked MHCflurry (50%) x MHCPrime (50%) ensemble.*
+**Figure 7 |** Change in Stage 1 Discovery Composite AUPRC from multiplying each of the 13 antigen processing predictors onto flank-blind MHCPrime.
 
 
-> **Experiment 3 Takeaway & Pre-Registered Rules:** Antigen processing splits into two clear regimes: `MHCflurry 15-aa Processing` (`beta = 1.00`) dramatically rescues flank-blind predictors (`+0.0627` on MHCPrime), while on flanked ensembles we lock `Pepsickle N+C` (`beta = 0.15`) as our orthogonal proteasomal cleavage term and pre-register `50/50 + MHCflurry Processing` as an honest blind-validation comparator to test for processing double-counting. `DeepTAP`, `HumanTAPSMM`, `ERAMER`, and `Cathepsin L` are dropped.
+![Figure 8 | Change in Stage 1 Discovery Composite AUPRC from multiplying each antigen processing predictor onto the flanked 50/50 MHCflurry x MHCPrime ensemble.](figures/fig08_processing_on_ensemble.png)
+
+**Figure 8 |** Change in Stage 1 Discovery Composite AUPRC from multiplying each antigen processing predictor onto the flanked 50/50 MHCflurry x MHCPrime ensemble.
 
 
-## 7. Experiment 4 (Discovery Only): Nine-Model pMHC Factorial, Pairwise Synergy, and Honest Greedy Selection
+**Summary of Experiment 3.** MHCflurry 15-aa Processing rescues flank-blind predictors, whereas DeepTAP, HumanTAPSMM, ERAMER, and Cathepsin L add no useful signal. To preserve strict Discovery discipline without validation peeking, we pre-register both orthogonal Pepsickle N+C (beta = 0.15) and MHCflurry Processing for blind testing in Section 9.
 
 
-> **What This Section Tests:** Next, we evaluate all nine universal pMHC predictors individually, across every 9x9 pairwise geometric mean, and under 8-step greedy forward selection strictly on Discovery to identify minimal, high-synergy ensembles for open-source, maximum-accuracy, and pan-mammalian workflows.
+## 7. Nine-Model pMHC Factorial and Greedy Selection (Experiment 4)
 
-Evaluating all nine universal pMHC predictors across `pMHC Only`, `+Abundance`, `+Pepsickle (exact locked beta = 0.15)`, and `+MHCflurry Processing (exact locked beta = 1.00)` shows a clean architecture hierarchy. Pairwise geometric mean synergy peaks when combining structurally distinct models: a flanked CNN (`MHCflurry 2.5.45`), a flank-blind Conformer-Transformer (`MHCPrime`), and a flanked full-MHC Transformer (`HLApollo`).
+Next we benchmarked all nine universal pMHC predictors individually across four feature configurations (Figure 9), across all 36 pairwise 50/50 geometric means (Figure 10), and through eight-step greedy forward selection on LOH-aware Discovery Composite (Figure 11). Individual accuracy rose cleanly with architectural capacity and flanking context, from in-vitro binding affinity through NetMHCpan 4.2 EL, CapHLA EL, BigMHC EL, MHCPrime, MHCflurry 2.5.45 Flanked, and HLApollo.
 
-Running strict 8-step greedy forward selection on LOH-aware Discovery Composite (every step explicitly labeled in Figure 11) shows that symmetric `50% MHCflurry + 50% MHCPrime` captures virtually the entire two-model open-source gain (`0.2733`, outperforming both `67/33` and `40/60`), while the peak multi-step Discovery Open-Source ensemble adds `BigMHC EL` (`mf_flank:43% + mhcprime:43% + bigmhc_el:14%`, `Composite = 0.2797`). On the All-Predictors track, greedy search peaks at **`mf_flank:50% + mhcprime:33% + hlapollo:17%`** (`Composite = 0.2834`). To maintain strict Discovery discipline with zero post-hoc weight flipping, Section 9 pre-registers symmetric `50/50` (`Open-Source Default`), the exact peak Discovery Greedy Open-Source recipe (`mf_flank:43% + mhcprime:43% + bigmhc_el:14%`), and equal `33/33/33` (`Three-Model Equal`).
-
-
-![Figure 9. Experiment 4A (Discovery): 9-model pMHC factorial using exact Experiment 3 locked exponents (Pepsickle beta=0.15, MHCflurry Processing beta=1.00).](figures/fig09_pmhc_factorial_9models.png)
-
-*Figure 9. Experiment 4A (Discovery): 9-model pMHC factorial using exact Experiment 3 locked exponents (Pepsickle beta=0.15, MHCflurry Processing beta=1.00).*
+Pairwise synergy peaked whenever structurally distinct architectures were paired: combining the flanked convolutional network MHCflurry 2.5.45 with the flank-blind Conformer-Transformer MHCPrime lifted Discovery Composite from 0.221 and 0.199 individually to 0.2733, outperforming asymmetric 67/33 and 40/60 splits. Continuing greedy search strictly within open-source predictors peaked by adding calibrated BigMHC EL (mf_flank:43% + mhcprime:43% + bigmhc_el:14%, Discovery Composite 0.2797), whereas allowing non-commercial HLApollo peaked at mf_flank:50% + mhcprime:33% + hlapollo:17% (Composite 0.2834).
 
 
-![Figure 10. Experiment 4B (Discovery): 9 x 9 pairwise pMHC synergy matrix (50/50 geometric mean of inverse %Rank on LOH-aware Discovery Composite).](figures/fig10_pairwise_synergy_matrix.png)
+![Figure 9 | Nine-model pMHC factorial across zero-RNA, abundance, Pepsickle N+C (beta = 0.15), and MHCflurry Processing (beta = 1.00) on Stage 1 Discovery.](figures/fig09_pmhc_factorial_9models.png)
 
-*Figure 10. Experiment 4B (Discovery): 9 x 9 pairwise pMHC synergy matrix (50/50 geometric mean of inverse %Rank on LOH-aware Discovery Composite).*
-
-
-![Figure 11. Experiment 4C (Discovery): 8-step greedy forward selection trajectory with every added predictor explicitly annotated.](figures/fig11_greedy_selection_trajectory.png)
-
-*Figure 11. Experiment 4C (Discovery): 8-step greedy forward selection trajectory with every added predictor explicitly annotated.*
+**Figure 9 |** Nine-model pMHC factorial across zero-RNA, abundance, Pepsickle N+C (beta = 0.15), and MHCflurry Processing (beta = 1.00) on Stage 1 Discovery.
 
 
-> **Experiment 4 Takeaway & Pre-Registered Ensembles:** Cross-architecture pairing drives the strongest synergy (`MHCflurry 2.5.45 Flanked` CNN + `MHCPrime` Conformer-Transformer). We pre-register four Discovery-locked ensembles for the Section 9 Blind Validation Vault: symmetric `50/50` (`Open-Source Default`), exact Discovery Greedy Open-Source (`mf_flank:43% + mhcprime:43% + bigmhc_el:14%`, `Composite = 0.2797`), equal `33/33/33` (`+ HLApollo`), and `Pan-Mammalian` (`MHCflurry x NetMHCpan EL`, `SimpleTE Joint`).
+![Figure 10 | Nine-by-nine pairwise pMHC synergy matrix (50/50 geometric mean of inverse percentile rank on LOH-aware Discovery Composite).](figures/fig10_pairwise_synergy_matrix.png)
+
+**Figure 10 |** Nine-by-nine pairwise pMHC synergy matrix (50/50 geometric mean of inverse percentile rank on LOH-aware Discovery Composite).
 
 
-## 8. Experiment 5 (Discovery Only): Cysteine Bias Audit and Explicit Cysteine Rescue
+![Figure 11 | Eight-step greedy forward selection trajectory across All-Predictors, Open-Source Only, and Pan-Mammalian tracks on Stage 1 Discovery.](figures/fig11_greedy_selection_trajectory.png)
+
+**Figure 11 |** Eight-step greedy forward selection trajectory across All-Predictors, Open-Source Only, and Pan-Mammalian tracks on Stage 1 Discovery.
 
 
-> **What This Section Tests:** Because Experiment 0 revealed severe Cysteine under-representation in immunopeptidomics MS (`0.08x-0.23x`), we audit whether eluted-ligand models and binding-affinity models inherit Cysteine suppression, and test whether a 10% global BA Soft-OR or targeted Cysteine-only rescue fixes the blind spot without sacrificing proteome precision.
-
-Conditioning strictly on strong in-vitro binders (`NetMHCpan 4.2 BA <= 0.50%`) reveals two crucial facts often missed in epitope pipelines: (1) **`NetMHCpan 4.2 BA` is closer to Cysteine-neutral (`0.74x` top-1% / `0.83x` top-5% on NUT; `1.01x / 1.02x` on validation), whereas `MHCflurry 2.5.45 BA` carries noticeably stronger Cysteine depletion (`0.69x` / `0.69x`)**; and (2) adding a 10% global `MHCflurry BA` Soft-OR to the Open-Source Default **costs `-0.0110` NUT MS Bioworks AUPRC** (`0.2203` -> `0.2093`) while leaving Cysteine suppression completely unfixed (`0.18x` / `0.24x`).
-
-Accordingly, we **drop the counterproductive 10% global BA Soft-OR** from the Open-Source Default and isolate Cysteine protection into a targeted **Explicit Cysteine Rescue** rule applied strictly to Cysteine-containing peptides (`50% Open-Source Core + 50% NetMHCpan 4.2 BA`), which lifts top-5% Cysteine selection from `0.22x` to `0.45x` while preserving NUT MS Bioworks AUPRC (`0.2189`).
+**Summary of Experiment 4.** Cross-architecture complementarity accounts for nearly all ensemble gain. We pre-register four Discovery-locked ensembles for the Section 9 blind vault: symmetric 50/50 (MHCflurry x MHCPrime), Discovery Greedy Open-Source (mf_flank:43% + mhcprime:43% + bigmhc_el:14%), equal 33/33/33 (+HLApollo), and Pan-Mammalian (MHCflurry x NetMHCpan EL with SimpleTE Joint).
 
 
-**Table 8. Experiment 5 (Discovery Only): Cysteine Selection Ratios (Conditioned on NetMHCpan 4.2 BA <= 0.50%) and Global Soft-OR Ablation**
+## 8. Cysteine Representation Audit and Targeted Rescue (Experiment 5)
+
+Because Experiment 0 documented severe mass spectrometry depletion of Cysteine ligands, we audited Cysteine selection ratios among strong in-vitro binders (NetMHCpan 4.2 BA <= 0.50%) across every predictor and rescue strategy (Table 9, Figure 12). Every eluted-ligand predictor inherited severe Cysteine suppression in the top 1% and top 5% (0.03x–0.31x). Notably, NetMHCpan 4.2 BA remained close to unbiased (0.74x top-1% and 0.83x top-5% on NUT; 1.01x and 1.02x on validation), whereas MHCflurry 2.5.45 BA showed noticeably stronger depletion (0.69x / 0.69x).
+
+Crucially, blending a global 10% MHCflurry BA Soft-OR into the Open-Source Default lowered NUT MS Bioworks AUPRC by -0.0110 (0.2203 to 0.2093) while failing to move Cysteine representation (0.18x / 0.24x). Applying targeted Explicit Cysteine Rescue strictly to Cysteine-containing peptides (50% Open-Source Core plus 50% Cysteine-neutral NetMHCpan 4.2 BA) doubled top-5% Cysteine selection on Discovery (0.22x to 0.45x) while holding NUT AUPRC nearly intact (0.2189).
+
+
+**Table 9. Experiment 5 (Discovery Only): Cysteine Selection Ratios (Conditioned on NetMHCpan 4.2 BA <= 0.50%) and Global Soft-OR Ablation**
 
 | Model / Rescue Rule | NUT MS Bioworks | Discovery Comp. | Cys Top-1% | Cys Top-5% |
 | --- | --- | --- | --- | --- |
@@ -352,28 +331,24 @@ Accordingly, we **drop the counterproductive 10% global BA Soft-OR** from the Op
 | Explicit Cysteine Rescue (max NetMHCpan BA on Cys) | 0.2125 | 0.2685 | 0.73x | 0.95x |
 
 
-![Figure 12. Experiment 5 (Discovery): Cysteine representation audit across BA models, eluted-ligand models, global Soft-OR ablations, and Explicit Cysteine Rescue.](figures/fig12_cysteine_safety_audit.png)
+![Figure 12 | Cysteine representation ratios among strong in-vitro binders across binding-affinity models, eluted-ligand models, global Soft-OR ablations, and targeted Cysteine rescue (Stage 1 Discovery).](figures/fig12_cysteine_safety_audit.png)
 
-*Figure 12. Experiment 5 (Discovery): Cysteine representation audit across BA models, eluted-ligand models, global Soft-OR ablations, and Explicit Cysteine Rescue.*
-
-
-> **Experiment 5 Takeaway & Locked Cysteine Policy:** We remove the counterproductive 10% global `MHCflurry BA` Soft-OR (which lost `-0.0110` NUT MS Bioworks AUPRC without rescuing Cysteine) and isolate Cysteine protection into **Explicit Cysteine Rescue (`50/50 NetMHCpan 4.2 BA` strictly on Cysteine peptides)**, preserving NUT precision (`0.2189`) while more than doubling Cysteine top-5% selection (`0.22x` -> `0.45x`).
+**Figure 12 |** Cysteine representation ratios among strong in-vitro binders across binding-affinity models, eluted-ligand models, global Soft-OR ablations, and targeted Cysteine rescue (Stage 1 Discovery).
 
 
-## 9. Final Held-Out Blind Validation Vault (COLO829 & HCC1395 Unlocked Once)
+**Summary of Experiment 5.** We eliminate the counterproductive 10% global BA Soft-OR from our default ensemble and isolate Cysteine protection into a dedicated Explicit Cysteine Rescue rule backed by Cysteine-neutral NetMHCpan 4.2 BA.
 
 
-> **What This Section Tests:** With every formula and weight frozen from Stage 1 Discovery (Sections 4-8), we unlock the held-out COLO829 melanoma and HCC1395 breast cancer Biognosys DIA vault once across all 18 pre-registered baselines and rules spanning whole proteomes, 487 CTAs, 1,362 expressed somatic mutations, and Germline vs. LOH-Aware COLO829 alleles.
+## 9. Held-Out Blind Validation on COLO829 Melanoma and HCC1395 Breast Cancer
 
-Unlocking the held-out COLO829 and HCC1395 Biognosys DIA vault across all 18 pre-registered baselines and Discovery-locked rules validates the Discovery choices zero-shot, with **zero numerical drift** between the Discovery columns in Table 9A and Sections 4 through 8:
+With every transformation, weight, and rescue rule locked on NUT carcinoma Discovery, we unlocked the held-out COLO829 and HCC1395 Biognosys DIA vault once across eighteen pre-registered baselines and ensembles spanning whole proteomes, 487 cancer-testis antigens, and 1,362 expressed somatic mutations (Tables 10 and 11, Figures 13 and 14).
 
-- **Open-Source Default (`MHCflurry 50% x MHCPrime 50% x Pepsickle`, no global BA dilution):** Reaches **`0.254`** LOH-aware full-proteome AUPRC (`@0.25% = 0.097`, `P@500 = 69.7%`, COLO829 `P@500 = 72.2%`), **`0.313`** CTAs, and **`0.658`** somatic mutations (`7/9/9` Top-5/10/20 recovery), outperforming `OpenVax v1` (`0.066`, `P@500 = 14.9%`) by **3.8x** in full-proteome AUPRC and **4.7x** in Top-500 precision.
-- **Discovery Greedy Open-Source (`mf_flank:43% + mhcprime:43% + bigmhc_el:14% + Pepsickle`, Best 100% Open-Source Ensemble):** Adding `14% BigMHC EL` (with reference-proteome `%Rank` calibration, selected strictly by Discovery Greedy search) delivers a major zero-shot jump across every held-out validation tier: **`0.281`** full-proteome AUPRC (`+0.027` over 2-model 50/50, `@0.25% = 0.112`, `P@500 = 73.5%`), **`0.322`** CTAs, and **`0.661`** somatic mutations (`7/9/9` Top-5/10/20), closing most of the gap to non-commercial `HLApollo` while actually beating it on somatic neoantigens (`0.661` vs. `0.650`).
-- **Processing Double-Counting Confirmed Zero-Shot:** On held-out validation, `50/50 + Pepsickle` (`0.254` full, `0.313` CTAs, `0.658` somatic) decisively outperforms `50/50 + MHCflurry Processing` (`0.242` full, `0.288` CTAs, `0.583` somatic), proving without validation peeking that re-adding MHCflurry's own processing convnet overfits Discovery while orthogonal proteasomal cleavage (`Pepsickle`) generalizes.
-- **Three-Model Equal (`MHCflurry x MHCPrime x HLApollo x Pepsickle`):** Leads across whole proteomes (**`0.297`**, `@0.25% = 0.121`, **`P@500 = 75.5%`**), CTAs (**`0.328`**), and somatic mutations (**`0.650`**, `7/8/9`).
-- **Explicit Cysteine Rescue (`50/50 NetMHCpan 4.2 BA` on Cys peptides):** Lifts top-5% Cysteine selection from `0.20x` to **`0.71x`** while maintaining `0.251` full-proteome AUPRC (`P@500 = 69.8%`) and `0.308` CTAs, making it the recommended rule whenever vaccine design must preserve Cysteine neoantigens.
+Every Discovery choice generalized cleanly zero-shot. Our lightweight Open-Source 2-Model Default (50% MHCflurry x 50% MHCPrime x Pepsickle) reached 0.254 full-proteome AUPRC (69.7% top-500 precision), 0.313 on cancer-testis antigens, and 0.658 on somatic mutations (7/9/9 top-5/10/20 recall), outperforming legacy OpenVax v1 (0.066 full, 14.9% P@500) by 3.8-fold in AUPRC and 4.7-fold in top-500 precision. Crucially, the Discovery Greedy Open-Source 3-Model ensemble adding 14% calibrated BigMHC EL delivered a broad zero-shot gain across every held-out tier, reaching 0.281 full-proteome AUPRC (P@500 = 73.5%), 0.322 on cancer-testis antigens, and 0.661 on somatic mutations (7/9/9), closing most of the gap to non-commercial HLApollo (Three-Model Equal: 0.297 full, 75.5% P@500, 0.328 CTAs) while outperforming it on somatic neoantigens (0.661 vs. 0.650).
 
-**Table 9A. Final Held-Out Blind Validation Vault Scoreboard (LOH-Aware COLO829 Active 3 Alleles + HCC1395; Matching Unified Discovery Columns)**
+Two additional blind comparisons validated our Discovery controls directly. First, symmetric 50/50 plus orthogonal Pepsickle outperformed 50/50 plus MHCflurry Processing on every validation tier (0.254 vs. 0.242 full, 0.313 vs. 0.288 CTAs, and 0.658 vs. 0.583 somatic), confirming that re-adding MHCflurry's own processing convnet overfits Discovery. Second, Explicit Cysteine Rescue (50/50 NetMHCpan 4.2 BA strictly on Cysteine peptides) lifted top-5% Cysteine selection more than threefold (0.20x to 0.71x) while maintaining 0.251 full-proteome AUPRC and 69.8% P@500. Across all strong rules, functional LOH masking on COLO829 alone added +0.063 to +0.081 AUPRC and +15.8% to +20.4% P@500 at an unchanged 1.95-million-peptide denominator (Table 11).
+
+
+**Table 10. Held-Out Blind Validation Vault Scoreboard (LOH-Aware COLO829 Active 3 Alleles and HCC1395, With Matching Discovery Columns)**
 
 | Pre-Registered Rule | NUT MS Bioworks / Comp. | Blind Full (@0.25%) | P@500 | CTAs | Somatic (T5/10/20) | Cys 1% / 5% |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -397,7 +372,7 @@ Unlocking the held-out COLO829 and HCC1395 Biognosys DIA vault across all 18 pre
 | Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint) | 0.157 / 0.183 | 0.258 (0.099) | 68.6% | 0.281 | 0.532 (6/7/8) | 0.08 / 0.14x |
 
 
-**Table 9B. Impact of Functional HLA LOH Masking on COLO829 (Germline 5 Alleles -> Active 3 Alleles, Identical 1.95M Peptide Denominator)**
+**Table 11. Impact of Functional HLA LOH Masking on COLO829 (Germline 5 Alleles to Active 3 Alleles, Identical 1.95M Denominator)**
 
 | Rule | COLO829 Raw AUPRC | COLO829 @0.25% | COLO829 P@500 | COLO829 CTAs | 2-Line Somatic |
 | --- | --- | --- | --- | --- | --- |
@@ -410,50 +385,45 @@ Unlocking the held-out COLO829 and HCC1395 Biognosys DIA vault across all 18 pre
 | Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint) | 0.237 -> 0.318 (+0.081) | 0.072 -> 0.114 | 61.8% -> 78.8% | 0.355 -> 0.408 | 0.376 -> 0.532 |
 
 
-![Figure 13. Section 9 Held-Out Blind Validation Vault on COLO829 & HCC1395 whole proteomes and 487 CTAs (bars = LOH-aware; red diamonds = germline pre-LOH full-proteome AUPRC).](figures/fig13_blind_validation_full_and_ctas.png)
+![Figure 13 | Held-out blind validation on COLO829 and HCC1395 whole proteomes and 487 cancer-testis antigens (bars denote LOH-aware performance; red diamonds denote germline pre-LOH full-proteome AUPRC).](figures/fig13_blind_validation_full_and_ctas.png)
 
-*Figure 13. Section 9 Held-Out Blind Validation Vault on COLO829 & HCC1395 whole proteomes and 487 CTAs (bars = LOH-aware; red diamonds = germline pre-LOH full-proteome AUPRC).*
-
-
-![Figure 14. Section 9 Held-Out Blind Validation Vault on all 1,362 expressed somatic mutations (COLO829 re-aggregated strictly on active 3 alleles).](figures/fig14_blind_validation_somatic.png)
-
-*Figure 14. Section 9 Held-Out Blind Validation Vault on all 1,362 expressed somatic mutations (COLO829 re-aggregated strictly on active 3 alleles).*
+**Figure 13 |** Held-out blind validation on COLO829 and HCC1395 whole proteomes and 487 cancer-testis antigens (bars denote LOH-aware performance; red diamonds denote germline pre-LOH full-proteome AUPRC).
 
 
-> **Section 9 Held-Out Validation Verdict:** Every Discovery decision generalizes zero-shot to unseen COLO829 and HCC1395 immunopeptidomes: (1) LOH masking delivers `+0.064` to `+0.081` COLO829 AUPRC; (2) `Open-Source 3-Model (43/43/14 + BigMHC EL + Pepsickle)` achieves **`0.281`** full-proteome AUPRC (`P@500 = 73.5%`), **`0.322`** CTAs, and **`0.661`** somatic (`7/9/9`), beating `OpenVax v1` by `4.3x` in AUPRC and `4.9x` in `P@500`; (3) `50/50 + Pepsickle` beats `50/50 + MHCflurry Processing` zero-shot (confirming processing double-counting); (4) `Three-Model Equal (+ HLApollo)` leads overall (`0.297`, `P@500 = 75.5%`); and (5) `Explicit Cysteine Rescue` triples Cysteine top-5% representation (`0.20x` -> `0.71x`) at virtually zero AUPRC cost.
+![Figure 14 | Held-out blind validation across all 1,362 expressed somatic mutations in COLO829 (active 3 alleles) and HCC1395, annotated with mutation-level AUPRC and top-5/10/20 epitope recovery.](figures/fig14_blind_validation_somatic.png)
+
+**Figure 14 |** Held-out blind validation across all 1,362 expressed somatic mutations in COLO829 (active 3 alleles) and HCC1395, annotated with mutation-level AUPRC and top-5/10/20 epitope recovery.
 
 
-## 10. Post-Vault Exploratory Analysis: Mechanistic Antigen Processing Dogma vs. MS-Trained Models (Apples-to-Apples)
+**Summary of Blind Validation.** Every Discovery rule holds zero-shot on unseen melanoma and breast cancer immunopeptidomes. Open-Source 3-Model (43/43/14 + BigMHC EL) leads all fully open-source methods (0.281 full, 0.661 somatic), Three-Model Equal (+HLApollo) leads overall whole-proteome accuracy (0.297), and Explicit Cysteine Rescue restores Cysteine selection to 0.71x at minimal precision cost.
 
 
-> **What This Section Tests:** After closing the pre-registered Section 9 Vault, we ask a deeper scientific question: if we assemble the textbook antigen presentation pathway step-by-step (mRNA -> RiboNN + Bekker-Jensen protein abundance -> proteasome/TAP/ERAP processing -> 3-BA equilibrium partitioning + NetMHCstabpan kinetic stability), how close does it get to monolithic MS-trained predictors given the exact same extra features?
+## 10. Mechanistic Processing Dogma Versus MS-Trained Predictors
 
-**Protocol Note:** Section 10 is explicitly an exploratory post-vault mechanistic dissection (not part of the pre-registered Section 9 Vault). To eliminate the apples-to-oranges confounding present in earlier comparisons, every standalone MS-trained predictor (`NetMHCpan 4.2 EL`, `MHCPrime`, `MHCflurry 2.5.45 Flanked`, `HLApollo`) is evaluated **both bare (`x RiboNN`) and with the exact same `+ Bekker-Jensen (w = 0.25) + HLA-A/B-gated NetMHCstabpan t1/2` bundle** given to Mechanistic Chains 0, 1, and 2.
+After sealing the pre-registered Section 9 evaluation, we conducted an exploratory mechanistic dissection asking how closely a bottom-up biochemical cascade (mRNA to RiboNN plus Bekker-Jensen protein abundance, proteasome/TAP/ERAP processing, and three-predictor in-vitro binding affinity equilibrium partitioning with NetMHCstabpan half-life) approaches end-to-end MS-trained models. To avoid apples-to-oranges confounding, every standalone MS-trained predictor was evaluated both bare (multiplied by RiboNN) and with the identical Bekker-Jensen (w = 0.25) and HLA-A/B-gated NetMHCstabpan half-life bundle provided to Chains 0, 1, and 2 (Table 12, Figure 15).
 
-**Four Clear Mechanistic Takeaways (Corrected and Strictly Apples-to-Apples):**
+Four mechanistic findings emerge clearly. First, pure zero-MS biochemical Chain 0 achieved 0.044 on NUT MS Bioworks and 0.136 on validation (unbiased Cysteine 1.15x), while substituting flanked MHCflurry Processing into Chain 2 (with zero MS eluted-ligand pMHC training) matched standalone MHCflurry Flanked on COLO829/HCC1395 validation (Chain 2 Bare 0.200, P@500 = 71.6% vs. MHCflurry Bare 0.196, P@500 = 58.8%) while preserving 0.65x Cysteine representation. Yet apples-to-apples on cleaner NUT Astral immunopeptidomes, deep eluted-ligand models still led Chain 2 roughly twofold (MHCflurry 0.162, MHCPrime 0.151, HLApollo 0.185 vs. Chain 2 0.087), isolating non-additive binding-groove epistasis beyond three-predictor affinity.
 
-- **1. Flanked processing + 3-BA equilibrium partitioning matches standalone MHCflurry on validation while still trailing modern EL models by ~2x on Astral Discovery:** On NUT MS Bioworks, 100% zero-MS biochemical `Chain 0` achieves `0.044` (`0.136` raw / `0.045` `@0.25%` on validation, Cysteine `1.15x`), Epitope-Proteasome `Chain 1` reaches `0.047`, and swapping in `MHCflurry 15-aa Processing` (`Chain 2`, zero MS-EL pMHC!) doubles NUT MS Bioworks to `0.087` while reaching `0.195` (`P@500 = 70.1%`) on validation (`Chain 2 Bare`: `0.200`, `P@500 = 71.6%`, matching standalone `MHCflurry Flanked Bare` `0.196`, `P@500 = 58.8%` with near-unbiased Cysteine `0.65x`). Yet apples-to-apples on cleaner NUT Astral immunopeptidomes, standalone `MHCflurry Flanked + Bekker-Jensen + HLA-A/B t1/2` (`0.162`), `MHCPrime` (`0.151`), and `HLApollo` (`0.185`) still lead `Chain 2` (`0.087`) by ~2x, isolating non-additive groove epistasis beyond 3-BA equilibrium binding.
-- **2. Why total ER sum `Z_tot` crashes NUT while inflating COLO829 P@500:** Dividing by the unnormalized sum of Tier-B competitors (`Z_tot`) heavily penalizes whichever allele has the largest Tier-B candidate pool. In COLO829, `HLA-A*01:01` has a smaller `Z_tot` than `HLA-B*40:02` and `HLA-C*03:04`, so `Z_tot` packs the top-500 with high-precision `HLA-A*01:01` hits (`P@500 = 70.8%`). On NUT, however, `HLA-A*02:01` dominates the Tier-B pool, so `Z_tot` penalizes `HLA-A*02:01` hardest and **crashes NUT MS Bioworks from `0.087` to `0.047`**! Per-allele mean normalization (`Z_mean`) avoids this failure cleanly.
-- **3. Bekker-Jensen Protein-Abundance Prior Helps Whole Proteomes, Whereas `NetMHCstabpan t1/2` Degrades LOH-Aware Ensembles Across Every Tier:** Relative to the Frozen Open-Source Default (`SimpleTE`: `0.254` full, `P@500 = 69.7%`, CTAs `0.313`, somatic `0.659`), adding `RiboNN + Bekker-Jensen (w=0.25)` lifts whole-proteome `P@500` (`71.8%`) and CTAs (`0.321`) while nudging full-proteome AUPRC up (`0.255`) with a modest somatic dip (`0.629`, reflecting wild-type baseline protein abundance vs. mutant `alt_tpm`). By contrast, further adding `HLA-A/B-gated t1/2` **lowers every metric** on LOH-aware ensembles (Open-Source Default: NUT `0.222` -> `0.215`, Validation `0.255` -> `0.248`, CTAs `0.321` -> `0.281`, somatic `0.629` -> `0.605`; Three-Model Equal: Validation `0.298` -> `0.275`, CTAs `0.319` -> `0.292`, somatic `0.648` -> `0.587`).
-- **4. Per-Allele Stability Heterogeneity Beyond HLA-C:** Figure 16 audits `NetMHCstabpan 1.0` across all active alleles. While gating out untrained `HLA-C` removes uniform degradation on validation, `NetMHCstabpan` also degrades specific active `HLA-B` alleles on NUT Discovery (notably `HLA-B*18:01` `-0.012`), which is why kinetic stability should remain an opt-in exploratory feature rather than part of the universal default recipe.
+Second, normalizing ER competition by total competitor sum (Z_tot) severely penalized whichever allele had the largest Tier-B pool: on NUT, HLA-A*02:01 dominated the pool and Z_tot collapsed NUT MS Bioworks from 0.087 to 0.047, whereas per-allele mean normalization (Z_mean) remained stable across genotypes. Third, adding the Bekker-Jensen protein-abundance prior (w = 0.25) modestly raised whole-proteome top-500 precision (Open-Source Default 69.7% to 71.8%) and cancer-testis antigens (0.313 to 0.321), with a slight dip on somatic variants (0.659 to 0.629) where wild-type baseline protein turnover can diverge from mutant allele expression. Fourth, adding even HLA-A/B-gated NetMHCstabpan 1.0 half-life degraded LOH-aware ensembles across every tier (Open-Source Default validation 0.255 to 0.248, CTAs 0.321 to 0.281; Three-Model Equal validation 0.298 to 0.275), driven by both untrained HLA-C alleles and negative deltas on active HLA-B alleles such as HLA-B*18:01 (-0.012; Figure 16).
 
-**Table 10. Post-Vault Apples-to-Apples Mechanistic Dogma vs. Standalone MS-Trained Models and Ensembles (All LOH-Aware)**
+
+**Table 12. Apples-to-Apples Comparison of Mechanistic Antigen Processing Chains Against Standalone MS-Trained Models and Ensembles**
 
 | Model / Mechanistic Chain | NUT MS Bioworks | Blind (@0.25%) | P@500 | CTAs | Somatic | PRM rho | Cys 5% |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Chain 0 (0% MS Biochemical): RiboNN + Bekker-Jensen -> 20S+TAP+ERAP -> 3-BA Z_mean + HLA-A/B t1/2 | 0.044 | 0.136 (0.045) | 56.3% | 0.193 | 0.369 | +0.48 | 1.15x |
-| Chain 1 (Epitope Proteasome): RiboNN + Bekker-Jensen -> Pepsickle + NetCleave + TAP + ERAP -> 3-BA Z_mean + HLA-A/B t1/2 | 0.047 | 0.154 (0.052) | 59.9% | 0.174 | 0.289 | +0.50 | 0.96x |
-| Chain 2 (Flanked Proc, Zero MS-EL pMHC): RiboNN + Bekker-Jensen -> MHCflurry Processing -> 3-BA Z_mean + HLA-A/B t1/2 | 0.087 | 0.195 (0.072) | 70.1% | 0.238 | 0.510 | +0.47 | 0.65x |
-| Chain 2 (Z_tot Full ER Sum): RiboNN + Bekker-Jensen -> MHCflurry Processing -> 3-BA Z_tot + HLA-A/B t1/2 | 0.047 | 0.178 (0.066) | 70.8% | 0.193 | 0.451 | +0.47 | 0.69x |
+| Chain 0 (0% MS Biochemical): RiboNN + Bekker-Jensen -> 20S+TAP+ERAP -> 3-BA Z_mean + HLA-A/B half-life | 0.044 | 0.136 (0.045) | 56.3% | 0.193 | 0.369 | +0.48 | 1.15x |
+| Chain 1 (Epitope Proteasome): RiboNN + Bekker-Jensen -> Pepsickle + NetCleave + TAP + ERAP -> 3-BA Z_mean + HLA-A/B half-life | 0.047 | 0.154 (0.052) | 59.9% | 0.174 | 0.289 | +0.50 | 0.96x |
+| Chain 2 (Flanked Proc, Zero MS-EL pMHC): RiboNN + Bekker-Jensen -> MHCflurry Processing -> 3-BA Z_mean + HLA-A/B half-life | 0.087 | 0.195 (0.072) | 70.1% | 0.238 | 0.510 | +0.47 | 0.65x |
+| Chain 2 (Z_tot Full ER Sum): RiboNN + Bekker-Jensen -> MHCflurry Processing -> 3-BA Z_tot + HLA-A/B half-life | 0.047 | 0.178 (0.066) | 70.8% | 0.193 | 0.451 | +0.47 | 0.69x |
 | Chain 2 (Bare: RiboNN Only, No Bekker-Jensen, No t1/2) | 0.078 | 0.200 (0.074) | 71.6% | 0.272 | 0.534 | +0.45 | 0.58x |
 | NetMHCpan 4.2 EL x RiboNN (Bare) | 0.090 | 0.193 (0.066) | 60.7% | 0.214 | 0.320 | +0.36 | 0.10x |
-| NetMHCpan 4.2 EL x RiboNN + Bekker-Jensen + HLA-A/B t1/2 (Apples-to-Apples) | 0.092 | 0.187 (0.063) | 56.8% | 0.188 | 0.388 | +0.39 | 0.12x |
+| NetMHCpan 4.2 EL x RiboNN + Bekker-Jensen + HLA-A/B half-life (Apples-to-Apples) | 0.092 | 0.187 (0.063) | 56.8% | 0.188 | 0.388 | +0.39 | 0.12x |
 | MHCPrime x RiboNN (Bare) | 0.144 | 0.175 (0.057) | 50.1% | 0.207 | 0.505 | +0.51 | 0.19x |
-| MHCPrime x RiboNN + Bekker-Jensen + HLA-A/B t1/2 (Apples-to-Apples) | 0.151 | 0.185 (0.062) | 56.4% | 0.258 | 0.558 | +0.48 | 0.21x |
+| MHCPrime x RiboNN + Bekker-Jensen + HLA-A/B half-life (Apples-to-Apples) | 0.151 | 0.185 (0.062) | 56.4% | 0.258 | 0.558 | +0.48 | 0.21x |
 | MHCflurry 2.5.45 Flanked x RiboNN (Bare) | 0.157 | 0.196 (0.068) | 58.8% | 0.266 | 0.534 | +0.40 | 0.33x |
-| MHCflurry 2.5.45 Flanked x RiboNN + Bekker-Jensen + HLA-A/B t1/2 (Apples-to-Apples) | 0.162 | 0.195 (0.068) | 61.9% | 0.231 | 0.534 | +0.40 | 0.37x |
+| MHCflurry 2.5.45 Flanked x RiboNN + Bekker-Jensen + HLA-A/B half-life (Apples-to-Apples) | 0.162 | 0.195 (0.068) | 61.9% | 0.231 | 0.534 | +0.40 | 0.37x |
 | HLApollo (10-aa Flanks) x RiboNN (Bare) | 0.180 | 0.268 (0.102) | 67.9% | 0.261 | 0.374 | +0.34 | 0.23x |
-| HLApollo (10-aa Flanks) x RiboNN + Bekker-Jensen + HLA-A/B t1/2 (Apples-to-Apples) | 0.185 | 0.251 (0.094) | 68.7% | 0.234 | 0.353 | +0.34 | 0.27x |
+| HLApollo (10-aa Flanks) x RiboNN + Bekker-Jensen + HLA-A/B half-life (Apples-to-Apples) | 0.185 | 0.251 (0.094) | 68.7% | 0.234 | 0.353 | +0.34 | 0.27x |
 | Open-Source Default (SimpleTE, Frozen Baseline) | 0.220 | 0.254 (0.097) | 69.7% | 0.313 | 0.659 | +0.48 | 0.20x |
 | Open-Source Default + RiboNN + Bekker-Jensen (w=0.25) | 0.222 | 0.255 (0.097) | 71.8% | 0.321 | 0.629 | +0.49 | 0.21x |
 | Open-Source Default + RiboNN + Bekker-Jensen + HLA-A/B t1/2 | 0.215 | 0.248 (0.094) | 71.6% | 0.281 | 0.605 | +0.47 | 0.24x |
@@ -462,54 +432,51 @@ Unlocking the held-out COLO829 and HCC1395 Biognosys DIA vault across all 18 pre
 | Three-Model Equal + RiboNN + Bekker-Jensen + HLA-A/B t1/2 | 0.229 | 0.275 (0.109) | 74.8% | 0.292 | 0.587 | +0.47 | 0.24x |
 
 
-![Figure 15. Section 10 strictly apples-to-apples comparison across NUT MS Bioworks, Blind Raw AUPRC, and Blind @0.25% Prevalence-Matched AUPRC.](figures/fig15_mechanistic_apples_to_apples.png)
+![Figure 15 | Apples-to-apples comparison of biochemical processing chains versus standalone MS-trained predictors and ensembles across NUT MS Bioworks, blind raw AUPRC, and blind @0.25% prevalence-matched AUPRC.](figures/fig15_mechanistic_apples_to_apples.png)
 
-*Figure 15. Section 10 strictly apples-to-apples comparison across NUT MS Bioworks, Blind Raw AUPRC, and Blind @0.25% Prevalence-Matched AUPRC.*
-
-
-![Figure 16. Per-allele NetMHCstabpan 1.0 half-life saturation AUPRC delta across all active HLA alleles in NUT Discovery and Blind Validation.](figures/fig16_per_allele_stability_29active.png)
-
-*Figure 16. Per-allele NetMHCstabpan 1.0 half-life saturation AUPRC delta across all active HLA alleles in NUT Discovery and Blind Validation.*
+**Figure 15 |** Apples-to-apples comparison of biochemical processing chains versus standalone MS-trained predictors and ensembles across NUT MS Bioworks, blind raw AUPRC, and blind @0.25% prevalence-matched AUPRC.
 
 
-> **Section 10 Mechanistic Verdict:** Biochemical dogma (`Chain 2`: flanked processing + 3-BA `Z_mean` equilibrium) matches standalone `MHCflurry Flanked` on COLO829/HCC1395 (`0.200` vs. `0.196`, with near-unbiased Cysteine `0.65x`), yet modern deep eluted-ligand models still lead ~2x on cleaner NUT Astral immunopeptidomes due to cross-position groove epistasis. Adding `Bekker-Jensen (w=0.25)` modestly lifts whole-proteome `P@500` and CTAs, whereas `NetMHCstabpan t1/2` degrades LOH-aware ensembles across every tier and should stay opt-in.
+![Figure 16 | Within-allele AUPRC change from adding same-allele NetMHCstabpan 1.0 half-life saturation across all active HLA alleles in Discovery and Validation.](figures/fig16_per_allele_stability_29active.png)
+
+**Figure 16 |** Within-allele AUPRC change from adding same-allele NetMHCstabpan 1.0 half-life saturation across all active HLA alleles in Discovery and Validation.
 
 
-## 11. Synthesis, Recommended Production Recipes, and Conclusion
+**Summary of Mechanistic Dissection.** Flanked processing plus three-predictor affinity equilibrium narrows half the gap between biochemical dogma and deep eluted-ligand models while retaining unbiased Cysteine representation, but deep groove epistasis still drives a 2-fold lead on Astral immunopeptidomes. Bekker-Jensen protein abundance is a useful optional whole-proteome prior, whereas NetMHCstabpan 1.0 half-life degrades LOH-aware ensembles and should stay opt-in.
 
 
-### 11.1 What We Demonstrated: Experiment-by-Experiment Summary
+## 11. Discussion, Synthesis of Evidence, and Production Recommendations
 
-Table 11 closes the loop against the Section 1 Paper Roadmap, linking every experimental step from Experiment 0 through Section 10 to its locked empirical decision, held-out validation proof, and concrete role in production pipelines.
+Returning to the roadmap laid out in Section 1, Table 13 connects each experimental stage to the rule it locked and its quantitative verification on the held-out validation vault. Ordered by practical impact, the largest gains in MHC Class I epitope prioritization do not come from intricate post-processing heuristics, but from getting four fundamentals right: removing functionally silenced HLA alleles, uncompressing neural percentile ranks with concave logarithmic abundance, multiplying complementary model architectures, and rescuing Cysteine peptides selectively with an in-vitro affinity predictor.
 
 
-**Table 11. End-to-End Synthesis: What Each Experiment Tested, Locked, and Proved on Held-Out Validation**
+**Table 13. End-to-End Synthesis Linking Every Experimental Stage to Its Locked Production Rule and Blind Validation Proof**
 
-| Experiment | Design Dimension | Locked Production Rule | Held-Out Empirical Proof |
+| Experiment | Dimension | Locked Production Rule | Held-Out Validation Proof |
 | --- | --- | --- | --- |
-| Exp 0 (Sec. 3) | Functional HLA LOH & CRO QC | Mask alleles with <8% best A/B & <=32% locus recovery; run tryptic QC; report @0.25% AUPRC. | COLO829 Open-Source AUPRC 0.221 -> 0.285; P@500 56.2% -> 72.2%. |
-| Exp 1 (Sec. 4) | Uncompression & Algebra | Use 1/(%Rank+0.01), HLA-C 0.50, geometric mean, and concave log2(1 + Abundance). | Solo MHCflurry jumps 0.051 -> 0.197 blind AUPRC (P@500 10.1% -> 59.0%). |
-| Exp 2 (Sec. 5) | RNA & Translation Efficiency | Use paralog-summed Peptide TPM x exp(0.5 * SimpleTE v3) (alt_tpm for somatic). | 2x-4x AUPRC over zero-RNA; zero-GPU SimpleTE v3 matches neural RiboNN to 3 decimals. |
-| Exp 3 (Sec. 6) | Antigen Processing | Add Pepsickle N+C (beta=0.15) to flanked ensembles; MHCflurry Proc only for flank-blind models. | 50/50 + Pepsickle beats 50/50 + MHCflurry Proc zero-shot (0.254 vs. 0.242; som 0.658 vs. 0.583). |
-| Exp 4 (Sec. 7) | Multi-Model Ensembling | Multiply complementary architectures: 50/50, 43/43/14 (+BigMHC EL), or 33/33/33 (+HLApollo). | Open-Source 3-Model hits 0.281 full / 0.661 somatic; 3-Model Equal hits 0.297 full. |
-| Exp 5 (Sec. 8) | Cysteine Bias & Rescue | Drop global 10% BA Soft-OR; apply 50/50 NetMHCpan 4.2 BA strictly on Cysteine peptides. | Recovers +0.011 NUT AUPRC vs. global BA; triples blind Cys@5% (0.20x -> 0.71x) at 0.251 AUPRC. |
-| Sec. 10 | Mechanistic Audit | Keep NetMHCstabpan t1/2 out of defaults; Bekker-Jensen (w=0.25) optional for whole proteomes. | Bekker-Jensen lifts P@500 (69.7% -> 71.8%); t1/2 drops every LOH-aware ensemble tier. |
+| Exp 0 (Sec. 3) | HLA LOH and CRO QC | Mask alleles with <8% best A/B and <=32% locus recovery; run tryptic QC; report @0.25% AUPRC | COLO829 AUPRC 0.221 -> 0.285; P@500 56.2% -> 72.2% |
+| Exp 1 (Sec. 4) | Score Algebra | Use 1/(%Rank + 0.01), HLA-C 0.50, geometric mean, and concave log2(1 + Abundance) | Solo MHCflurry jumps 0.051 -> 0.197 blind AUPRC (P@500 10.1% -> 59.0%) |
+| Exp 2 (Sec. 5) | RNA and Translation | Use paralog-summed Peptide TPM x exp(0.5 x SimpleTE v3) (alt_tpm for somatic variants) | 2x–4x AUPRC over zero RNA; zero-GPU SimpleTE v3 matches neural RiboNN to 3 decimals |
+| Exp 3 (Sec. 6) | Antigen Processing | Add Pepsickle N+C (beta = 0.15) to flanked ensembles; MHCflurry Proc only for flank-blind | Pepsickle beats MHCflurry Proc zero-shot (0.254 vs. 0.242; somatic 0.658 vs. 0.583) |
+| Exp 4 (Sec. 7) | pMHC Ensembling | Multiply distinct architectures: 50/50, 43/43/14 (+BigMHC EL), or 33/33/33 (+HLApollo) | Open-Source 3-Model hits 0.281 full / 0.661 somatic; 3-Model Equal hits 0.297 |
+| Exp 5 (Sec. 8) | Cysteine Safety | Drop 10% global BA Soft-OR; apply 50/50 NetMHCpan 4.2 BA strictly on Cysteine peptides | Recovers +0.011 NUT AUPRC vs. global BA; triples blind Cys@5% (0.20x -> 0.71x) |
+| Section 10 | Mechanistic Audit | Keep NetMHCstabpan half-life out of defaults; Bekker-Jensen (w = 0.25) optional for proteomes | Bekker-Jensen lifts P@500 (69.7% -> 71.8%); half-life lowers every LOH-aware tier |
 
 
-### 11.2 Recommended Production Recipes and Proteome Report CLI
+### 11.1 Recommended Scoring Formulas and Automated Proteome QC
 
-Every locked decision in Table 11 translates directly into compact scoring recipes compatible with `topiary 6.50+`, `orfdata 0.85+`, and `tsamerge 0.7.10`, paired with `tsamerge proteome-report` to automatically audit HLA LOH, tryptic carryover, prevalence-matched accuracy, and Cysteine bias on any proteome-wide prediction Parquet table.
+The five recipes below implement every locked finding directly in topiary 6.50+, orfdata 0.85+, and tsamerge 0.7.11. Before scoring, teams should run the automated tsamerge proteome-report command on any proteome-wide prediction Parquet archive to emit the functional HLA LOH audit, tryptic carryover check, prevalence-matched benchmark, Cysteine chemistry audit, multi-page PDF, and individual 300-DPI PNG figures.
 
 
 ```python
 # Recommended Topiary DSL Recipes (v2: LOH-Aware, Zero Global BA Dilution)
-# Step 0: Run `tsamerge proteome-report` or HLA expression/LOH QC to exclude functionally lost alleles!
+# Step 0: Run `tsamerge proteome-report` or HLA expression QC to exclude functionally lost alleles.
 
-# Shared Concave Protein Abundance & HLA-C Locus Weight
+# Shared Concave Protein Abundance and HLA-C Locus Weight
 locus_w   = 0.50 if allele.startswith("HLA-C") else 1.00
 abundance = log2(1.0 + peptide_tpm * exp(0.5 * simple_te_human))  # use alt_tpm for somatic mutations
 
-# 1. Open-Source 2-Model Default (Apache 2.0 / MIT; Lightweight General-Purpose Baseline)
+# 1. Open-Source 2-Model Default (Apache 2.0 / MIT; lightweight general baseline)
 open_source_core = (
     locus_w
     * sqrt((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (mhcprime_pr + 0.01)))
@@ -517,7 +484,7 @@ open_source_core = (
 )
 open_source_default = open_source_core * abundance
 
-# 2. Open-Source 3-Model (+BigMHC EL; Highest 100% Apache 2.0 / MIT Accuracy, Beats HLApollo on Somatic!)
+# 2. Open-Source 3-Model (+BigMHC EL; top 100% Apache 2.0 / MIT accuracy, leads somatic neoantigens)
 open_source_3model = (
     locus_w
     * ((1.0 / (mhcflurry_pres_pr + 0.01)) ** 0.43)
@@ -527,13 +494,13 @@ open_source_3model = (
     * abundance
 )
 
-# 3. Explicit Cysteine Rescue (Recommended for Neoantigen / CTA Vaccine Design; 0.71x Cys top-5%)
-ba_nmp = locus_w * (1.0 / (netmhcpan_ba_pr + 0.01))  # NetMHCpan 4.2 BA (Cysteine-neutral; NOT MHCflurry BA!)
+# 3. Explicit Cysteine Rescue (recommended for vaccine design; restores Cysteine selection to 0.71x)
+ba_nmp = locus_w * (1.0 / (netmhcpan_ba_pr + 0.01))  # Cysteine-neutral NetMHCpan 4.2 BA (not MHCflurry BA)
 explicit_cys_rescue = (
     (0.50 * open_source_core + 0.50 * ba_nmp) if ("C" in peptide) else open_source_core
 ) * abundance
 
-# 4. Three-Model Equal (+ Non-Commercial HLApollo; Highest Overall MS Accuracy)
+# 4. Three-Model Equal (+ non-commercial HLApollo; highest overall whole-proteome accuracy)
 three_model_equal = (
     locus_w
     * ((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (mhcprime_pr + 0.01)) * (1.0 / (hlapollo_pr + 0.01))) ** (1/3)
@@ -541,7 +508,7 @@ three_model_equal = (
     * abundance
 )
 
-# 5. Pan-Mammalian (Mouse / Dog / Non-Human Primate; SimpleTE Joint Human+Mouse)
+# 5. Pan-Mammalian (mouse, dog, non-human primate; SimpleTE Joint human+mouse model)
 pan_mammalian = (
     locus_w
     * sqrt((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (netmhcpan_el_pr + 0.01)))
@@ -551,7 +518,7 @@ pan_mammalian = (
 ```
 
 
-### 11.3 Conclusion
+### 11.2 Conclusion
 
-Across 11,107,011 Ensembl Release 115 peptides, six cancer cell lines, and three independent DIA workflows, four principles explain virtually all reproducible gain in MHC Class I epitope prioritization: (1) audit and mask functionally lost HLA alleles early before ranking, (2) uncompress neural percentile ranks via `1 / (%Rank + 0.01)` with `HLA-C = 0.50` and pair them with concave `log2(1 + Peptide TPM * exp(0.5 * SimpleTE v3))` abundance, (3) multiply structurally complementary architectures (`MHCflurry 2.5.45 Flanked x MHCPrime x Pepsickle`, adding `14% BigMHC EL` for the top 100% open-source rule or `HLApollo` where non-commercial licensing permits), and (4) protect Cysteine epitopes via targeted `50/50 NetMHCpan 4.2 BA` rescue strictly on Cysteine peptides rather than global binding-affinity dilution.
+Across 11,107,011 Ensembl Release 115 peptides, six cancer cell lines, and three independent DIA mass spectrometry workflows, accurate MHC Class I epitope prioritization rests on four reproducible pillars: early detection and masking of functionally lost HLA alleles, inverse-rank uncompression paired with concave logarithmic peptide abundance, multiplicative ensembling across complementary neural architectures (MHCflurry 2.5.45 Flanked, MHCPrime, and calibrated BigMHC EL for fully open-source workflows, or HLApollo where academic licensing applies), and targeted Cysteine rescue via in-vitro NetMHCpan 4.2 BA rather than global affinity dilution.
 
