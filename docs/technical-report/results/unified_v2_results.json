@@ -1,8 +1,8 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-29T20:56:26Z",
-    "elapsed_sec": 1447.3,
-    "loh_rule": "Top-0.1% strong-binder recovery (NetMHCpan 4.2 EL <= 0.1% & TPM >= 10) < 8% of best HLA-A/B allele AND <= 32% of sister allele at same locus",
+    "generated_at_utc": "2026-12-30T19:47:33Z",
+    "elapsed_sec": 1208.0,
+    "loh_rule": "Top-0.1% strong-binder recovery (NetMHCpan 4.2c EL <= 0.1% & TPM >= 10) < 8% of best HLA-A/B allele AND <= 32% of sister allele at same locus",
     "loh_alleles": {
       "TC-797": [],
       "10-15": [
@@ -691,14 +691,14 @@
           "KRT10": 6,
           "S100A7": 4
         },
-        "germline_auprc": 0.25813807965452024,
-        "germline_auprc_025": 0.18373351449716965,
-        "germline_auroc": 0.9466898249953661,
+        "germline_auprc": 0.2581380729540208,
+        "germline_auprc_025": 0.18373350905664865,
+        "germline_auroc": 0.946689824778386,
         "germline_p500": 64.60000000000001,
         "germline_p500_025": 48.8898329581267,
-        "loh_auprc": 0.25813807965452024,
-        "loh_auprc_025": 0.18373351449716965,
-        "loh_auroc": 0.9466898249953661,
+        "loh_auprc": 0.2581380729540208,
+        "loh_auprc_025": 0.18373350905664865,
+        "loh_auroc": 0.946689824778386,
         "loh_p500": 64.60000000000001,
         "loh_p500_025": 48.8898329581267
       },
@@ -728,14 +728,14 @@
           "KRT8": 17,
           "H4C11": 10
         },
-        "germline_auprc": 0.22039189902828554,
-        "germline_auprc_025": 0.11077633536273362,
-        "germline_auroc": 0.9123893622273775,
+        "germline_auprc": 0.22039189378561197,
+        "germline_auprc_025": 0.11077633154717388,
+        "germline_auroc": 0.9123893634915194,
         "germline_p500": 54.800000000000004,
         "germline_p500_025": 30.330140687686743,
-        "loh_auprc": 0.22039189902828554,
-        "loh_auprc_025": 0.11077633536273362,
-        "loh_auroc": 0.9123893622273775,
+        "loh_auprc": 0.22039189378561197,
+        "loh_auprc_025": 0.11077633154717388,
+        "loh_auroc": 0.9123893634915194,
         "loh_p500": 54.800000000000004,
         "loh_p500_025": 30.330140687686743
       },
@@ -765,14 +765,14 @@
           "S100A9": 4,
           "KRT2": 3
         },
-        "germline_auprc": 0.18896046517905893,
-        "germline_auprc_025": 0.16049114844088383,
-        "germline_auroc": 0.9458478044689931,
+        "germline_auprc": 0.18896045819096974,
+        "germline_auprc_025": 0.1604911424712012,
+        "germline_auroc": 0.9458478051192032,
         "germline_p500": 48.8,
         "germline_p500_025": 42.52279027947731,
-        "loh_auprc": 0.21173488944880248,
-        "loh_auprc_025": 0.18093620564483337,
-        "loh_auroc": 0.9410652918404157,
+        "loh_auprc": 0.21173487918880582,
+        "loh_auprc_025": 0.18093619675738398,
+        "loh_auroc": 0.941065291290238,
         "loh_p500": 52.0,
         "loh_p500_025": 46.9570339059608
       },
@@ -802,14 +802,14 @@
           "APOB": 15,
           "KRT8": 9
         },
-        "germline_auprc": 0.13880587029382413,
-        "germline_auprc_025": 0.0957937119906272,
-        "germline_auroc": 0.890286618122546,
+        "germline_auprc": 0.13880588288436563,
+        "germline_auprc_025": 0.09579372172391909,
+        "germline_auroc": 0.8902866172923076,
         "germline_p500": 39.6,
         "germline_p500_025": 28.963313603766306,
-        "loh_auprc": 0.15936851947783462,
-        "loh_auprc_025": 0.11121566455475101,
-        "loh_auroc": 0.899939109947141,
+        "loh_auprc": 0.1593685312046755,
+        "loh_auprc_025": 0.11121567422529852,
+        "loh_auroc": 0.8999391093541135,
         "loh_p500": 42.4,
         "loh_p500_025": 30.8266718048733
       },
@@ -839,14 +839,14 @@
           "S100A9": 4,
           "KRT2": 3
         },
-        "germline_auprc": 0.17750707001352625,
-        "germline_auprc_025": 0.18394147852465695,
-        "germline_auroc": 0.9504431706021722,
+        "germline_auprc": 0.1775070542026449,
+        "germline_auprc_025": 0.18394146233065417,
+        "germline_auroc": 0.9504431707826753,
         "germline_p500": 45.2,
         "germline_p500_025": 46.52452376904951,
-        "loh_auprc": 0.17750707001352625,
-        "loh_auprc_025": 0.18394147852465695,
-        "loh_auroc": 0.9504431706021722,
+        "loh_auprc": 0.1775070542026449,
+        "loh_auprc_025": 0.18394146233065417,
+        "loh_auroc": 0.9504431707826753,
         "loh_p500": 45.2,
         "loh_p500_025": 46.52452376904951
       },
@@ -876,14 +876,14 @@
           "ACTB": 12,
           "H4C11": 11
         },
-        "germline_auprc": 0.08489622956409673,
-        "germline_auprc_025": 0.12003153685226851,
-        "germline_auroc": 0.8036470131022431,
+        "germline_auprc": 0.08489627216193703,
+        "germline_auprc_025": 0.12003159299070361,
+        "germline_auroc": 0.8036470132354431,
         "germline_p500": 27.800000000000004,
         "germline_p500_025": 37.599565877197584,
-        "loh_auprc": 0.08489622956409673,
-        "loh_auprc_025": 0.12003153685226851,
-        "loh_auroc": 0.8036470131022431,
+        "loh_auprc": 0.08489627216193703,
+        "loh_auprc_025": 0.12003159299070361,
+        "loh_auroc": 0.8036470132354431,
         "loh_p500": 27.800000000000004,
         "loh_p500_025": 37.599565877197584
       },
@@ -913,14 +913,14 @@
           "S100A9": 6,
           "S100A7": 4
         },
-        "germline_auprc": 0.20848013771443205,
-        "germline_auprc_025": 0.23983637044743011,
-        "germline_auroc": 0.9480064584420818,
+        "germline_auprc": 0.2084801930169935,
+        "germline_auprc_025": 0.23983642926830362,
+        "germline_auroc": 0.9480064579917591,
         "germline_p500": 50.0,
         "germline_p500_025": 56.15275996267245,
-        "loh_auprc": 0.22549961857087553,
-        "loh_auprc_025": 0.25792429797258964,
-        "loh_auroc": 0.9435464363618398,
+        "loh_auprc": 0.2254996757141066,
+        "loh_auprc_025": 0.2579243575045919,
+        "loh_auroc": 0.9435464364519045,
         "loh_p500": 52.2,
         "loh_p500_025": 59.812757995288734
       },
@@ -950,14 +950,14 @@
           "HNRNPA2B1": 12,
           "PMEL": 10
         },
-        "germline_auprc": 0.21534988672207556,
-        "germline_auprc_025": 0.061803275880036875,
-        "germline_auroc": 0.9131121942128205,
+        "germline_auprc": 0.21534987813695097,
+        "germline_auprc_025": 0.06180327241145839,
+        "germline_auroc": 0.9131121946887962,
         "germline_p500": 52.6,
         "germline_p500_025": 18.52880204666184,
-        "loh_auprc": 0.281990204946693,
-        "loh_auprc_025": 0.0934709987234725,
-        "loh_auroc": 0.9144745328758177,
+        "loh_auprc": 0.28199018798017084,
+        "loh_auprc_025": 0.09347098906074934,
+        "loh_auroc": 0.9144745332124837,
         "loh_p500": 72.8,
         "loh_p500_025": 29.537810797497038
       },
@@ -987,21 +987,21 @@
           "RPL38": 15,
           "FAU": 14
         },
-        "germline_auprc": 0.22302587945891877,
-        "germline_auprc_025": 0.09865405111065417,
-        "germline_auroc": 0.8886347810034511,
+        "germline_auprc": 0.22302578470305276,
+        "germline_auprc_025": 0.098654008659571,
+        "germline_auroc": 0.8886325194821532,
         "germline_p500": 69.6,
         "germline_p500_025": 35.63465162628304,
-        "loh_auprc": 0.22302587945891877,
-        "loh_auprc_025": 0.09865405111065417,
-        "loh_auroc": 0.8886347810034511,
+        "loh_auprc": 0.22302578470305276,
+        "loh_auprc_025": 0.098654008659571,
+        "loh_auroc": 0.8886325194821532,
         "loh_p500": 69.6,
         "loh_p500_025": 35.63465162628304
       }
     ],
     "leakage_audit": [
       {
-        "model": "NetMHCpan 4.2 BA",
+        "model": "NetMHCpan 4.2c BA (No-Flank)",
         "nut_astral_seq_auroc": 0.7352973187374547,
         "nut_bgs_seq_auroc": 0.6305797408516804,
         "val_bgs_seq_auroc": 0.7808231355850737,
@@ -1015,11 +1015,25 @@
         "delta_nut_minus_val": -0.016257144880234775
       },
       {
-        "model": "NetMHCpan 4.2 EL",
+        "model": "NetMHCpan 4.2c EL (No-Flank)",
         "nut_astral_seq_auroc": 0.8382296686011712,
         "nut_bgs_seq_auroc": 0.7300397948815575,
         "val_bgs_seq_auroc": 0.8174035835578912,
         "delta_nut_minus_val": 0.020826085043279985
+      },
+      {
+        "model": "NetMHCpan 4.2c EL (3-aa Flanks)",
+        "nut_astral_seq_auroc": 0.8566147389390434,
+        "nut_bgs_seq_auroc": 0.7533295612967746,
+        "val_bgs_seq_auroc": 0.8311700411535234,
+        "delta_nut_minus_val": 0.025444697785519943
+      },
+      {
+        "model": "NetMHCpan 4.2f EL (3-aa Flanks)",
+        "nut_astral_seq_auroc": 0.8575829799266197,
+        "nut_bgs_seq_auroc": 0.7518256195267224,
+        "val_bgs_seq_auroc": 0.8312981573290313,
+        "delta_nut_minus_val": 0.026284822597588353
       },
       {
         "model": "CapHLA EL",
@@ -1083,7 +1097,7 @@
         "cohort": "NUT 4 Lines | MS Bioworks Astral (2026)",
         "cys_rel_rate": 0.16669056040315905,
         "met_rel_rate": 0.7346971027689895,
-        "gravy_lt_m15_rel_rate": 0.5240852542057375,
+        "gravy_lt_m15_rel_rate": 0.5241068603969867,
         "p1_rk_rel_rate": 1.5951851189219195,
         "il_ambiguous_hits_pct": 0.49013663868592094
       },
@@ -1091,7 +1105,7 @@
         "cohort": "NUT 3 Lines | Biognosys DIA (2023)",
         "cys_rel_rate": 0.08463379004193632,
         "met_rel_rate": 0.4191411356199297,
-        "gravy_lt_m15_rel_rate": 0.610649032746133,
+        "gravy_lt_m15_rel_rate": 0.6106676168283556,
         "p1_rk_rel_rate": 1.9504090060355281,
         "il_ambiguous_hits_pct": 0.0
       },
@@ -1099,7 +1113,7 @@
         "cohort": "COLO829, HCC1395 | Biognosys DIA (2026)",
         "cys_rel_rate": 0.23254988937766669,
         "met_rel_rate": 0.7310543474937458,
-        "gravy_lt_m15_rel_rate": 0.7150024269838798,
+        "gravy_lt_m15_rel_rate": 0.7150080461631112,
         "p1_rk_rel_rate": 0.6641969777906993,
         "il_ambiguous_hits_pct": 0.41662146478942325
       }
@@ -1193,6 +1207,39 @@
       "nut_cta_auprc": 0.17744004966829513,
       "discovery_composite": 0.11316532529083052,
       "prm_rho": 0.36127091355596885
+    },
+    "T0 | NetMHCpan 4.2c EL (3-aa Flanks) inv_rank x HLA-C 0.50 x log2(1+Abund)": {
+      "nut_astral_auprc": 0.0947588411911793,
+      "nut_astral_auprc_025": 0.0859473861781646,
+      "nut_astral_auroc": 0.9113172987294773,
+      "nut_astral_p500": 29.650000000000006,
+      "nut_bgs_auprc": 0.07704435514276371,
+      "nut_bgs_auprc_025": 0.053605383677350904,
+      "nut_cta_auprc": 0.19271680239198563,
+      "discovery_composite": 0.12150666624197622,
+      "prm_rho": 0.4087264688155829
+    },
+    "T0 | NetMHCpan 4.2f EL (3-aa Flanks) inv_rank x HLA-C 0.50 x log2(1+Abund)": {
+      "nut_astral_auprc": 0.09459679353445727,
+      "nut_astral_auprc_025": 0.0858137878021739,
+      "nut_astral_auroc": 0.9119551981104893,
+      "nut_astral_p500": 28.35,
+      "nut_bgs_auprc": 0.07776773156082911,
+      "nut_bgs_auprc_025": 0.05404464102960068,
+      "nut_cta_auprc": 0.17344160628539784,
+      "discovery_composite": 0.11526871046022807,
+      "prm_rho": 0.4078247005446163
+    },
+    "T0 | NetMHCpan 4.2f BA (3-aa Flanks) inv_rank x HLA-C 0.50 x log2(1+Abund)": {
+      "nut_astral_auprc": 0.045166662473051955,
+      "nut_astral_auprc_025": 0.0399414279706022,
+      "nut_astral_auroc": 0.8787499686412673,
+      "nut_astral_p500": 16.3,
+      "nut_bgs_auprc": 0.03710223535649551,
+      "nut_bgs_auprc_025": 0.023589496533820115,
+      "nut_cta_auprc": 0.11199021552412751,
+      "discovery_composite": 0.06475303778455832,
+      "prm_rho": 0.4689195009025992
     },
     "T0 | OpenVax v1 + MHCflurry Pres (Naive Prob x sqrt TPM)": {
       "nut_astral_auprc": 0.018686847517169067,
@@ -1697,7 +1744,7 @@
         ]
       },
       "nmp42_ba": {
-        "label": "NetMHCpan 4.2 BA",
+        "label": "NetMHCpan 4.2c BA (No-Flank)",
         "rows": [
           {
             "nut_astral_auprc": 0.011815070484285975,
@@ -1846,7 +1893,7 @@
         ]
       },
       "nmp42_el": {
-        "label": "NetMHCpan 4.2 EL",
+        "label": "NetMHCpan 4.2c EL (No-Flank)",
         "rows": [
           {
             "nut_astral_auprc": 0.043351395056868774,
@@ -1990,6 +2037,155 @@
             "nut_cta_auprc": 0.17677421072308513,
             "discovery_composite": 0.11354643032166574,
             "prm_rho": 0.36127091355596885,
+            "abundance": "6b. Peptide TPM x RiboNN TE (alpha=1.0)"
+          }
+        ]
+      },
+      "nmp42f_el_flank": {
+        "label": "NetMHCpan 4.2f EL (3-aa Flanks)",
+        "rows": [
+          {
+            "nut_astral_auprc": 0.04727161529006295,
+            "nut_astral_auprc_025": 0.0421648713824646,
+            "nut_astral_auroc": 0.8682838521265842,
+            "nut_astral_p500": 14.250000000000002,
+            "nut_bgs_auprc": 0.0428250045843955,
+            "nut_bgs_auprc_025": 0.027948248112067753,
+            "nut_cta_auprc": 0.024934307886218733,
+            "discovery_composite": 0.038343642586892386,
+            "prm_rho": 0.3991051173445826,
+            "abundance": "1. Zero RNA (pMHC Only)"
+          },
+          {
+            "nut_astral_auprc": 0.05505393709485913,
+            "nut_astral_auprc_025": 0.04921649333879482,
+            "nut_astral_auroc": 0.8787063433770761,
+            "nut_astral_p500": 17.2,
+            "nut_bgs_auprc": 0.04743985038514453,
+            "nut_bgs_auprc_025": 0.031394157369633295,
+            "nut_cta_auprc": 0.0990123249347111,
+            "discovery_composite": 0.06716870413823826,
+            "prm_rho": 0.3964860069413317,
+            "abundance": "2a. Zero RNA + SimpleTE v3 (human)"
+          },
+          {
+            "nut_astral_auprc": 0.05695551284173244,
+            "nut_astral_auprc_025": 0.05099176640603146,
+            "nut_astral_auroc": 0.8786535861347778,
+            "nut_astral_p500": 19.35,
+            "nut_bgs_auprc": 0.049268612812771166,
+            "nut_bgs_auprc_025": 0.032909654234483464,
+            "nut_cta_auprc": 0.07219503783269716,
+            "discovery_composite": 0.05947305449573359,
+            "prm_rho": 0.3964860069413317,
+            "abundance": "2b. Zero RNA + RiboNN TE"
+          },
+          {
+            "nut_astral_auprc": 0.06024455363161177,
+            "nut_astral_auprc_025": 0.053792745727207276,
+            "nut_astral_auroc": 0.9132577162671888,
+            "nut_astral_p500": 15.600000000000001,
+            "nut_bgs_auprc": 0.054294742355094905,
+            "nut_bgs_auprc_025": 0.03689703728771837,
+            "nut_cta_auprc": 0.14718674134759718,
+            "discovery_composite": 0.08724201244476797,
+            "prm_rho": 0.3932836871752809,
+            "abundance": "3a. Bulk Gene TPM \u2014 Linear (1 + TPM)"
+          },
+          {
+            "nut_astral_auprc": 0.08795583531651027,
+            "nut_astral_auprc_025": 0.07949587133243527,
+            "nut_astral_auroc": 0.9137693802322637,
+            "nut_astral_p500": 23.0,
+            "nut_bgs_auprc": 0.07374054048478225,
+            "nut_bgs_auprc_025": 0.051099479477128694,
+            "nut_cta_auprc": 0.17190214074496316,
+            "discovery_composite": 0.11119950551541857,
+            "prm_rho": 0.4183077566946023,
+            "abundance": "3b. Bulk Gene TPM \u2014 sqrt(TPM)"
+          },
+          {
+            "nut_astral_auprc": 0.09215494303591373,
+            "nut_astral_auprc_025": 0.08359358325348797,
+            "nut_astral_auroc": 0.9102369224276111,
+            "nut_astral_p500": 27.799999999999997,
+            "nut_bgs_auprc": 0.07636318970123603,
+            "nut_bgs_auprc_025": 0.05297525066863821,
+            "nut_cta_auprc": 0.16307737762528746,
+            "discovery_composite": 0.11053183678747908,
+            "prm_rho": 0.40861374778171206,
+            "abundance": "3c. Bulk Gene TPM \u2014 log2(1 + TPM)"
+          },
+          {
+            "nut_astral_auprc": 0.09268299255248125,
+            "nut_astral_auprc_025": 0.0840882216678214,
+            "nut_astral_auroc": 0.9104149093663523,
+            "nut_astral_p500": 28.3,
+            "nut_bgs_auprc": 0.07662953579480272,
+            "nut_bgs_auprc_025": 0.05319646395155653,
+            "nut_cta_auprc": 0.16235824739013588,
+            "discovery_composite": 0.11055692524580663,
+            "prm_rho": 0.4078247005446163,
+            "abundance": "4. Peptide TPM (Paralog Sum) \u2014 log2(1 + TPM)"
+          },
+          {
+            "nut_astral_auprc": 0.09459679353445727,
+            "nut_astral_auprc_025": 0.0858137878021739,
+            "nut_astral_auroc": 0.9119551981104893,
+            "nut_astral_p500": 28.35,
+            "nut_bgs_auprc": 0.07776773156082911,
+            "nut_bgs_auprc_025": 0.05404464102960068,
+            "nut_cta_auprc": 0.17344160628539784,
+            "discovery_composite": 0.11526871046022807,
+            "prm_rho": 0.4078247005446163,
+            "abundance": "5a. Peptide TPM x SimpleTE v3 (human, alpha=0.5)"
+          },
+          {
+            "nut_astral_auprc": 0.09516536506703903,
+            "nut_astral_auprc_025": 0.08628662614117033,
+            "nut_astral_auroc": 0.9130748982674906,
+            "nut_astral_p500": 28.550000000000004,
+            "nut_bgs_auprc": 0.07798733250763958,
+            "nut_bgs_auprc_025": 0.05419236850082306,
+            "nut_cta_auprc": 0.19040891021702816,
+            "discovery_composite": 0.12118720259723559,
+            "prm_rho": 0.3965525971575346,
+            "abundance": "5b. Peptide TPM x SimpleTE v3 (human, alpha=1.0)"
+          },
+          {
+            "nut_astral_auprc": 0.09463735227948558,
+            "nut_astral_auprc_025": 0.0858543649513853,
+            "nut_astral_auroc": 0.9118356389512006,
+            "nut_astral_p500": 28.25,
+            "nut_bgs_auprc": 0.07782058271300223,
+            "nut_bgs_auprc_025": 0.05409272846315313,
+            "nut_cta_auprc": 0.16205009680572818,
+            "discovery_composite": 0.11150267726607199,
+            "prm_rho": 0.4078247005446163,
+            "abundance": "5c. Peptide TPM x SimpleTE v3 (pan-mammal, alpha=0.5)"
+          },
+          {
+            "nut_astral_auprc": 0.09422344962509428,
+            "nut_astral_auprc_025": 0.08547287576696626,
+            "nut_astral_auroc": 0.9117120578937342,
+            "nut_astral_p500": 28.200000000000003,
+            "nut_bgs_auprc": 0.0776848008289592,
+            "nut_bgs_auprc_025": 0.054008499669273825,
+            "nut_cta_auprc": 0.1618025915915804,
+            "discovery_composite": 0.11123694734854463,
+            "prm_rho": 0.4078247005446163,
+            "abundance": "6a. Peptide TPM x RiboNN TE (alpha=0.5)"
+          },
+          {
+            "nut_astral_auprc": 0.09494184161157306,
+            "nut_astral_auprc_025": 0.08608582687699015,
+            "nut_astral_auroc": 0.9127085300664468,
+            "nut_astral_p500": 27.950000000000003,
+            "nut_bgs_auprc": 0.07816042560806791,
+            "nut_bgs_auprc_025": 0.05437366877273966,
+            "nut_cta_auprc": 0.18246322004834026,
+            "discovery_composite": 0.11852182908932707,
+            "prm_rho": 0.3965525971575346,
             "abundance": "6b. Peptide TPM x RiboNN TE (alpha=1.0)"
           }
         ]
@@ -2594,7 +2790,7 @@
   },
   "exp3_processing_sweep": {
     "netmhcpan_ba": {
-      "label": "NetMHCpan 4.2 BA + Abundance",
+      "label": "NetMHCpan 4.2c BA (No-Flank) + Abundance",
       "rows": [
         {
           "name": "None (Baseline + Abundance Only)",
@@ -2805,6 +3001,221 @@
           "discovery_composite": 0.03024088223701316,
           "prm_rho": 0.4574219554477758,
           "delta_comp": 0.002434549703993403
+        }
+      ]
+    },
+    "netmhcpan42f_flank": {
+      "label": "NetMHCpan 4.2f EL (3-aa Flanks) + Abundance",
+      "rows": [
+        {
+          "name": "None (Baseline + Abundance Only)",
+          "col": null,
+          "selected_beta": 0.0,
+          "nut_astral_auprc": 0.09459679353445727,
+          "nut_astral_auprc_025": 0.0858137878021739,
+          "nut_astral_auroc": 0.9119551981104893,
+          "nut_astral_p500": 28.35,
+          "nut_bgs_auprc": 0.07776773156082911,
+          "nut_bgs_auprc_025": 0.05404464102960068,
+          "nut_cta_auprc": 0.17344160628539784,
+          "discovery_composite": 0.11526871046022807,
+          "prm_rho": 0.4078247005446163,
+          "delta_comp": 0.0
+        },
+        {
+          "name": "MHCflurry 2.5.45 Processing (15-aa Flanks)",
+          "col": "mf_flank_proc",
+          "selected_beta": 1.0,
+          "nut_astral_auprc": 0.13057071897752484,
+          "nut_astral_auprc_025": 0.11926826682534933,
+          "nut_astral_auroc": 0.9266794998563421,
+          "nut_astral_p500": 39.199999999999996,
+          "nut_bgs_auprc": 0.1033488711168777,
+          "nut_bgs_auprc_025": 0.07474709801596591,
+          "nut_cta_auprc": 0.27178108910724996,
+          "discovery_composite": 0.1685668930672175,
+          "prm_rho": 0.42495829769298044,
+          "delta_comp": 0.05329818260698943
+        },
+        {
+          "name": "Pepsickle Human Joint N+C (nterm_cterm)",
+          "col": "pep_human_nterm_cterm",
+          "selected_beta": 0.05,
+          "nut_astral_auprc": 0.0949681845776847,
+          "nut_astral_auprc_025": 0.08616501069436845,
+          "nut_astral_auroc": 0.912031289774541,
+          "nut_astral_p500": 29.15,
+          "nut_bgs_auprc": 0.07816989423489862,
+          "nut_bgs_auprc_025": 0.0543964979778582,
+          "nut_cta_auprc": 0.1710869979106242,
+          "discovery_composite": 0.11474169224106917,
+          "prm_rho": 0.4078247005446163,
+          "delta_comp": -0.0005270182191589035
+        },
+        {
+          "name": "Pepsickle Human C-Terminal (cterm)",
+          "col": "pep_human_cterm",
+          "selected_beta": 0.75,
+          "nut_astral_auprc": 0.09836721362723062,
+          "nut_astral_auprc_025": 0.08930880742402741,
+          "nut_astral_auroc": 0.9117190737513939,
+          "nut_astral_p500": 31.65,
+          "nut_bgs_auprc": 0.08005451537927212,
+          "nut_bgs_auprc_025": 0.056025793643807296,
+          "nut_cta_auprc": 0.18950295980413479,
+          "discovery_composite": 0.12264156293687918,
+          "prm_rho": 0.44119012657037815,
+          "delta_comp": 0.007372852476651107
+        },
+        {
+          "name": "Pepsickle Human Internal Survival",
+          "col": "pep_human_internal_survival",
+          "selected_beta": 0.05,
+          "nut_astral_auprc": 0.09472376175086036,
+          "nut_astral_auprc_025": 0.08601027045943307,
+          "nut_astral_auroc": 0.9119871234904087,
+          "nut_astral_p500": 28.25,
+          "nut_bgs_auprc": 0.07762292014613288,
+          "nut_bgs_auprc_025": 0.05405076832593344,
+          "nut_cta_auprc": 0.16298961374063212,
+          "discovery_composite": 0.11177876521254178,
+          "prm_rho": 0.40917735295106616,
+          "delta_comp": -0.0034899452476862963
+        },
+        {
+          "name": "Pepsickle Human Legacy (cterm_max_internal)",
+          "col": "pep_human_cterm_max_internal",
+          "selected_beta": 0.05,
+          "nut_astral_auprc": 0.09520178154232133,
+          "nut_astral_auprc_025": 0.08645396554562751,
+          "nut_astral_auroc": 0.9120338472843167,
+          "nut_astral_p500": 28.599999999999998,
+          "nut_bgs_auprc": 0.07792309581295392,
+          "nut_bgs_auprc_025": 0.05429719472172836,
+          "nut_cta_auprc": 0.17298210894079266,
+          "discovery_composite": 0.11536899543202266,
+          "prm_rho": 0.40917735295106616,
+          "delta_comp": 0.0001002849717945814
+        },
+        {
+          "name": "NetCleave_I (C-Terminal Proteasome)",
+          "col": "netcleave_i",
+          "selected_beta": 0.5,
+          "nut_astral_auprc": 0.09155371908966824,
+          "nut_astral_auprc_025": 0.08289505164215301,
+          "nut_astral_auroc": 0.9093745845455604,
+          "nut_astral_p500": 28.1,
+          "nut_bgs_auprc": 0.07438309423660784,
+          "nut_bgs_auprc_025": 0.05161569264570617,
+          "nut_cta_auprc": 0.1972124080163356,
+          "discovery_composite": 0.12104974044753723,
+          "prm_rho": 0.458549165786484,
+          "delta_comp": 0.005781029987309158
+        },
+        {
+          "name": "DeepTAP Precursor Max (0-4 aa)",
+          "col": "tap_max_k0_4",
+          "selected_beta": 1.0,
+          "nut_astral_auprc": 0.080401512423425,
+          "nut_astral_auprc_025": 0.07222220235759051,
+          "nut_astral_auroc": 0.9084027584310733,
+          "nut_astral_p500": 25.2,
+          "nut_bgs_auprc": 0.06872783352681715,
+          "nut_bgs_auprc_025": 0.046700398424530304,
+          "nut_cta_auprc": 0.21283411174020506,
+          "discovery_composite": 0.12065448589681572,
+          "prm_rho": 0.3961017130220514,
+          "delta_comp": 0.00538577543658765
+        },
+        {
+          "name": "DeepTAP Mature Peptide Only (0 aa)",
+          "col": "tap_k0",
+          "selected_beta": 0.25,
+          "nut_astral_auprc": 0.08678706445243255,
+          "nut_astral_auprc_025": 0.07829950784856961,
+          "nut_astral_auroc": 0.9107107434021054,
+          "nut_astral_p500": 25.099999999999998,
+          "nut_bgs_auprc": 0.07320139836993382,
+          "nut_bgs_auprc_025": 0.05007123268376995,
+          "nut_cta_auprc": 0.21212438500163988,
+          "discovery_composite": 0.1240376159413354,
+          "prm_rho": 0.37660097416239996,
+          "delta_comp": 0.008768905481107328
+        },
+        {
+          "name": "HumanTAPSMM Precursor Max (0-4 aa)",
+          "col": "tapsmm_max_k0_4",
+          "selected_beta": 0.05,
+          "nut_astral_auprc": 0.09371972377325866,
+          "nut_astral_auprc_025": 0.0849154092571586,
+          "nut_astral_auroc": 0.9117607220183352,
+          "nut_astral_p500": 28.4,
+          "nut_bgs_auprc": 0.07739635973757282,
+          "nut_bgs_auprc_025": 0.05373002378319942,
+          "nut_cta_auprc": 0.1721021781522038,
+          "discovery_composite": 0.11440608722101175,
+          "prm_rho": 0.4078247005446163,
+          "delta_comp": -0.0008626232392163202
+        },
+        {
+          "name": "ERAMER ERAP1 Trimming (mean 3-4 aa)",
+          "col": "eramer_mean_34",
+          "selected_beta": 0.25,
+          "nut_astral_auprc": 0.09744198836743725,
+          "nut_astral_auprc_025": 0.0883669380838988,
+          "nut_astral_auroc": 0.9132511412753761,
+          "nut_astral_p500": 29.950000000000003,
+          "nut_bgs_auprc": 0.07989170489630901,
+          "nut_bgs_auprc_025": 0.05575055645269176,
+          "nut_cta_auprc": 0.22347851981090006,
+          "discovery_composite": 0.13360407102488212,
+          "prm_rho": 0.40083599644462564,
+          "delta_comp": 0.01833536056465404
+        },
+        {
+          "name": "MEROPS Cathepsin L C-Term PWM",
+          "col": "ctsl_tot",
+          "selected_beta": 0.05,
+          "nut_astral_auprc": 0.09336207848694208,
+          "nut_astral_auprc_025": 0.08464240059405781,
+          "nut_astral_auroc": 0.9117799867562837,
+          "nut_astral_p500": 28.300000000000004,
+          "nut_bgs_auprc": 0.07705536872252254,
+          "nut_bgs_auprc_025": 0.0534482618213352,
+          "nut_cta_auprc": 0.1585669656146307,
+          "discovery_composite": 0.1096614709413651,
+          "prm_rho": 0.3965525971575346,
+          "delta_comp": -0.00560723951886298
+        },
+        {
+          "name": "NRDC Internal Dibasic Absence",
+          "col": "nrdc_dibasic",
+          "selected_beta": 1.0,
+          "nut_astral_auprc": 0.09643877088538684,
+          "nut_astral_auprc_025": 0.08748368238772747,
+          "nut_astral_auroc": 0.9127057070144293,
+          "nut_astral_p500": 28.799999999999997,
+          "nut_bgs_auprc": 0.0778476521476511,
+          "nut_bgs_auprc_025": 0.05395588428960094,
+          "nut_cta_auprc": 0.17665287264363624,
+          "discovery_composite": 0.11697976522555804,
+          "prm_rho": 0.4078247005446163,
+          "delta_comp": 0.0017110547653299696
+        },
+        {
+          "name": "Mechanistic (Pepsickle C-Term + DeepTAP)",
+          "col": "mech_pepsickle_deeptap",
+          "selected_beta": 0.05,
+          "nut_astral_auprc": 0.09449996747162354,
+          "nut_astral_auprc_025": 0.08570479511420734,
+          "nut_astral_auroc": 0.9119726442413463,
+          "nut_astral_p500": 28.5,
+          "nut_bgs_auprc": 0.07772324747038534,
+          "nut_bgs_auprc_025": 0.05399208972203054,
+          "nut_cta_auprc": 0.18878749495425595,
+          "discovery_composite": 0.12033690329875495,
+          "prm_rho": 0.4078247005446163,
+          "delta_comp": 0.005068192838526872
         }
       ]
     },
@@ -3463,7 +3874,7 @@
     "factorial": [
       {
         "key": "nmp42_ba",
-        "label": "NetMHCpan 4.2 BA",
+        "label": "NetMHCpan 4.2c BA (No-Flank)",
         "open_source": false,
         "pmhc_only": {
           "nut_astral_auprc": 0.011815070484285975,
@@ -3610,7 +4021,7 @@
       },
       {
         "key": "nmp42_el",
-        "label": "NetMHCpan 4.2 EL",
+        "label": "NetMHCpan 4.2c EL (No-Flank)",
         "open_source": false,
         "pmhc_only": {
           "nut_astral_auprc": 0.043351395056868774,
@@ -3654,6 +4065,104 @@
           "nut_bgs_auprc_025": 0.0,
           "nut_cta_auprc": 0.23038147853659416,
           "discovery_composite": 0.16156331835171422,
+          "prm_rho": 0.0
+        }
+      },
+      {
+        "key": "nmp42c_el_flank",
+        "label": "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)",
+        "open_source": false,
+        "pmhc_only": {
+          "nut_astral_auprc": 0.05284482646916594,
+          "nut_astral_auprc_025": 0.0,
+          "nut_astral_auroc": 0.5,
+          "nut_astral_p500": 0.0,
+          "nut_bgs_auprc": 0.04732465113258713,
+          "nut_bgs_auprc_025": 0.0,
+          "nut_cta_auprc": 0.03628929526520781,
+          "discovery_composite": 0.0454862576223203,
+          "prm_rho": 0.0
+        },
+        "plus_abund": {
+          "nut_astral_auprc": 0.10587894494860112,
+          "nut_astral_auprc_025": 0.09648699735015258,
+          "nut_astral_auroc": 0.9112113376804543,
+          "nut_astral_p500": 34.4,
+          "nut_bgs_auprc": 0.08482017137666258,
+          "nut_bgs_auprc_025": 0.059679358441459295,
+          "nut_cta_auprc": 0.201492604962609,
+          "discovery_composite": 0.13073057376262423,
+          "prm_rho": 0.4087264688155829
+        },
+        "plus_abund_pep": {
+          "nut_astral_auprc": 0.10577891524585355,
+          "nut_astral_auprc_025": 0.0,
+          "nut_astral_auroc": 0.5,
+          "nut_astral_p500": 0.0,
+          "nut_bgs_auprc": 0.08526501687572863,
+          "nut_bgs_auprc_025": 0.0,
+          "nut_cta_auprc": 0.1935581492227827,
+          "discovery_composite": 0.12820069378145496,
+          "prm_rho": 0.0
+        },
+        "plus_abund_mfproc": {
+          "nut_astral_auprc": 0.1445589643494958,
+          "nut_astral_auprc_025": 0.0,
+          "nut_astral_auroc": 0.5,
+          "nut_astral_p500": 0.0,
+          "nut_bgs_auprc": 0.11198254350193754,
+          "nut_bgs_auprc_025": 0.0,
+          "nut_cta_auprc": 0.2714355377139267,
+          "discovery_composite": 0.1759923485217867,
+          "prm_rho": 0.0
+        }
+      },
+      {
+        "key": "nmp42f_el_flank",
+        "label": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
+        "open_source": false,
+        "pmhc_only": {
+          "nut_astral_auprc": 0.05084904280928044,
+          "nut_astral_auprc_025": 0.0,
+          "nut_astral_auroc": 0.5,
+          "nut_astral_p500": 0.0,
+          "nut_bgs_auprc": 0.04629984911781961,
+          "nut_bgs_auprc_025": 0.0,
+          "nut_cta_auprc": 0.03133783090946237,
+          "discovery_composite": 0.042828907612187474,
+          "prm_rho": 0.0
+        },
+        "plus_abund": {
+          "nut_astral_auprc": 0.10275857845677941,
+          "nut_astral_auprc_025": 0.09348479001274837,
+          "nut_astral_auroc": 0.9110795416643354,
+          "nut_astral_p500": 32.1,
+          "nut_bgs_auprc": 0.08409843896164694,
+          "nut_bgs_auprc_025": 0.05895267730665404,
+          "nut_cta_auprc": 0.17999254004051934,
+          "discovery_composite": 0.12228318581964857,
+          "prm_rho": 0.4078247005446163
+        },
+        "plus_abund_pep": {
+          "nut_astral_auprc": 0.10267600401944335,
+          "nut_astral_auprc_025": 0.0,
+          "nut_astral_auroc": 0.5,
+          "nut_astral_p500": 0.0,
+          "nut_bgs_auprc": 0.08447133544390573,
+          "nut_bgs_auprc_025": 0.0,
+          "nut_cta_auprc": 0.1745847638267914,
+          "discovery_composite": 0.12057736776338017,
+          "prm_rho": 0.0
+        },
+        "plus_abund_mfproc": {
+          "nut_astral_auprc": 0.1409615187290452,
+          "nut_astral_auprc_025": 0.0,
+          "nut_astral_auroc": 0.5,
+          "nut_astral_p500": 0.0,
+          "nut_bgs_auprc": 0.1111392348908387,
+          "nut_bgs_auprc_025": 0.0,
+          "nut_cta_auprc": 0.27542556500078763,
+          "discovery_composite": 0.17584210620689053,
           "prm_rho": 0.0
         }
       },
@@ -3909,6 +4418,8 @@
         "mf_ba",
         "caphla_el",
         "nmp42_el",
+        "nmp42c_el_flank",
+        "nmp42f_el_flank",
         "bigmhc_el",
         "mf_noflank",
         "mhcprime",
@@ -3916,10 +4427,12 @@
         "hlapollo"
       ],
       "labels": [
-        "NetMHCpan 4.2 BA",
+        "NetMHCpan 4.2c BA (No-Flank)",
         "MHCflurry 2.5.45 BA",
         "CapHLA EL",
-        "NetMHCpan 4.2 EL",
+        "NetMHCpan 4.2c EL (No-Flank)",
+        "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)",
+        "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
         "BigMHC EL",
         "MHCflurry 2.5.45 No-Flank",
         "MHCPrime",
@@ -3932,6 +4445,8 @@
           0.0366008354393007,
           0.06926240382334709,
           0.0715598177213559,
+          0.08513082732339565,
+          0.08390446806944148,
           0.09635458549563597,
           0.10426688361080484,
           0.10407368942445039,
@@ -3943,6 +4458,8 @@
           0.04802116830030314,
           0.09293481978857203,
           0.07573826943538464,
+          0.09487813065274096,
+          0.09679171483940352,
           0.11745672154834541,
           0.10890495023766068,
           0.12684634923020835,
@@ -3954,6 +4471,8 @@
           0.09293481978857203,
           0.0656649504317163,
           0.11481520263382361,
+          0.1197571738041836,
+          0.12607531311307704,
           0.1487658037761281,
           0.17725809716027344,
           0.14016125324149734,
@@ -3965,6 +4484,8 @@
           0.07573826943538464,
           0.11481520263382361,
           0.11316532529083052,
+          0.12664358949148893,
+          0.1248678378479392,
           0.16162335657384272,
           0.15590546912640454,
           0.19654025439996115,
@@ -3972,10 +4493,38 @@
           0.15484445640607394
         ],
         [
+          0.08513082732339565,
+          0.09487813065274096,
+          0.1197571738041836,
+          0.12664358949148893,
+          0.13073057376262423,
+          0.12913882545407604,
+          0.17455313117260252,
+          0.17505682493284122,
+          0.21660138923559424,
+          0.19037478570111133,
+          0.17155454118650307
+        ],
+        [
+          0.08390446806944148,
+          0.09679171483940352,
+          0.12607531311307704,
+          0.1248678378479392,
+          0.12913882545407604,
+          0.12228318581964857,
+          0.17016166748220304,
+          0.17708628786492434,
+          0.2178459869301955,
+          0.1912642360140203,
+          0.17354565589073737
+        ],
+        [
           0.09635458549563597,
           0.11745672154834541,
           0.1487658037761281,
           0.16162335657384272,
+          0.17455313117260252,
+          0.17016166748220304,
           0.15824330005164935,
           0.2161045250260757,
           0.2206108817082076,
@@ -3987,6 +4536,8 @@
           0.10890495023766068,
           0.17725809716027344,
           0.15590546912640454,
+          0.17505682493284122,
+          0.17708628786492434,
           0.2161045250260757,
           0.1918678844512185,
           0.2472765095246409,
@@ -3998,6 +4549,8 @@
           0.12684634923020835,
           0.14016125324149734,
           0.19654025439996115,
+          0.21660138923559424,
+          0.2178459869301955,
           0.2206108817082076,
           0.2472765095246409,
           0.19922740672024788,
@@ -4009,6 +4562,8 @@
           0.12495740638938817,
           0.17382304651343308,
           0.18315845099605776,
+          0.19037478570111133,
+          0.1912642360140203,
           0.24099523834164774,
           0.20512838590963198,
           0.2732994086509762,
@@ -4020,6 +4575,8 @@
           0.11172335817376611,
           0.1624176125786306,
           0.15484445640607394,
+          0.17155454118650307,
+          0.17354565589073737,
           0.2071381897926873,
           0.2185252763213494,
           0.2363646053986321,
@@ -4033,6 +4590,8 @@
           0.030361903225453776,
           0.05479933833400503,
           0.05550420532078477,
+          0.06435147877638689,
+          0.06358187315539446,
           0.0690119063130464,
           0.07753324557145318,
           0.08493547543657516,
@@ -4044,6 +4603,8 @@
           0.030285310085577753,
           0.057991668447627556,
           0.05943191749442424,
+          0.06796734312172062,
+          0.0674001333454314,
           0.07408681522905251,
           0.07874141176617083,
           0.09050738817730936,
@@ -4055,6 +4616,8 @@
           0.057991668447627556,
           0.0533464171141963,
           0.09446493943448041,
+          0.10417923146111123,
+          0.10304171339577375,
           0.10265261990771833,
           0.12054811516397063,
           0.10904147056414337,
@@ -4066,6 +4629,8 @@
           0.05943191749442424,
           0.09446493943448041,
           0.08861521291378918,
+          0.10216417432543037,
+          0.10093636998020822,
           0.12019656205276177,
           0.13625009382842926,
           0.14774839281912577,
@@ -4073,10 +4638,38 @@
           0.13911400882305425
         ],
         [
+          0.06435147877638689,
+          0.06796734312172062,
+          0.10417923146111123,
+          0.10216417432543037,
+          0.10587894494860112,
+          0.10480601822226022,
+          0.13488705911713617,
+          0.1542831279897966,
+          0.16620401342992036,
+          0.1608228668895342,
+          0.1515336586274067
+        ],
+        [
+          0.06358187315539446,
+          0.0674001333454314,
+          0.10304171339577375,
+          0.10093636998020822,
+          0.10480601822226022,
+          0.10275857845677941,
+          0.13352233747336384,
+          0.1529227811390744,
+          0.16559226768492402,
+          0.15920548786076114,
+          0.15013209912310568
+        ],
+        [
           0.0690119063130464,
           0.07408681522905251,
           0.10265261990771833,
           0.12019656205276177,
+          0.13488705911713617,
+          0.13352233747336384,
           0.10729446448054145,
           0.15258434096552542,
           0.16280920534577475,
@@ -4088,6 +4681,8 @@
           0.07874141176617083,
           0.12054811516397063,
           0.13625009382842926,
+          0.1542831279897966,
+          0.1529227811390744,
           0.15258434096552542,
           0.14161519343010592,
           0.1925682489286929,
@@ -4099,6 +4694,8 @@
           0.09050738817730936,
           0.10904147056414337,
           0.14774839281912577,
+          0.16620401342992036,
+          0.16559226768492402,
           0.16280920534577475,
           0.1925682489286929,
           0.1443642020700576,
@@ -4110,6 +4707,8 @@
           0.09260764431318641,
           0.13578733551753008,
           0.15727663964645358,
+          0.1608228668895342,
+          0.15920548786076114,
           0.17413331011474908,
           0.1645877317113686,
           0.22060068122924317,
@@ -4121,6 +4720,8 @@
           0.0917875466058432,
           0.13041996265728656,
           0.13911400882305425,
+          0.1515336586274067,
+          0.15013209912310568,
           0.16688731868053333,
           0.19897578400783997,
           0.2060097300237125,
@@ -4540,7 +5141,7 @@
   },
   "exp5_cysteine_audit": [
     {
-      "name": "NetMHCpan 4.2 BA (In-Vitro Reference)",
+      "name": "NetMHCpan 4.2c BA (No-Flank, In-Vitro Reference)",
       "nut_astral_auprc": 0.025094647402545706,
       "nut_astral_auprc_025": 0.022082076021009412,
       "nut_astral_auroc": 0.8386768999723869,
@@ -4552,6 +5153,48 @@
       "prm_rho": 0.4546039296010054,
       "nut_cys_top1pct": 0.7395040324816714,
       "nut_cys_top5pct": 0.8291483651857033
+    },
+    {
+      "name": "NetMHCpan 4.2f BA (No-Flank)",
+      "nut_astral_auprc": 0.0250946486196496,
+      "nut_astral_auprc_025": 0.022082076992767333,
+      "nut_astral_auroc": 0.8386769405104814,
+      "nut_astral_p500": 10.45,
+      "nut_bgs_auprc": 0.02103549163582102,
+      "nut_bgs_auprc_025": 0.013045633870078418,
+      "nut_cta_auprc": 0.03728886060492087,
+      "discovery_composite": 0.027806333620130495,
+      "prm_rho": 0.4546039296010054,
+      "nut_cys_top1pct": 0.7395040324816714,
+      "nut_cys_top5pct": 0.8291483651857033
+    },
+    {
+      "name": "NetMHCpan 4.2c BA (3-aa Flanks, Alanine-Pad)",
+      "nut_astral_auprc": 0.04645112937672927,
+      "nut_astral_auprc_025": 0.04096579824679532,
+      "nut_astral_auroc": 0.877665053027957,
+      "nut_astral_p500": 17.85,
+      "nut_bgs_auprc": 0.03796564481622321,
+      "nut_bgs_auprc_025": 0.02403368150615219,
+      "nut_cta_auprc": 0.09944982359755089,
+      "discovery_composite": 0.06128886593016778,
+      "prm_rho": 0.42980530214942564,
+      "nut_cys_top1pct": 0.8570841614358098,
+      "nut_cys_top5pct": 0.8168955822337184
+    },
+    {
+      "name": "NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)",
+      "nut_astral_auprc": 0.04655952046200143,
+      "nut_astral_auprc_025": 0.04123196221890668,
+      "nut_astral_auroc": 0.8780040349552884,
+      "nut_astral_p500": 16.599999999999998,
+      "nut_bgs_auprc": 0.038031197549729584,
+      "nut_bgs_auprc_025": 0.02415833905281105,
+      "nut_cta_auprc": 0.11804330242610643,
+      "discovery_composite": 0.06754467347927916,
+      "prm_rho": 0.4689195009025992,
+      "nut_cys_top1pct": 0.865428829061432,
+      "nut_cys_top5pct": 0.8032321636614301
     },
     {
       "name": "MHCflurry 2.5.45 BA (In-Vitro + MS-Reg)",
@@ -4568,7 +5211,7 @@
       "nut_cys_top5pct": 0.6901493935206172
     },
     {
-      "name": "NetMHCpan 4.2 EL",
+      "name": "NetMHCpan 4.2c EL (No-Flank)",
       "nut_astral_auprc": 0.08861521291378918,
       "nut_astral_auprc_025": 0.08018915888017963,
       "nut_astral_auroc": 0.8984778935134229,
@@ -4580,6 +5223,34 @@
       "prm_rho": 0.36127091355596885,
       "nut_cys_top1pct": 0.03107392384593689,
       "nut_cys_top5pct": 0.06154287926465994
+    },
+    {
+      "name": "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)",
+      "nut_astral_auprc": 0.10587894494860112,
+      "nut_astral_auprc_025": 0.09648699735015258,
+      "nut_astral_auroc": 0.9112113376804543,
+      "nut_astral_p500": 34.4,
+      "nut_bgs_auprc": 0.08482017137666258,
+      "nut_bgs_auprc_025": 0.059679358441459295,
+      "nut_cta_auprc": 0.201492604962609,
+      "discovery_composite": 0.13073057376262423,
+      "prm_rho": 0.4087264688155829,
+      "nut_cys_top1pct": 0.04108841566812073,
+      "nut_cys_top5pct": 0.08197024049266055
+    },
+    {
+      "name": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
+      "nut_astral_auprc": 0.10275857845677941,
+      "nut_astral_auprc_025": 0.09348479001274837,
+      "nut_astral_auroc": 0.9110795416643354,
+      "nut_astral_p500": 32.1,
+      "nut_bgs_auprc": 0.08409843896164694,
+      "nut_bgs_auprc_025": 0.05895267730665404,
+      "nut_cta_auprc": 0.17999254004051934,
+      "discovery_composite": 0.12228318581964857,
+      "prm_rho": 0.4078247005446163,
+      "nut_cys_top1pct": 0.0405903695701331,
+      "nut_cys_top5pct": 0.08170020342480483
     },
     {
       "name": "BigMHC EL",
@@ -4903,6 +5574,38 @@
         "cys_top5pct": 1.0229858980971762
       },
       {
+        "name": "NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)",
+        "nut_astral_auprc": 0.04655952046200143,
+        "nut_astral_auprc_025": 0.04123196221890668,
+        "nut_astral_auroc": 0.8780040349552884,
+        "nut_astral_p500": 16.599999999999998,
+        "nut_bgs_auprc": 0.038031197549729584,
+        "nut_bgs_auprc_025": 0.02415833905281105,
+        "nut_cta_auprc": 0.11804330242610643,
+        "discovery_composite": 0.06754467347927916,
+        "prm_rho": 0.4689195009025992,
+        "full_2line_auprc": 0.14541854648555783,
+        "full_colo829_auprc": 0.18519672557628641,
+        "full_hcc1395_auprc": 0.10564036739482924,
+        "full_2line_auprc_025": 0.04480210004004822,
+        "full_colo829_auprc_025": 0.05210505574638032,
+        "full_hcc1395_auprc_025": 0.037499144333716115,
+        "full_2line_auroc": 0.869930895042869,
+        "full_p500": 46.1,
+        "full_colo829_p500": 54.400000000000006,
+        "full_hcc1395_p500": 37.8,
+        "full_p500_025": 16.53809827300837,
+        "cta_auprc": 0.193425817224817,
+        "cta_colo829_auprc": 0.2909186835599939,
+        "cta_hcc1395_auprc": 0.09593295088964013,
+        "somatic_auprc": 0.31683092969939464,
+        "somatic_t5": 3,
+        "somatic_t10": 7,
+        "somatic_t20": 8,
+        "cys_top1pct": 0.9326635610492977,
+        "cys_top5pct": 0.860749882423482
+      },
+      {
         "name": "NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)",
         "nut_astral_auprc": 0.08861521291378918,
         "nut_astral_auprc_025": 0.08018915888017963,
@@ -4933,6 +5636,134 @@
         "somatic_t20": 7,
         "cys_top1pct": 0.057123545254593094,
         "cys_top5pct": 0.10406967484519548
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (No-Flank, 1/%Rank x HLA-C 0.50 x log2 A)",
+        "nut_astral_auprc": 0.08861521312674438,
+        "nut_astral_auprc_025": 0.0801891590499437,
+        "nut_astral_auroc": 0.8984779138699983,
+        "nut_astral_p500": 30.499999999999996,
+        "nut_bgs_auprc": 0.07344071394923844,
+        "nut_bgs_auprc_025": 0.05051408210868897,
+        "nut_cta_auprc": 0.17744004966829513,
+        "discovery_composite": 0.11316532558142599,
+        "prm_rho": 0.36127091355596885,
+        "full_2line_auprc": 0.1924824325342397,
+        "full_colo829_auprc": 0.23548503529829296,
+        "full_hcc1395_auprc": 0.1494798297701864,
+        "full_2line_auprc_025": 0.066115647728751,
+        "full_colo829_auprc_025": 0.07361295483777666,
+        "full_hcc1395_auprc_025": 0.05861834061972533,
+        "full_2line_auroc": 0.8767260116756684,
+        "full_p500": 60.10000000000001,
+        "full_colo829_p500": 66.60000000000001,
+        "full_hcc1395_p500": 53.6,
+        "full_p500_025": 24.49587571035204,
+        "cta_auprc": 0.21728502145695722,
+        "cta_colo829_auprc": 0.281175595673527,
+        "cta_hcc1395_auprc": 0.15339444724038745,
+        "somatic_auprc": 0.3181472653660947,
+        "somatic_t5": 4,
+        "somatic_t10": 6,
+        "somatic_t20": 7,
+        "cys_top1pct": 0.057123545254593094,
+        "cys_top5pct": 0.10406967484519548
+      },
+      {
+        "name": "NetMHCpan 4.2c EL (3-aa Flanks, X-Pad)",
+        "nut_astral_auprc": 0.0947588411911793,
+        "nut_astral_auprc_025": 0.0859473861781646,
+        "nut_astral_auroc": 0.9113172987294773,
+        "nut_astral_p500": 29.650000000000006,
+        "nut_bgs_auprc": 0.07704435514276371,
+        "nut_bgs_auprc_025": 0.053605383677350904,
+        "nut_cta_auprc": 0.19271680239198563,
+        "discovery_composite": 0.12150666624197622,
+        "prm_rho": 0.4087264688155829,
+        "full_2line_auprc": 0.1991747212616718,
+        "full_colo829_auprc": 0.25638898284763056,
+        "full_hcc1395_auprc": 0.14196045967571305,
+        "full_2line_auprc_025": 0.06683894370883647,
+        "full_colo829_auprc_025": 0.08059438899707154,
+        "full_hcc1395_auprc_025": 0.0530834984206014,
+        "full_2line_auroc": 0.8872545177629765,
+        "full_p500": 53.1,
+        "full_colo829_p500": 61.6,
+        "full_hcc1395_p500": 44.6,
+        "full_p500_025": 21.463698827787063,
+        "cta_auprc": 0.22565635379913473,
+        "cta_colo829_auprc": 0.3274598976452656,
+        "cta_hcc1395_auprc": 0.12385280995300384,
+        "somatic_auprc": 0.23243275099885186,
+        "somatic_t5": 2,
+        "somatic_t10": 5,
+        "somatic_t20": 8,
+        "cys_top1pct": 0.08257152733636458,
+        "cys_top5pct": 0.13542347243945024
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, X-Pad)",
+        "nut_astral_auprc": 0.09459679353445727,
+        "nut_astral_auprc_025": 0.0858137878021739,
+        "nut_astral_auroc": 0.9119551981104893,
+        "nut_astral_p500": 28.35,
+        "nut_bgs_auprc": 0.07776773156082911,
+        "nut_bgs_auprc_025": 0.05404464102960068,
+        "nut_cta_auprc": 0.17344160628539784,
+        "discovery_composite": 0.11526871046022807,
+        "prm_rho": 0.4078247005446163,
+        "full_2line_auprc": 0.2025372558389245,
+        "full_colo829_auprc": 0.25819254230007244,
+        "full_hcc1395_auprc": 0.14688196937777656,
+        "full_2line_auprc_025": 0.06892960316826124,
+        "full_colo829_auprc_025": 0.08211406748718632,
+        "full_hcc1395_auprc_025": 0.05574513884933616,
+        "full_2line_auroc": 0.8878578681327453,
+        "full_p500": 55.800000000000004,
+        "full_colo829_p500": 64.60000000000001,
+        "full_hcc1395_p500": 47.0,
+        "full_p500_025": 23.17185710294322,
+        "cta_auprc": 0.22641672045062694,
+        "cta_colo829_auprc": 0.33188417120397296,
+        "cta_hcc1395_auprc": 0.12094926969728093,
+        "somatic_auprc": 0.244908516713028,
+        "somatic_t5": 2,
+        "somatic_t10": 5,
+        "somatic_t20": 9,
+        "cys_top1pct": 0.0666070300948104,
+        "cys_top5pct": 0.1315525481326853
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
+        "nut_astral_auprc": 0.10275857845677941,
+        "nut_astral_auprc_025": 0.09348479001274837,
+        "nut_astral_auroc": 0.9110795416643354,
+        "nut_astral_p500": 32.1,
+        "nut_bgs_auprc": 0.08409843896164694,
+        "nut_bgs_auprc_025": 0.05895267730665404,
+        "nut_cta_auprc": 0.17999254004051934,
+        "discovery_composite": 0.12228318581964857,
+        "prm_rho": 0.4078247005446163,
+        "full_2line_auprc": 0.21678350756573733,
+        "full_colo829_auprc": 0.2707670454517318,
+        "full_hcc1395_auprc": 0.16279996967974286,
+        "full_2line_auprc_025": 0.0777541629351837,
+        "full_colo829_auprc_025": 0.09021433853975222,
+        "full_hcc1395_auprc_025": 0.06529398733061517,
+        "full_2line_auroc": 0.8847179538074292,
+        "full_p500": 63.2,
+        "full_colo829_p500": 72.2,
+        "full_hcc1395_p500": 54.2,
+        "full_p500_025": 28.555230830527982,
+        "cta_auprc": 0.23478402965649894,
+        "cta_colo829_auprc": 0.34686704674120683,
+        "cta_hcc1395_auprc": 0.12270101257179106,
+        "somatic_auprc": 0.35447373773859236,
+        "somatic_t5": 3,
+        "somatic_t10": 6,
+        "somatic_t20": 9,
+        "cys_top1pct": 0.05154480037888259,
+        "cys_top5pct": 0.11224957986703818
       },
       {
         "name": "MHCflurry 2.5.45 Flanked Uncompressed (inv_rank x HLA-C 0.50 x log2 A)",
@@ -5223,6 +6054,38 @@
         "cys_top5pct": 1.4195013178379998
       },
       {
+        "name": "Three-Model Flanked (MHCflurry x MHCPrime x NetMHCpan 4.2f Alanine-Flanked x Pepsickle)",
+        "nut_astral_auprc": 0.2024623212780618,
+        "nut_astral_auprc_025": 0.18670271856422566,
+        "nut_astral_auroc": 0.9402639412611501,
+        "nut_astral_p500": 52.150000000000006,
+        "nut_bgs_auprc": 0.15010276126827202,
+        "nut_bgs_auprc_025": 0.11070480229092734,
+        "nut_cta_auprc": 0.37650567712179883,
+        "discovery_composite": 0.2430235865560442,
+        "prm_rho": 0.4656505909203455,
+        "full_2line_auprc": 0.2880712594147589,
+        "full_colo829_auprc": 0.3402877638399557,
+        "full_hcc1395_auprc": 0.23585475498956215,
+        "full_2line_auprc_025": 0.11699099851287084,
+        "full_colo829_auprc_025": 0.12768426153863613,
+        "full_hcc1395_auprc_025": 0.10629773548710555,
+        "full_2line_auroc": 0.903654424788479,
+        "full_p500": 75.9,
+        "full_colo829_p500": 81.0,
+        "full_hcc1395_p500": 70.8,
+        "full_p500_025": 38.74202351896859,
+        "cta_auprc": 0.336223317668779,
+        "cta_colo829_auprc": 0.4213021340822453,
+        "cta_hcc1395_auprc": 0.2511445012553126,
+        "somatic_auprc": 0.5890962848355663,
+        "somatic_t5": 6,
+        "somatic_t10": 9,
+        "somatic_t20": 9,
+        "cys_top1pct": 0.09347177129259315,
+        "cys_top5pct": 0.15174790595377582
+      },
+      {
         "name": "Three-Model Equal (MHCflurry x MHCPrime x HLApollo x Pepsickle)",
         "nut_astral_auprc": 0.2381146652892987,
         "nut_astral_auprc_025": 0.22009693271157288,
@@ -5255,7 +6118,7 @@
         "cys_top5pct": 0.19278295895324776
       },
       {
-        "name": "Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint)",
+        "name": "Pan-Mammalian (MHCflurry x NetMHCpan 4.2c No-Flank x Pepsickle, SimpleTE Joint)",
         "nut_astral_auprc": 0.15677961534496537,
         "nut_astral_auprc_025": 0.14333510151881307,
         "nut_astral_auroc": 0.9220604069316507,
@@ -5285,6 +6148,38 @@
         "somatic_t20": 8,
         "cys_top1pct": 0.08351603341370543,
         "cys_top5pct": 0.1447698119108437
+      },
+      {
+        "name": "Pan-Mammalian (MHCflurry x NetMHCpan 4.2f Alanine-Flanked x Pepsickle, SimpleTE Joint)",
+        "nut_astral_auprc": 0.1587200496134566,
+        "nut_astral_auprc_025": 0.14515031385762542,
+        "nut_astral_auroc": 0.9257614955166319,
+        "nut_astral_p500": 43.4,
+        "nut_bgs_auprc": 0.12050779584320877,
+        "nut_bgs_auprc_025": 0.08721951574591363,
+        "nut_cta_auprc": 0.2763975095207464,
+        "discovery_composite": 0.18520845165913724,
+        "prm_rho": 0.40331585918978363,
+        "full_2line_auprc": 0.25833408995876683,
+        "full_colo829_auprc": 0.3207773705879966,
+        "full_hcc1395_auprc": 0.19589080932953712,
+        "full_2line_auprc_025": 0.0984913106130759,
+        "full_colo829_auprc_025": 0.11548054909113564,
+        "full_hcc1395_auprc_025": 0.08150207213501613,
+        "full_2line_auroc": 0.8893696317755946,
+        "full_p500": 68.5,
+        "full_colo829_p500": 77.2,
+        "full_hcc1395_p500": 59.8,
+        "full_p500_025": 33.09442018863575,
+        "cta_auprc": 0.2878675247306772,
+        "cta_colo829_auprc": 0.42348952711547755,
+        "cta_hcc1395_auprc": 0.1522455223458769,
+        "somatic_auprc": 0.503188775510204,
+        "somatic_t5": 6,
+        "somatic_t10": 7,
+        "somatic_t20": 9,
+        "cys_top1pct": 0.08596177571048648,
+        "cys_top5pct": 0.16527492327913368
       }
     ],
     "germline_all_alleles_vault": [
@@ -5427,6 +6322,29 @@
         "cys_top5pct": 0.9701654494667704
       },
       {
+        "name": "NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)",
+        "full_2line_auprc": 0.117482700868655,
+        "full_colo829_auprc": 0.12932503434248077,
+        "full_hcc1395_auprc": 0.10564036739482924,
+        "full_2line_auprc_025": 0.035312515515490916,
+        "full_colo829_auprc_025": 0.03312588669726571,
+        "full_hcc1395_auprc_025": 0.037499144333716115,
+        "full_2line_auroc": 0.8596816612590628,
+        "full_p500": 38.4,
+        "full_colo829_p500": 39.0,
+        "full_hcc1395_p500": 37.8,
+        "full_p500_025": 13.459159992322395,
+        "cta_auprc": 0.1489579403964475,
+        "cta_colo829_auprc": 0.20198292990325487,
+        "cta_hcc1395_auprc": 0.09593295088964013,
+        "somatic_auprc": 0.2830039329413634,
+        "somatic_t5": 3,
+        "somatic_t10": 7,
+        "somatic_t20": 8,
+        "cys_top1pct": 0.8357175257162901,
+        "cys_top5pct": 0.7829910856902698
+      },
+      {
         "name": "NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)",
         "full_2line_auprc": 0.15524253572021374,
         "full_colo829_auprc": 0.16100524167024105,
@@ -5448,6 +6366,98 @@
         "somatic_t20": 7,
         "cys_top1pct": 0.05520110728199966,
         "cys_top5pct": 0.09327703439954318
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (No-Flank, 1/%Rank x HLA-C 0.50 x log2 A)",
+        "full_2line_auprc": 0.15524253572021374,
+        "full_colo829_auprc": 0.16100524167024105,
+        "full_hcc1395_auprc": 0.1494798297701864,
+        "full_2line_auprc_025": 0.05144654085836709,
+        "full_colo829_auprc_025": 0.04427474109700885,
+        "full_hcc1395_auprc_025": 0.05861834061972533,
+        "full_2line_auroc": 0.8665476920353165,
+        "full_p500": 53.3,
+        "full_colo829_p500": 53.0,
+        "full_hcc1395_p500": 53.6,
+        "full_p500_025": 20.11595754542273,
+        "cta_auprc": 0.18229309427238688,
+        "cta_colo829_auprc": 0.2111917413043863,
+        "cta_hcc1395_auprc": 0.15339444724038745,
+        "somatic_auprc": 0.2674536120408625,
+        "somatic_t5": 4,
+        "somatic_t10": 6,
+        "somatic_t20": 7,
+        "cys_top1pct": 0.05520110728199966,
+        "cys_top5pct": 0.09327703439954318
+      },
+      {
+        "name": "NetMHCpan 4.2c EL (3-aa Flanks, X-Pad)",
+        "full_2line_auprc": 0.15732824838008685,
+        "full_colo829_auprc": 0.17269603708446069,
+        "full_hcc1395_auprc": 0.14196045967571305,
+        "full_2line_auprc_025": 0.04989815328709385,
+        "full_colo829_auprc_025": 0.0467128081535863,
+        "full_hcc1395_auprc_025": 0.0530834984206014,
+        "full_2line_auroc": 0.8812094817438274,
+        "full_p500": 43.7,
+        "full_colo829_p500": 42.8,
+        "full_hcc1395_p500": 44.6,
+        "full_p500_025": 15.791971954594821,
+        "cta_auprc": 0.16849891270806902,
+        "cta_colo829_auprc": 0.21314501546313422,
+        "cta_hcc1395_auprc": 0.12385280995300384,
+        "somatic_auprc": 0.22746008885707208,
+        "somatic_t5": 4,
+        "somatic_t10": 5,
+        "somatic_t20": 6,
+        "cys_top1pct": 0.07650084697587547,
+        "cys_top5pct": 0.124147359642132
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, X-Pad)",
+        "full_2line_auprc": 0.160892113902263,
+        "full_colo829_auprc": 0.17490225842674942,
+        "full_hcc1395_auprc": 0.14688196937777656,
+        "full_2line_auprc_025": 0.05170165457281523,
+        "full_colo829_auprc_025": 0.04765817029629431,
+        "full_hcc1395_auprc_025": 0.05574513884933616,
+        "full_2line_auroc": 0.8815801903356517,
+        "full_p500": 47.0,
+        "full_colo829_p500": 47.0,
+        "full_hcc1395_p500": 47.0,
+        "full_p500_025": 16.861579148981825,
+        "cta_auprc": 0.16486534512572634,
+        "cta_colo829_auprc": 0.20878142055417176,
+        "cta_hcc1395_auprc": 0.12094926969728093,
+        "somatic_auprc": 0.2156745562290675,
+        "somatic_t5": 2,
+        "somatic_t10": 5,
+        "somatic_t20": 7,
+        "cys_top1pct": 0.066215726545869,
+        "cys_top5pct": 0.12027458249687079
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
+        "full_2line_auprc": 0.1744852170740277,
+        "full_colo829_auprc": 0.18617046446831254,
+        "full_hcc1395_auprc": 0.16279996967974286,
+        "full_2line_auprc_025": 0.058781629274139005,
+        "full_colo829_auprc_025": 0.05226927121766283,
+        "full_hcc1395_auprc_025": 0.06529398733061517,
+        "full_2line_auroc": 0.8775665779607646,
+        "full_p500": 52.8,
+        "full_colo829_p500": 51.4,
+        "full_hcc1395_p500": 54.2,
+        "full_p500_025": 21.170900347462037,
+        "cta_auprc": 0.1695570863716019,
+        "cta_colo829_auprc": 0.21641316017141277,
+        "cta_hcc1395_auprc": 0.12270101257179106,
+        "somatic_auprc": 0.3343432044646767,
+        "somatic_t5": 3,
+        "somatic_t10": 6,
+        "somatic_t20": 9,
+        "cys_top1pct": 0.04623071100786632,
+        "cys_top5pct": 0.09910745215789644
       },
       {
         "name": "MHCflurry 2.5.45 Flanked Uncompressed (inv_rank x HLA-C 0.50 x log2 A)",
@@ -5657,6 +6667,29 @@
         "cys_top5pct": 1.4334409168842699
       },
       {
+        "name": "Three-Model Flanked (MHCflurry x MHCPrime x NetMHCpan 4.2f Alanine-Flanked x Pepsickle)",
+        "full_2line_auprc": 0.24335257533050636,
+        "full_colo829_auprc": 0.25085039567145057,
+        "full_hcc1395_auprc": 0.23585475498956215,
+        "full_2line_auprc_025": 0.09134507762001906,
+        "full_colo829_auprc_025": 0.07639241975293258,
+        "full_hcc1395_auprc_025": 0.10629773548710555,
+        "full_2line_auroc": 0.9026052569818694,
+        "full_p500": 64.9,
+        "full_colo829_p500": 59.0,
+        "full_hcc1395_p500": 70.8,
+        "full_p500_025": 29.43161677255457,
+        "cta_auprc": 0.3105440698287398,
+        "cta_colo829_auprc": 0.36994363840216693,
+        "cta_hcc1395_auprc": 0.2511445012553126,
+        "somatic_auprc": 0.5010010467403283,
+        "somatic_t5": 6,
+        "somatic_t10": 8,
+        "somatic_t20": 9,
+        "cys_top1pct": 0.09527934349189447,
+        "cys_top5pct": 0.15245482097976176
+      },
+      {
         "name": "Three-Model Equal (MHCflurry x MHCPrime x HLApollo x Pepsickle)",
         "full_2line_auprc": 0.26561302412406673,
         "full_colo829_auprc": 0.2791111907181828,
@@ -5680,7 +6713,7 @@
         "cys_top5pct": 0.19886337398561738
       },
       {
-        "name": "Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint)",
+        "name": "Pan-Mammalian (MHCflurry x NetMHCpan 4.2c No-Flank x Pepsickle, SimpleTE Joint)",
         "full_2line_auprc": 0.21765933574215068,
         "full_colo829_auprc": 0.23699161244522854,
         "full_hcc1395_auprc": 0.19832705903907283,
@@ -5701,6 +6734,29 @@
         "somatic_t20": 8,
         "cys_top1pct": 0.08193195421458392,
         "cys_top5pct": 0.14008929551462015
+      },
+      {
+        "name": "Pan-Mammalian (MHCflurry x NetMHCpan 4.2f Alanine-Flanked x Pepsickle, SimpleTE Joint)",
+        "full_2line_auprc": 0.21928085818119264,
+        "full_colo829_auprc": 0.24267090703284816,
+        "full_hcc1395_auprc": 0.19589080932953712,
+        "full_2line_auprc_025": 0.07810279937067986,
+        "full_colo829_auprc_025": 0.07470352660634359,
+        "full_hcc1395_auprc_025": 0.08150207213501613,
+        "full_2line_auroc": 0.8849972175238701,
+        "full_p500": 61.3,
+        "full_colo829_p500": 62.8,
+        "full_hcc1395_p500": 59.8,
+        "full_p500_025": 26.824095553313942,
+        "cta_auprc": 0.257693663903144,
+        "cta_colo829_auprc": 0.36314180546041114,
+        "cta_hcc1395_auprc": 0.1522455223458769,
+        "somatic_auprc": 0.40275587507730365,
+        "somatic_t5": 6,
+        "somatic_t10": 6,
+        "somatic_t20": 8,
+        "cys_top1pct": 0.08404831396024622,
+        "cys_top5pct": 0.15650229410311822
       }
     ],
     "discovery_greedy_step5_weights": {
@@ -6265,5 +7321,979 @@
         "cys_top5pct": 0.23757707619905527
       }
     ]
+  },
+  "exp8_netmhc_minor_versions_and_flanks": {
+    "class1_parity_audit": {
+      "n_peptides": 10000,
+      "alleles": [
+        "HLA-A*02:01",
+        "HLA-B*07:06",
+        "HLA-B*18:01",
+        "HLA-C*05:01",
+        "HLA-C*07:02"
+      ],
+      "n_pairs": 50000,
+      "elapsed_sec": 55.67,
+      "contrasts": {
+        "4.2c_plain_vs_cached_nmp42_el_pr": {
+          "n_total": 10000,
+          "n_changed_gt_1e-6": 1,
+          "pct_changed": 0.01,
+          "max_abs_diff": 0.00099945068359375,
+          "median_abs_diff": 0.0,
+          "mean_abs_diff": 9.994506910970813e-08
+        },
+        "4.2c_plain_vs_cached_nmp42_ba_pr": {
+          "n_total": 10000,
+          "n_changed_gt_1e-6": 1,
+          "pct_changed": 0.01,
+          "max_abs_diff": 0.001000046730041504,
+          "median_abs_diff": 0.0,
+          "mean_abs_diff": 1.0000467653981104e-07
+        },
+        "4.2c_vs_4.2f_plain_el_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 0,
+          "pct_changed": 0.0,
+          "max_abs_diff": 0.0,
+          "median_abs_diff": 0.0,
+          "mean_abs_diff": 0.0
+        },
+        "4.2c_vs_4.2f_plain_ba_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 0,
+          "pct_changed": 0.0,
+          "max_abs_diff": 0.0,
+          "median_abs_diff": 0.0,
+          "mean_abs_diff": 0.0
+        },
+        "4.2c_vs_4.2f_flank_el_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 49787,
+          "pct_changed": 99.574,
+          "max_abs_diff": 50.71000289916992,
+          "median_abs_diff": 0.9689998626708984,
+          "mean_abs_diff": 2.2557919025421143
+        },
+        "4.2c_vs_4.2f_flank_ba_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 49809,
+          "pct_changed": 99.618,
+          "max_abs_diff": 36.03099822998047,
+          "median_abs_diff": 0.9689998626708984,
+          "mean_abs_diff": 1.913851261138916
+        },
+        "4.2c_plain_vs_flank_el_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 49937,
+          "pct_changed": 99.874,
+          "max_abs_diff": 67.0250015258789,
+          "median_abs_diff": 2.4175000190734863,
+          "mean_abs_diff": 5.1624860763549805
+        },
+        "4.2c_plain_vs_flank_ba_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 49949,
+          "pct_changed": 99.898,
+          "max_abs_diff": 76.41299438476562,
+          "median_abs_diff": 3.373000144958496,
+          "mean_abs_diff": 5.834466457366943
+        },
+        "4.2f_plain_vs_flank_el_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 49940,
+          "pct_changed": 99.88,
+          "max_abs_diff": 66.30900573730469,
+          "median_abs_diff": 2.482998847961426,
+          "mean_abs_diff": 5.079931259155273
+        },
+        "4.2f_plain_vs_flank_ba_pr": {
+          "n_total": 50000,
+          "n_changed_gt_1e-6": 49950,
+          "pct_changed": 99.9,
+          "max_abs_diff": 73.5270004272461,
+          "median_abs_diff": 3.3919992446899414,
+          "mean_abs_diff": 5.9094061851501465
+        }
+      }
+    },
+    "class1_head_to_head": [
+      {
+        "name": "NetMHCpan 4.2c BA (No-Flank)",
+        "nut_astral_auprc": 0.0250946486196496,
+        "nut_astral_auprc_025": 0.022082076992767333,
+        "nut_bgs_auprc": 0.02103549163582102,
+        "nut_cta_auprc": 0.03728886060492087,
+        "discovery_composite": 0.027806333620130495,
+        "prm_rho": 0.4546039296010054,
+        "nut_cys_top1pct": 0.7395040324816714,
+        "nut_cys_top5pct": 0.8291483651857033,
+        "nut_fp500_short_c_pct": 0.5058264962828237,
+        "full_2line_auprc": 0.10861684958261225,
+        "full_colo829_auprc": 0.13538243012248644,
+        "full_hcc1395_auprc": 0.08185126904273808,
+        "full_2line_auprc_025": 0.03156324278549611,
+        "full_p500": 37.0,
+        "val_fp500_short_c_pct": 0.9555009555009555,
+        "cta_auprc": 0.13983651301893796,
+        "somatic_auprc": 0.2883544596275721,
+        "somatic_t5": 3,
+        "somatic_t10": 6,
+        "somatic_t20": 7,
+        "val_cys_top1pct": 1.0066538710710713,
+        "val_cys_top5pct": 1.0229858980971762
+      },
+      {
+        "name": "NetMHCpan 4.2f BA (No-Flank)",
+        "nut_astral_auprc": 0.0250946486196496,
+        "nut_astral_auprc_025": 0.022082076992767333,
+        "nut_bgs_auprc": 0.02103549163582102,
+        "nut_cta_auprc": 0.03728886060492087,
+        "discovery_composite": 0.027806333620130495,
+        "prm_rho": 0.4546039296010054,
+        "nut_cys_top1pct": 0.7395040324816714,
+        "nut_cys_top5pct": 0.8291483651857033,
+        "nut_fp500_short_c_pct": 0.5058264962828237,
+        "full_2line_auprc": 0.10861684958261225,
+        "full_colo829_auprc": 0.13538243012248644,
+        "full_hcc1395_auprc": 0.08185126904273808,
+        "full_2line_auprc_025": 0.03156324278549611,
+        "full_p500": 37.0,
+        "val_fp500_short_c_pct": 0.9555009555009555,
+        "cta_auprc": 0.13983651301893796,
+        "somatic_auprc": 0.2883544596275721,
+        "somatic_t5": 3,
+        "somatic_t10": 6,
+        "somatic_t20": 7,
+        "val_cys_top1pct": 1.0066538710710713,
+        "val_cys_top5pct": 1.0229858980971762
+      },
+      {
+        "name": "NetMHCpan 4.2c BA (3-aa Flanks, DTU X-Pad)",
+        "nut_astral_auprc": 0.0449146276771985,
+        "nut_astral_auprc_025": 0.039563410800899736,
+        "nut_bgs_auprc": 0.036956366668078666,
+        "nut_cta_auprc": 0.09515178200517846,
+        "discovery_composite": 0.059007592116818545,
+        "prm_rho": 0.42980530214942564,
+        "nut_cys_top1pct": 0.8522453769978593,
+        "nut_cys_top5pct": 0.8219121961053326,
+        "nut_fp500_short_c_pct": 22.970867475600397,
+        "full_2line_auprc": 0.1395049917822767,
+        "full_colo829_auprc": 0.1799696563849252,
+        "full_hcc1395_auprc": 0.09904032717962821,
+        "full_2line_auprc_025": 0.0422116029329362,
+        "full_p500": 42.400000000000006,
+        "val_fp500_short_c_pct": 27.343317376912,
+        "cta_auprc": 0.16764951343780496,
+        "somatic_auprc": 0.24147622095493032,
+        "somatic_t5": 2,
+        "somatic_t10": 5,
+        "somatic_t20": 7,
+        "val_cys_top1pct": 0.9687545412921053,
+        "val_cys_top5pct": 0.8941889949042843
+      },
+      {
+        "name": "NetMHCpan 4.2f BA (3-aa Flanks, DTU X-Pad)",
+        "nut_astral_auprc": 0.045166662473051955,
+        "nut_astral_auprc_025": 0.0399414279706022,
+        "nut_bgs_auprc": 0.03710223535649551,
+        "nut_cta_auprc": 0.11199021552412751,
+        "discovery_composite": 0.06475303778455832,
+        "prm_rho": 0.4689195009025992,
+        "nut_cys_top1pct": 0.8756164722797575,
+        "nut_cys_top5pct": 0.8079099363836791,
+        "nut_fp500_short_c_pct": 17.01167374196488,
+        "full_2line_auprc": 0.14055784885303246,
+        "full_colo829_auprc": 0.18087859039681783,
+        "full_hcc1395_auprc": 0.10023710730924709,
+        "full_2line_auprc_025": 0.04266873060219559,
+        "full_p500": 43.3,
+        "val_fp500_short_c_pct": 18.467125382263,
+        "cta_auprc": 0.18813208638550105,
+        "somatic_auprc": 0.24264944015883866,
+        "somatic_t5": 3,
+        "somatic_t10": 5,
+        "somatic_t20": 8,
+        "val_cys_top1pct": 0.9405152795300256,
+        "val_cys_top5pct": 0.8671611190113895
+      },
+      {
+        "name": "NetMHCpan 4.2c BA (3-aa Flanks, Alanine-Pad)",
+        "nut_astral_auprc": 0.04645112937672927,
+        "nut_astral_auprc_025": 0.04096579824679532,
+        "nut_bgs_auprc": 0.03796564481622321,
+        "nut_cta_auprc": 0.09944982359755089,
+        "discovery_composite": 0.06128886593016778,
+        "prm_rho": 0.42980530214942564,
+        "nut_cys_top1pct": 0.8570841614358098,
+        "nut_cys_top5pct": 0.8168955822337184,
+        "nut_fp500_short_c_pct": 1.4670185446943202,
+        "full_2line_auprc": 0.14520176183663291,
+        "full_colo829_auprc": 0.18511561626406287,
+        "full_hcc1395_auprc": 0.10528790740920298,
+        "full_2line_auprc_025": 0.04471310487514238,
+        "full_p500": 46.0,
+        "val_fp500_short_c_pct": 2.0563332818489446,
+        "cta_auprc": 0.17373270902922258,
+        "somatic_auprc": 0.28839616425082426,
+        "somatic_t5": 3,
+        "somatic_t10": 5,
+        "somatic_t20": 9,
+        "val_cys_top1pct": 0.9680250424582423,
+        "val_cys_top5pct": 0.8875889165392794
+      },
+      {
+        "name": "NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)",
+        "nut_astral_auprc": 0.04655952046200143,
+        "nut_astral_auprc_025": 0.04123196221890668,
+        "nut_bgs_auprc": 0.038031197549729584,
+        "nut_cta_auprc": 0.11804330242610643,
+        "discovery_composite": 0.06754467347927916,
+        "prm_rho": 0.4689195009025992,
+        "nut_cys_top1pct": 0.865428829061432,
+        "nut_cys_top5pct": 0.8032321636614301,
+        "nut_fp500_short_c_pct": 1.3115622203850281,
+        "full_2line_auprc": 0.14541854648555783,
+        "full_colo829_auprc": 0.18519672557628641,
+        "full_hcc1395_auprc": 0.10564036739482924,
+        "full_2line_auprc_025": 0.04480210004004822,
+        "full_p500": 46.1,
+        "val_fp500_short_c_pct": 1.9003497489704968,
+        "cta_auprc": 0.193425817224817,
+        "somatic_auprc": 0.31683092969939464,
+        "somatic_t5": 3,
+        "somatic_t10": 7,
+        "somatic_t20": 8,
+        "val_cys_top1pct": 0.9326635610492977,
+        "val_cys_top5pct": 0.860749882423482
+      },
+      {
+        "name": "NetMHCpan 4.2c EL (No-Flank)",
+        "nut_astral_auprc": 0.08861521312674438,
+        "nut_astral_auprc_025": 0.0801891590499437,
+        "nut_bgs_auprc": 0.07344071394923844,
+        "nut_cta_auprc": 0.17744004966829513,
+        "discovery_composite": 0.11316532558142599,
+        "prm_rho": 0.36127091355596885,
+        "nut_cys_top1pct": 0.03107392384593689,
+        "nut_cys_top5pct": 0.06154287926465994,
+        "nut_fp500_short_c_pct": 0.6371984034863765,
+        "full_2line_auprc": 0.1924824325342397,
+        "full_colo829_auprc": 0.23548503529829296,
+        "full_hcc1395_auprc": 0.1494798297701864,
+        "full_2line_auprc_025": 0.066115647728751,
+        "full_p500": 60.10000000000001,
+        "val_fp500_short_c_pct": 0.7304356803634111,
+        "cta_auprc": 0.21728502145695722,
+        "somatic_auprc": 0.3181472653660947,
+        "somatic_t5": 4,
+        "somatic_t10": 6,
+        "somatic_t20": 7,
+        "val_cys_top1pct": 0.057123545254593094,
+        "val_cys_top5pct": 0.10406967484519548
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (No-Flank)",
+        "nut_astral_auprc": 0.08861521312674438,
+        "nut_astral_auprc_025": 0.0801891590499437,
+        "nut_bgs_auprc": 0.07344071394923844,
+        "nut_cta_auprc": 0.17744004966829513,
+        "discovery_composite": 0.11316532558142599,
+        "prm_rho": 0.36127091355596885,
+        "nut_cys_top1pct": 0.03107392384593689,
+        "nut_cys_top5pct": 0.06154287926465994,
+        "nut_fp500_short_c_pct": 0.6371984034863765,
+        "full_2line_auprc": 0.1924824325342397,
+        "full_colo829_auprc": 0.23548503529829296,
+        "full_hcc1395_auprc": 0.1494798297701864,
+        "full_2line_auprc_025": 0.066115647728751,
+        "full_p500": 60.10000000000001,
+        "val_fp500_short_c_pct": 0.7304356803634111,
+        "cta_auprc": 0.21728502145695722,
+        "somatic_auprc": 0.3181472653660947,
+        "somatic_t5": 4,
+        "somatic_t10": 6,
+        "somatic_t20": 7,
+        "val_cys_top1pct": 0.057123545254593094,
+        "val_cys_top5pct": 0.10406967484519548
+      },
+      {
+        "name": "NetMHCpan 4.2c EL (3-aa Flanks, DTU X-Pad)",
+        "nut_astral_auprc": 0.0947588411911793,
+        "nut_astral_auprc_025": 0.0859473861781646,
+        "nut_bgs_auprc": 0.07704435514276371,
+        "nut_cta_auprc": 0.19271680239198563,
+        "discovery_composite": 0.12150666624197622,
+        "prm_rho": 0.4087264688155829,
+        "nut_cys_top1pct": 0.062147783373549474,
+        "nut_cys_top5pct": 0.09505914857110538,
+        "nut_fp500_short_c_pct": 39.12302275298701,
+        "full_2line_auprc": 0.1991747212616718,
+        "full_colo829_auprc": 0.25638898284763056,
+        "full_hcc1395_auprc": 0.14196045967571305,
+        "full_2line_auprc_025": 0.06683894370883647,
+        "full_p500": 53.1,
+        "val_fp500_short_c_pct": 49.45096269554753,
+        "cta_auprc": 0.22565635379913473,
+        "somatic_auprc": 0.23243275099885186,
+        "somatic_t5": 2,
+        "somatic_t10": 5,
+        "somatic_t20": 8,
+        "val_cys_top1pct": 0.08257152733636458,
+        "val_cys_top5pct": 0.13542347243945024
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, DTU X-Pad)",
+        "nut_astral_auprc": 0.09459679353445727,
+        "nut_astral_auprc_025": 0.0858137878021739,
+        "nut_bgs_auprc": 0.07776773156082911,
+        "nut_cta_auprc": 0.17344160628539784,
+        "discovery_composite": 0.11526871046022807,
+        "prm_rho": 0.4078247005446163,
+        "nut_cys_top1pct": 0.05708203552591589,
+        "nut_cys_top5pct": 0.0919908608755552,
+        "nut_fp500_short_c_pct": 28.776786049053957,
+        "full_2line_auprc": 0.2025372558389245,
+        "full_colo829_auprc": 0.25819254230007244,
+        "full_hcc1395_auprc": 0.14688196937777656,
+        "full_2line_auprc_025": 0.06892960316826124,
+        "full_p500": 55.800000000000004,
+        "val_fp500_short_c_pct": 34.12216181643748,
+        "cta_auprc": 0.22641672045062694,
+        "somatic_auprc": 0.244908516713028,
+        "somatic_t5": 2,
+        "somatic_t10": 5,
+        "somatic_t20": 9,
+        "val_cys_top1pct": 0.0666070300948104,
+        "val_cys_top5pct": 0.1315525481326853
+      },
+      {
+        "name": "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)",
+        "nut_astral_auprc": 0.10587894494860112,
+        "nut_astral_auprc_025": 0.09648699735015258,
+        "nut_bgs_auprc": 0.08482017137666258,
+        "nut_cta_auprc": 0.201492604962609,
+        "discovery_composite": 0.13073057376262423,
+        "prm_rho": 0.4087264688155829,
+        "nut_cys_top1pct": 0.04108841566812073,
+        "nut_cys_top5pct": 0.08197024049266055,
+        "nut_fp500_short_c_pct": 1.4867750315614539,
+        "full_2line_auprc": 0.21721436387027276,
+        "full_colo829_auprc": 0.27202518988068597,
+        "full_hcc1395_auprc": 0.16240353785985956,
+        "full_2line_auprc_025": 0.0781694945399943,
+        "full_p500": 63.5,
+        "val_fp500_short_c_pct": 2.3303326310413075,
+        "cta_auprc": 0.23428875054820647,
+        "somatic_auprc": 0.33856491701657593,
+        "somatic_t5": 3,
+        "somatic_t10": 4,
+        "somatic_t20": 9,
+        "val_cys_top1pct": 0.053003798046608326,
+        "val_cys_top5pct": 0.11011244565044695
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
+        "nut_astral_auprc": 0.10275857845677941,
+        "nut_astral_auprc_025": 0.09348479001274837,
+        "nut_bgs_auprc": 0.08409843896164694,
+        "nut_cta_auprc": 0.17999254004051934,
+        "discovery_composite": 0.12228318581964857,
+        "prm_rho": 0.4078247005446163,
+        "nut_cys_top1pct": 0.0405903695701331,
+        "nut_cys_top5pct": 0.08170020342480483,
+        "nut_fp500_short_c_pct": 1.6665431555374435,
+        "full_2line_auprc": 0.21678350756573733,
+        "full_colo829_auprc": 0.2707670454517318,
+        "full_hcc1395_auprc": 0.16279996967974286,
+        "full_2line_auprc_025": 0.0777541629351837,
+        "full_p500": 63.2,
+        "val_fp500_short_c_pct": 1.5927869058465018,
+        "cta_auprc": 0.23478402965649894,
+        "somatic_auprc": 0.35447373773859236,
+        "somatic_t5": 3,
+        "somatic_t10": 6,
+        "somatic_t20": 9,
+        "val_cys_top1pct": 0.05154480037888259,
+        "val_cys_top5pct": 0.11224957986703818
+      },
+      {
+        "name": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad, Active Runner-Up)",
+        "nut_astral_auprc": 0.10291049853176293,
+        "nut_astral_auprc_025": 0.09366549633987752,
+        "nut_bgs_auprc": 0.08410061480717469,
+        "nut_cta_auprc": 0.17999254004051934,
+        "discovery_composite": 0.12233455112648565,
+        "prm_rho": 0.4968743173025618,
+        "nut_cys_top1pct": 0.0405903695701331,
+        "nut_cys_top5pct": 0.08162160477281624,
+        "nut_fp500_short_c_pct": 1.6665431555374435,
+        "full_2line_auprc": 0.2172328213844883,
+        "full_colo829_auprc": 0.27166567308923373,
+        "full_hcc1395_auprc": 0.16279996967974286,
+        "full_2line_auprc_025": 0.07786689250956283,
+        "full_p500": 63.2,
+        "val_fp500_short_c_pct": 1.5927869058465018,
+        "cta_auprc": 0.23383654963528883,
+        "somatic_auprc": 0.35447373773859236,
+        "somatic_t5": 3,
+        "somatic_t10": 6,
+        "somatic_t20": 9,
+        "val_cys_top1pct": 0.05154480037888259,
+        "val_cys_top5pct": 0.11224957986703818
+      }
+    ],
+    "class2_2025_2026_monoallelic": {
+      "n_rows": 94952,
+      "n_positives": 8632,
+      "n_alleles": 42,
+      "n_terminal_rows": 2340,
+      "studies": [
+        "pmid:40684438",
+        "pmid:41534530",
+        "pmid:42155283",
+        "pmid:42433597"
+      ],
+      "years": [
+        2025,
+        2026
+      ],
+      "models": [
+        {
+          "name": "NetMHCIIpan 4.3b BA (No-Flank)",
+          "auprc": 0.3235431791252005,
+          "auroc": 0.7448033787409566,
+          "interior_auprc": 0.32972989422959426,
+          "interior_auroc": 0.7618235788295605,
+          "precision_top1pct": 70.0,
+          "fp_top1_terminal_pct": 1.4035087719298245,
+          "recall_top10pct": 36.72381835032437,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3041844790021018,
+              "auroc": 0.7362775046117793,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.41614586383286334,
+              "auroc": 0.8001859353210704,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.7685845196347599,
+              "auroc": 0.9492638144988869,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3h BA (No-Flank)",
+          "auprc": 0.3235431791252005,
+          "auroc": 0.7448033787409566,
+          "interior_auprc": 0.32972989422959426,
+          "interior_auroc": 0.7618235788295605,
+          "precision_top1pct": 70.0,
+          "fp_top1_terminal_pct": 1.4035087719298245,
+          "recall_top10pct": 36.72381835032437,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3041844790021018,
+              "auroc": 0.7362775046117793,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.41614586383286334,
+              "auroc": 0.8001859353210704,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.7685845196347599,
+              "auroc": 0.9492638144988869,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3k BA (No-Flank)",
+          "auprc": 0.32354200980460024,
+          "auroc": 0.7448033948458695,
+          "interior_auprc": 0.32972865614697433,
+          "interior_auroc": 0.7618235855949421,
+          "precision_top1pct": 70.0,
+          "fp_top1_terminal_pct": 1.4035087719298245,
+          "recall_top10pct": 36.72381835032437,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3041831608858489,
+              "auroc": 0.7362775014961332,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.41614593178184633,
+              "auroc": 0.8001859353210704,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.7685852596469605,
+              "auroc": 0.9492660186470938,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3b BA (3-aa Flanks, DTU X-Pad)",
+          "auprc": 0.3845448339500576,
+          "auroc": 0.7740909508050738,
+          "interior_auprc": 0.38933617934102593,
+          "interior_auroc": 0.7879792835898431,
+          "precision_top1pct": 80.21052631578948,
+          "fp_top1_terminal_pct": 4.25531914893617,
+          "recall_top10pct": 41.72845227062095,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3659327737978198,
+              "auroc": 0.7665704147535561,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.4732534177657308,
+              "auroc": 0.824440835743047,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.813178478856198,
+              "auroc": 0.9588121845312879,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3h BA (3-aa Flanks, DTU X-Pad)",
+          "auprc": 0.3845448339500576,
+          "auroc": 0.7740909508050738,
+          "interior_auprc": 0.38933617934102593,
+          "interior_auroc": 0.7879792835898431,
+          "precision_top1pct": 80.21052631578948,
+          "fp_top1_terminal_pct": 4.25531914893617,
+          "recall_top10pct": 41.72845227062095,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3659327737978198,
+              "auroc": 0.7665704147535561,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.4732534177657308,
+              "auroc": 0.824440835743047,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.813178478856198,
+              "auroc": 0.9588121845312879,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3k BA (3-aa Flanks, DTU X-Pad)",
+          "auprc": 0.3921571969000394,
+          "auroc": 0.7824130927896372,
+          "interior_auprc": 0.39000841860977653,
+          "interior_auroc": 0.7865628171577984,
+          "precision_top1pct": 80.0,
+          "fp_top1_terminal_pct": 15.789473684210526,
+          "recall_top10pct": 42.006487488415196,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.37538571178390195,
+              "auroc": 0.7759782855983125,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.4654627657937474,
+              "auroc": 0.8166656605231544,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8022353649844867,
+              "auroc": 0.9584969913376975,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3b BA (3-aa Flanks, Alanine-Pad)",
+          "auprc": 0.3826440903437294,
+          "auroc": 0.7735301099600512,
+          "interior_auprc": 0.38933617934102593,
+          "interior_auroc": 0.7879792835898431,
+          "precision_top1pct": 79.89473684210526,
+          "fp_top1_terminal_pct": 1.0471204188481675,
+          "recall_top10pct": 41.38090824837813,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3638658808643184,
+              "auroc": 0.7659562134269888,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.47296333949514696,
+              "auroc": 0.8244302712361681,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8140447360950572,
+              "auroc": 0.9589929246842558,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3h BA (3-aa Flanks, Alanine-Pad)",
+          "auprc": 0.3826440903437294,
+          "auroc": 0.7735301099600512,
+          "interior_auprc": 0.38933617934102593,
+          "interior_auroc": 0.7879792835898431,
+          "precision_top1pct": 79.89473684210526,
+          "fp_top1_terminal_pct": 1.0471204188481675,
+          "recall_top10pct": 41.38090824837813,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3638658808643184,
+              "auroc": 0.7659562134269888,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.47296333949514696,
+              "auroc": 0.8244302712361681,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8140447360950572,
+              "auroc": 0.9589929246842558,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3k BA (3-aa Flanks, Alanine-Pad)",
+          "auprc": 0.3834923615781536,
+          "auroc": 0.7719018844680784,
+          "interior_auprc": 0.39000841860977653,
+          "interior_auroc": 0.7865628171577984,
+          "precision_top1pct": 80.63157894736842,
+          "fp_top1_terminal_pct": 1.0869565217391304,
+          "recall_top10pct": 40.99860982391103,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.3659094439312217,
+              "auroc": 0.7645977333301097,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.47537487247483223,
+              "auroc": 0.81782654890763,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8012628332263666,
+              "auroc": 0.9582380039233838,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3b EL (No-Flank)",
+          "auprc": 0.4729542430385096,
+          "auroc": 0.7931575478949375,
+          "interior_auprc": 0.49029750724877513,
+          "interior_auroc": 0.8116578867424162,
+          "precision_top1pct": 93.78947368421052,
+          "fp_top1_terminal_pct": 3.389830508474576,
+          "recall_top10pct": 46.5129749768304,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.4416121379310286,
+              "auroc": 0.7796798779613904,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.7921004072455726,
+              "auroc": 0.969093686047003,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8980146684802918,
+              "auroc": 0.9832220238488836,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3h EL (No-Flank)",
+          "auprc": 0.4729542430385096,
+          "auroc": 0.7931575478949375,
+          "interior_auprc": 0.49029750724877513,
+          "interior_auroc": 0.8116578867424162,
+          "precision_top1pct": 93.78947368421052,
+          "fp_top1_terminal_pct": 3.389830508474576,
+          "recall_top10pct": 46.5129749768304,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.4416121379310286,
+              "auroc": 0.7796798779613904,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.7921004072455726,
+              "auroc": 0.969093686047003,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8980146684802918,
+              "auroc": 0.9832220238488836,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3k EL (No-Flank)",
+          "auprc": 0.4729588330849453,
+          "auroc": 0.7931580478182781,
+          "interior_auprc": 0.4903011472201161,
+          "interior_auroc": 0.811654903209152,
+          "precision_top1pct": 93.89473684210526,
+          "fp_top1_terminal_pct": 3.4482758620689653,
+          "recall_top10pct": 46.5129749768304,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.4416170812731538,
+              "auroc": 0.7796804933014856,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.7921056769341265,
+              "auroc": 0.9690945915761641,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8980146684802918,
+              "auroc": 0.9832220238488836,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3b EL (3-aa Flanks, DTU X-Pad)",
+          "auprc": 0.5265479163583737,
+          "auroc": 0.824951516159455,
+          "interior_auprc": 0.5419178076776963,
+          "interior_auroc": 0.835844237794111,
+          "precision_top1pct": 96.84210526315789,
+          "fp_top1_terminal_pct": 0.0,
+          "recall_top10pct": 50.3822984244671,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.4974329968757061,
+              "auroc": 0.8143102152811721,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.842350248825689,
+              "auroc": 0.9697154827375958,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.9033339951996897,
+              "auroc": 0.9817970420331064,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad)",
+          "auprc": 0.5265479163583737,
+          "auroc": 0.824951516159455,
+          "interior_auprc": 0.5419178076776963,
+          "interior_auroc": 0.835844237794111,
+          "precision_top1pct": 96.84210526315789,
+          "fp_top1_terminal_pct": 0.0,
+          "recall_top10pct": 50.3822984244671,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.4974329968757061,
+              "auroc": 0.8143102152811721,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.842350248825689,
+              "auroc": 0.9697154827375958,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.9033339951996897,
+              "auroc": 0.9817970420331064,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad)",
+          "auprc": 0.540251047645319,
+          "auroc": 0.8463150932399306,
+          "interior_auprc": 0.5462421687353393,
+          "interior_auroc": 0.8394169846753058,
+          "precision_top1pct": 88.10526315789474,
+          "fp_top1_terminal_pct": 80.53097345132744,
+          "recall_top10pct": 54.58758109360519,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.5186105079427485,
+              "auroc": 0.8374910947046729,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.7385114861126193,
+              "auroc": 0.9631476797324463,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8750392465392804,
+              "auroc": 0.9810013445304062,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3b EL (3-aa Flanks, Alanine-Pad)",
+          "auprc": 0.5459959794829522,
+          "auroc": 0.8347855585205297,
+          "interior_auprc": 0.5419178076776963,
+          "interior_auroc": 0.835844237794111,
+          "precision_top1pct": 96.94736842105263,
+          "fp_top1_terminal_pct": 3.4482758620689653,
+          "recall_top10pct": 52.768767377201115,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.519203895477503,
+              "auroc": 0.8248564489449052,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.8334769047176965,
+              "auroc": 0.9688911493579798,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8995767974182013,
+              "auroc": 0.981393682911239,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)",
+          "auprc": 0.5459959794829522,
+          "auroc": 0.8347855585205297,
+          "interior_auprc": 0.5419178076776963,
+          "interior_auroc": 0.835844237794111,
+          "precision_top1pct": 96.94736842105263,
+          "fp_top1_terminal_pct": 3.4482758620689653,
+          "recall_top10pct": 52.768767377201115,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.519203895477503,
+              "auroc": 0.8248564489449052,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.8334769047176965,
+              "auroc": 0.9688911493579798,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.8995767974182013,
+              "auroc": 0.981393682911239,
+              "n_pos": 213
+            }
+          }
+        },
+        {
+          "name": "NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)",
+          "auprc": 0.5272380659957403,
+          "auroc": 0.8240446948108252,
+          "interior_auprc": 0.5462421687353393,
+          "interior_auroc": 0.8394169846753058,
+          "precision_top1pct": 96.3157894736842,
+          "fp_top1_terminal_pct": 0.0,
+          "recall_top10pct": 50.915199258572756,
+          "by_locus": {
+            "HLA-DR": {
+              "auprc": 0.4977816247655815,
+              "auroc": 0.8132795346421207,
+              "n_pos": 8012
+            },
+            "HLA-DQ": {
+              "auprc": 0.8534512815224669,
+              "auroc": 0.9715757414774614,
+              "n_pos": 407
+            },
+            "HLA-DP": {
+              "auprc": 0.9075717626022551,
+              "auroc": 0.9824770217549428,
+              "n_pos": 213
+            }
+          }
+        }
+      ],
+      "version_shifts": {
+        "4.3b_vs_4.3h_plain_el_pr": {
+          "pct_changed": 0.0,
+          "median_abs_diff": 0.0,
+          "max_abs_diff": 0.0
+        },
+        "4.3h_vs_4.3k_plain_el_pr": {
+          "pct_changed": 43.36,
+          "median_abs_diff": 0.0,
+          "max_abs_diff": 0.41
+        },
+        "4.3b_vs_4.3k_plain_el_pr": {
+          "pct_changed": 43.36,
+          "median_abs_diff": 0.0,
+          "max_abs_diff": 0.41
+        },
+        "4.3b_vs_4.3h_flank_el_pr": {
+          "pct_changed": 0.0,
+          "median_abs_diff": 0.0,
+          "max_abs_diff": 0.0
+        },
+        "4.3h_vs_4.3k_flank_el_pr": {
+          "pct_changed": 99.78,
+          "median_abs_diff": 3.49,
+          "max_abs_diff": 97.41
+        },
+        "4.3b_vs_4.3k_flank_el_pr": {
+          "pct_changed": 99.78,
+          "median_abs_diff": 3.49,
+          "max_abs_diff": 97.41
+        },
+        "4.3k_plain_vs_flank_el_pr": {
+          "pct_changed": 99.89,
+          "median_abs_diff": 8.96,
+          "max_abs_diff": 98.69
+        },
+        "4.3k_plain_vs_flank_ba_pr": {
+          "pct_changed": 99.87,
+          "median_abs_diff": 6.93,
+          "max_abs_diff": 82.21
+        },
+        "4.3k_xpad_vs_termA_el_pr": {
+          "pct_changed": 2.46,
+          "median_abs_diff": 0.0,
+          "max_abs_diff": 97.9
+        }
+      }
+    }
   }
 }

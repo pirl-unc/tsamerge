@@ -33,6 +33,8 @@ UNIFIED = CACHE / "unified_full_proteome_v1"
 SOMATIC = CACHE / "somatic_mutants_v1"
 STAB_DIR = CACHE / "netmhcstabpan_v1"
 DOGMA_DIR = CACHE / "mechanistic_dogma_v1"
+NMP1_DIR = CACHE / "netmhcpan_42_versions_v1"
+NMP2_DIR = CACHE / "netmhciipan_43_versions_v1"
 HITLIST = default_hitlist_dir()
 BJ_PATH = HITLIST / "bekker_jensen_2017_protein_abundance.csv.gz"
 
@@ -61,6 +63,18 @@ PRED_ALLELE_GROUPS = [
     ("mhcprime_best_allele", [("mhcprime_pct", 100.0), ("mhcprime_score", 0.0)]),
     ("nmp42_el_best_allele", [("nmp42_el_pct", 100.0), ("nmp42_el", 0.0)]),
     ("nmp42_ba_best_allele", [("nmp42_ba_pct", 100.0), ("nmp42_ba_nm", 50000.0)]),
+    ("netmhcpan42c_el_best_allele", [("netmhcpan42c_el_pr", 100.0), ("netmhcpan42c_el", 0.0)]),
+    ("netmhcpan42c_ba_best_allele", [("netmhcpan42c_ba_pr", 100.0), ("netmhcpan42c_ba", 50000.0)]),
+    ("netmhcpan42c_el_no_flank_best_allele", [("netmhcpan42c_el_pr_no_flank", 100.0), ("netmhcpan42c_el_no_flank", 0.0)]),
+    ("netmhcpan42c_ba_no_flank_best_allele", [("netmhcpan42c_ba_pr_no_flank", 100.0), ("netmhcpan42c_ba_no_flank", 50000.0)]),
+    ("netmhcpan42f_el_best_allele", [("netmhcpan42f_el_pr", 100.0), ("netmhcpan42f_el", 0.0)]),
+    ("netmhcpan42f_ba_best_allele", [("netmhcpan42f_ba_pr", 100.0), ("netmhcpan42f_ba", 50000.0)]),
+    ("netmhcpan42f_el_no_flank_best_allele", [("netmhcpan42f_el_pr_no_flank", 100.0), ("netmhcpan42f_el_no_flank", 0.0)]),
+    ("netmhcpan42f_ba_no_flank_best_allele", [("netmhcpan42f_ba_pr_no_flank", 100.0), ("netmhcpan42f_ba_no_flank", 50000.0)]),
+    ("netmhcpan42c_el_termA_best_allele", [("netmhcpan42c_el_pr_termA", 100.0), ("netmhcpan42c_el_termA", 0.0)]),
+    ("netmhcpan42c_ba_termA_best_allele", [("netmhcpan42c_ba_pr_termA", 100.0), ("netmhcpan42c_ba_termA", 50000.0)]),
+    ("netmhcpan42f_el_termA_best_allele", [("netmhcpan42f_el_pr_termA", 100.0), ("netmhcpan42f_el_termA", 0.0)]),
+    ("netmhcpan42f_ba_termA_best_allele", [("netmhcpan42f_ba_pr_termA", 100.0), ("netmhcpan42f_ba_termA", 50000.0)]),
     ("bigmhc_el_best_allele", [("bigmhc_el_pct", 100.0), ("bigmhc_el", 0.0)]),
     ("caphla_el_best_allele", [("caphla_el_pct", 100.0), ("caphla_el", 0.0), ("caphla_ba_nm", 50000.0)]),
     ("hlapollo_global_best_allele", [("hlapollo_global_pct", 100.0), ("hlapollo_per_allele_pct", 100.0), ("hlapollo_logit", -15.0)]),
@@ -76,6 +90,22 @@ MIN_COLS = [
     "mhcprime_score", "mhcprime_pct", "mhcprime_best_allele",
     "nmp42_el", "nmp42_el_pct", "nmp42_el_best_allele",
     "nmp42_ba_nm", "nmp42_ba_pct", "nmp42_ba_best_allele",
+    "netmhcpan42c_el", "netmhcpan42c_el_pr", "netmhcpan42c_el_best_allele",
+    "netmhcpan42c_ba", "netmhcpan42c_ba_pr", "netmhcpan42c_ba_best_allele",
+    "netmhcpan42c_el_no_flank", "netmhcpan42c_el_pr_no_flank", "netmhcpan42c_el_no_flank_best_allele",
+    "netmhcpan42c_ba_no_flank", "netmhcpan42c_ba_pr_no_flank", "netmhcpan42c_ba_no_flank_best_allele",
+    "netmhcpan42f_el", "netmhcpan42f_el_pr", "netmhcpan42f_el_best_allele",
+    "netmhcpan42f_ba", "netmhcpan42f_ba_pr", "netmhcpan42f_ba_best_allele",
+    "netmhcpan42f_el_no_flank", "netmhcpan42f_el_pr_no_flank", "netmhcpan42f_el_no_flank_best_allele",
+    "netmhcpan42f_ba_no_flank", "netmhcpan42f_ba_pr_no_flank", "netmhcpan42f_ba_no_flank_best_allele",
+    "netmhcpan42f_active_el_pr", "netmhcpan42f_active_el_best_allele",
+    "netmhcpan42f_active_ba_pr", "netmhcpan42f_active_ba_best_allele",
+    "netmhcpan42c_el_termA", "netmhcpan42c_el_pr_termA", "netmhcpan42c_el_termA_best_allele",
+    "netmhcpan42c_ba_termA", "netmhcpan42c_ba_pr_termA", "netmhcpan42c_ba_termA_best_allele",
+    "netmhcpan42f_el_termA", "netmhcpan42f_el_pr_termA", "netmhcpan42f_el_termA_best_allele",
+    "netmhcpan42f_ba_termA", "netmhcpan42f_ba_pr_termA", "netmhcpan42f_ba_termA_best_allele",
+    "netmhcpan42f_active_el_pr_termA", "netmhcpan42f_active_el_termA_best_allele",
+    "netmhcpan42f_active_ba_pr_termA", "netmhcpan42f_active_ba_termA_best_allele",
     "bigmhc_el", "bigmhc_el_pct", "bigmhc_el_best_allele",
     "caphla_el", "caphla_el_pct", "caphla_el_best_allele", "caphla_ba_nm",
     "hlapollo_global_pct", "hlapollo_logit", "hlapollo_global_best_allele",
@@ -383,6 +413,20 @@ def load_somatic_pair(loh_map: dict[str, set[str]]) -> tuple[dict[str, pd.DataFr
             _reagg("mf_aff_pct", {"mf_aff_pct": "mf_flank_aff_pct", "mf_aff_nm": "mf_flank_aff_nm"}, "mf_aff_best_allele")
             _reagg("nmp42_el_pct", {"nmp42_el_pct": "nmp42_el_pct", "nmp42_el_score": "nmp42_el"}, "nmp42_el_best_allele")
             _reagg("nmp42_ba_pct", {"nmp42_ba_pct": "nmp42_ba_pct", "nmp42_ba_nm": "nmp42_ba_nm"}, "nmp42_ba_best_allele")
+            for ver in ("42c", "42f"):
+                for sfx in ("", "_no_flank", "_termA"):
+                    if f"netmhcpan{ver}_el_pr{sfx}" in pa.columns:
+                        _reagg(
+                            f"netmhcpan{ver}_el_pr{sfx}",
+                            {f"netmhcpan{ver}_el_pr{sfx}": f"netmhcpan{ver}_el_pr{sfx}", f"netmhcpan{ver}_el{sfx}": f"netmhcpan{ver}_el{sfx}"},
+                            f"netmhcpan{ver}_el{sfx}_best_allele",
+                        )
+                    if f"netmhcpan{ver}_ba_pr{sfx}" in pa.columns:
+                        _reagg(
+                            f"netmhcpan{ver}_ba_pr{sfx}",
+                            {f"netmhcpan{ver}_ba_pr{sfx}": f"netmhcpan{ver}_ba_pr{sfx}", f"netmhcpan{ver}_ba{sfx}": f"netmhcpan{ver}_ba{sfx}"},
+                            f"netmhcpan{ver}_ba{sfx}_best_allele",
+                        )
             _reagg("mhcprime_pct", {"mhcprime_pct": "mhcprime_pct", "mhcprime_score": "mhcprime_score"}, "mhcprime_best_allele")
             _reagg("bigmhc_el_pct", {"bigmhc_el_pct": "bigmhc_el_pct", "bigmhc_el": "bigmhc_el"}, "bigmhc_el_best_allele")
             _reagg("caphla_el_pct", {"caphla_el_pct": "caphla_el_pct", "caphla_el": "caphla_el"}, "caphla_el_best_allele")
@@ -412,9 +456,11 @@ def run_exp0_streaming() -> dict[str, Any]:
     cro_rows = []
 
     leak_specs = [
-        ("NetMHCpan 4.2 BA", lambda d: inv_r(d["nmp42_ba_pct"].to_numpy(), 0.01)),
+        ("NetMHCpan 4.2c BA (No-Flank)", lambda d: inv_r(d["nmp42_ba_pct"].to_numpy(), 0.01)),
         ("MHCflurry 2.5.45 BA", lambda d: inv_r(d["mf_flank_aff_pct"].to_numpy(), 0.01)),
-        ("NetMHCpan 4.2 EL", lambda d: inv_r(d["nmp42_el_pct"].to_numpy(), 0.01)),
+        ("NetMHCpan 4.2c EL (No-Flank)", lambda d: inv_r(d["nmp42_el_pct"].to_numpy(), 0.01)),
+        ("NetMHCpan 4.2c EL (3-aa Flanks)", lambda d: inv_r(d["netmhcpan42c_el_pr"].to_numpy(), 0.01)),
+        ("NetMHCpan 4.2f EL (3-aa Flanks)", lambda d: inv_r(d["netmhcpan42f_el_pr"].to_numpy(), 0.01)),
         ("CapHLA EL", lambda d: inv_r(d["caphla_el_pct"].to_numpy(), 0.01)),
         ("BigMHC EL", lambda d: inv_r(d["bigmhc_el_pct"].to_numpy(), 0.01)),
         ("MHCflurry 2.5.45 No-Flank", lambda d: inv_r(d["mf_noflank_pres_pct"].to_numpy(), 0.01)),
@@ -621,6 +667,12 @@ def load_nut_compact(loh_map: dict[str, set[str]]) -> dict[str, dict[str, np.nda
             "mf_flank_pres", "mf_flank_pres_pct", "mf_flank_aff_nm", "mf_flank_aff_pct", "mf_flank_proc",
             "mf_noflank_pres_pct", "mhcprime_score", "mhcprime_pct",
             "nmp42_el", "nmp42_el_pct", "nmp42_ba_nm", "nmp42_ba_pct",
+            "netmhcpan42c_el", "netmhcpan42c_el_pr", "netmhcpan42c_ba", "netmhcpan42c_ba_pr",
+            "netmhcpan42c_el_no_flank", "netmhcpan42c_el_pr_no_flank", "netmhcpan42c_ba_no_flank", "netmhcpan42c_ba_pr_no_flank",
+            "netmhcpan42f_el", "netmhcpan42f_el_pr", "netmhcpan42f_ba", "netmhcpan42f_ba_pr",
+            "netmhcpan42f_el_no_flank", "netmhcpan42f_el_pr_no_flank", "netmhcpan42f_ba_no_flank", "netmhcpan42f_ba_pr_no_flank",
+            "netmhcpan42c_el_pr_termA", "netmhcpan42c_ba_pr_termA",
+            "netmhcpan42f_el_pr_termA", "netmhcpan42f_ba_pr_termA",
             "bigmhc_el_pct", "caphla_el_pct", "hlapollo_global_pct",
             "pep_human_cterm", "pep_human_nterm_cterm", "pep_human_internal_survival", "pep_human_cterm_max_internal",
             "netcleave_i", "tap_max_k0_4", "tap_k0", "tapsmm_max_k0_4", "eramer_mean_34", "ctsl_tot", "nrdc_dibasic",
@@ -629,6 +681,11 @@ def load_nut_compact(loh_map: dict[str, set[str]]) -> dict[str, dict[str, np.nda
 
         for al_key, al_col in [
             ("lw_nb", "nmp42_ba_best_allele"), ("lw_ne", "nmp42_el_best_allele"),
+            ("lw_42c_el", "netmhcpan42c_el_best_allele"), ("lw_42c_ba", "netmhcpan42c_ba_best_allele"),
+            ("lw_42f_el", "netmhcpan42f_el_best_allele"), ("lw_42f_ba", "netmhcpan42f_ba_best_allele"),
+            ("lw_42c_el_tA", "netmhcpan42c_el_termA_best_allele"), ("lw_42c_ba_tA", "netmhcpan42c_ba_termA_best_allele"),
+            ("lw_42f_el_tA", "netmhcpan42f_el_termA_best_allele"), ("lw_42f_ba_tA", "netmhcpan42f_ba_termA_best_allele"),
+            ("lw_42f_el_nf", "netmhcpan42f_el_no_flank_best_allele"), ("lw_42f_ba_nf", "netmhcpan42f_ba_no_flank_best_allele"),
             ("lw_mf", "mf_flank_best_allele"), ("lw_mnf", "mf_noflank_best_allele"),
             ("lw_mp", "mhcprime_best_allele"), ("lw_bm", "bigmhc_el_best_allele"),
             ("lw_cap", "caphla_el_best_allele"), ("lw_ap", "hlapollo_global_best_allele"),
@@ -723,6 +780,9 @@ def run_exp1_compact(nut: dict[str, dict[str, np.ndarray]]) -> dict[str, Any]:
         ("T0 | MHCflurry BA inv_rank x HLA-C 0.50 x log2(1+Abund)", lambda d: d["lw_mf"] * inv_r(d["mf_flank_aff_pct"]) * d["sup_st05"]),
         ("T0 | NetMHCpan EL raw prob x sqrt(TPM)", lambda d: np.nan_to_num(d["nmp42_el"], nan=0.0) * np.sqrt(np.maximum(np.nan_to_num(d["peptide_tpm"], nan=0.0), 0.0))),
         ("T0 | NetMHCpan EL inv_rank x HLA-C 0.50 x log2(1+Abund)", lambda d: d["lw_ne"] * inv_r(d["nmp42_el_pct"]) * d["sup_st05"]),
+        ("T0 | NetMHCpan 4.2c EL (3-aa Flanks) inv_rank x HLA-C 0.50 x log2(1+Abund)", lambda d: d["lw_42c_el"] * inv_r(d["netmhcpan42c_el_pr"]) * d["sup_st05"]),
+        ("T0 | NetMHCpan 4.2f EL (3-aa Flanks) inv_rank x HLA-C 0.50 x log2(1+Abund)", lambda d: d["lw_42f_el"] * inv_r(d["netmhcpan42f_el_pr"]) * d["sup_st05"]),
+        ("T0 | NetMHCpan 4.2f BA (3-aa Flanks) inv_rank x HLA-C 0.50 x log2(1+Abund)", lambda d: d["lw_42f_ba"] * inv_r(d["netmhcpan42f_ba_pr"]) * d["sup_st05"]),
         ("T0 | OpenVax v1 + MHCflurry Pres (Naive Prob x sqrt TPM)", lambda d: np.nan_to_num(d["mf_flank_pres"], nan=0.0) * np.sqrt(np.maximum(np.nan_to_num(d["peptide_tpm"], nan=0.0), 0.0))),
         ("T0 | MHCflurry Flanked raw prob x log2(1+Abund)", lambda d: np.nan_to_num(d["mf_flank_pres"], nan=0.0) * d["sup_st05"]),
         ("T0 | MHCflurry Flanked inv_rank x sqrt(TPM)", lambda d: inv_r(d["mf_flank_pres_pct"]) * np.sqrt(np.maximum(np.nan_to_num(d["peptide_tpm"], nan=0.0), 0.0))),
@@ -764,8 +824,9 @@ def run_exp2_compact(nut: dict[str, dict[str, np.ndarray]]) -> dict[str, Any]:
     print("\n=== EXP 2: 7-ANCHOR x 12-ABUNDANCE LADDER (DISCOVERY ONLY) ===", flush=True)
     anchors = [
         ("zero_mhc", "Zero MHC", lambda d: np.ones(len(d["y_a"]), dtype=np.float32)),
-        ("nmp42_ba", "NetMHCpan 4.2 BA", lambda d: d["lw_nb"] * inv_r(d["nmp42_ba_pct"])),
-        ("nmp42_el", "NetMHCpan 4.2 EL", lambda d: d["lw_ne"] * inv_r(d["nmp42_el_pct"])),
+        ("nmp42_ba", "NetMHCpan 4.2c BA (No-Flank)", lambda d: d["lw_nb"] * inv_r(d["nmp42_ba_pct"])),
+        ("nmp42_el", "NetMHCpan 4.2c EL (No-Flank)", lambda d: d["lw_ne"] * inv_r(d["nmp42_el_pct"])),
+        ("nmp42f_el_flank", "NetMHCpan 4.2f EL (3-aa Flanks)", lambda d: d["lw_42f_el"] * inv_r(d["netmhcpan42f_el_pr"])),
         ("mf_ba", "MHCflurry 2.5.45 BA", lambda d: d["lw_mf"] * inv_r(d["mf_flank_aff_pct"])),
         ("mf_noflank", "MHCflurry No-Flank", lambda d: d["lw_mnf"] * inv_r(d["mf_noflank_pres_pct"])),
         ("mf_flank", "MHCflurry 15-aa Flanks", lambda d: d["lw_mf"] * inv_r(d["mf_flank_pres_pct"])),
@@ -804,7 +865,8 @@ def run_exp2_compact(nut: dict[str, dict[str, np.ndarray]]) -> dict[str, Any]:
 def run_exp3_compact(nut: dict[str, dict[str, np.ndarray]]) -> dict[str, Any]:
     print("\n=== EXP 3: 13 ANTIGEN PROCESSING PREDICTORS ON 4 FIXED BASELINES (DISCOVERY ONLY) ===", flush=True)
     baselines = [
-        ("netmhcpan_ba", "NetMHCpan 4.2 BA + Abundance", lambda d: d["lw_nb"] * inv_r(d["nmp42_ba_pct"]) * d["sup_st05"]),
+        ("netmhcpan_ba", "NetMHCpan 4.2c BA (No-Flank) + Abundance", lambda d: d["lw_nb"] * inv_r(d["nmp42_ba_pct"]) * d["sup_st05"]),
+        ("netmhcpan42f_flank", "NetMHCpan 4.2f EL (3-aa Flanks) + Abundance", lambda d: d["lw_42f_el"] * inv_r(d["netmhcpan42f_el_pr"]) * d["sup_st05"]),
         ("mhcprime", "MHCPrime + Abundance (Flank-Blind)", lambda d: d["lw_mp"] * inv_r(d["mhcprime_pct"]) * d["sup_st05"]),
         ("mhcflurry_flank", "MHCflurry 2.5.45 Flanked + Abundance", lambda d: d["lw_mf"] * inv_r(d["mf_flank_pres_pct"]) * d["sup_st05"]),
         ("mf50_prime50", "MHCflurry (50%) x MHCPrime (50%) + Abundance", lambda d: (0.5 * d["lw_mf"] + 0.5 * d["lw_mp"]) * np.sqrt(inv_r(d["mf_flank_pres_pct"]) * inv_r(d["mhcprime_pct"])) * d["sup_st05"]),
@@ -864,10 +926,12 @@ def run_exp4_compact(nut: dict[str, dict[str, np.ndarray]], exp3_res: dict[str, 
     mfproc_ens_beta = float(mf50_rows["mf_flank_proc"]["selected_beta"])
 
     models = [
-        ("nmp42_ba", "NetMHCpan 4.2 BA", "nmp42_ba_pct", "lw_nb", False),
+        ("nmp42_ba", "NetMHCpan 4.2c BA (No-Flank)", "nmp42_ba_pct", "lw_nb", False),
         ("mf_ba", "MHCflurry 2.5.45 BA", "mf_flank_aff_pct", "lw_mf", True),
         ("caphla_el", "CapHLA EL", "caphla_el_pct", "lw_cap", True),
-        ("nmp42_el", "NetMHCpan 4.2 EL", "nmp42_el_pct", "lw_ne", False),
+        ("nmp42_el", "NetMHCpan 4.2c EL (No-Flank)", "nmp42_el_pct", "lw_ne", False),
+        ("nmp42c_el_flank", "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)", "netmhcpan42c_el_pr_termA", "lw_42c_el_tA", False),
+        ("nmp42f_el_flank", "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)", "netmhcpan42f_el_pr_termA", "lw_42f_el_tA", False),
         ("bigmhc_el", "BigMHC EL", "bigmhc_el_pct", "lw_bm", True),
         ("mf_noflank", "MHCflurry 2.5.45 No-Flank", "mf_noflank_pres_pct", "lw_mnf", True),
         ("mhcprime", "MHCPrime", "mhcprime_pct", "lw_mp", True),
@@ -936,8 +1000,8 @@ def run_exp4_compact(nut: dict[str, dict[str, np.ndarray]], exp3_res: dict[str, 
 
     tracks = {
         "open_source": _run_greedy(["mf_flank", "mhcprime", "mf_noflank", "bigmhc_el", "caphla_el", "mf_ba"], 8),
-        "all_predictors": _run_greedy(["mf_flank", "mhcprime", "hlapollo", "nmp42_el", "bigmhc_el", "caphla_el", "mf_noflank", "nmp42_ba", "mf_ba"], 8),
-        "pan_mammalian": _run_greedy(["mf_flank", "nmp42_el", "mf_noflank", "nmp42_ba", "mf_ba"], 6),
+        "all_predictors": _run_greedy(["mf_flank", "mhcprime", "hlapollo", "nmp42f_el_flank", "nmp42c_el_flank", "nmp42_el", "bigmhc_el", "caphla_el", "mf_noflank", "nmp42_ba", "mf_ba"], 8),
+        "pan_mammalian": _run_greedy(["mf_flank", "nmp42f_el_flank", "nmp42c_el_flank", "nmp42_el", "mf_noflank", "nmp42_ba", "mf_ba"], 6),
     }
     print(f"  Completed Exp 4. Open-Source peak: {max(tracks['open_source'], key=lambda s: s['discovery_composite'])['weights_str']}", flush=True)
     return {
@@ -955,9 +1019,14 @@ def run_exp5_compact(nut: dict[str, dict[str, np.ndarray]], pep_beta: float) -> 
         return (0.5 * d["lw_mf"] + 0.5 * d["lw_mp"]) * np.sqrt(inv_r(d["mf_flank_pres_pct"]) * inv_r(d["mhcprime_pct"])) * (pep ** pep_beta)
 
     specs = [
-        ("NetMHCpan 4.2 BA (In-Vitro Reference)", lambda d: d["lw_nb"] * inv_r(d["nmp42_ba_pct"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2c BA (No-Flank, In-Vitro Reference)", lambda d: d["lw_nb"] * inv_r(d["nmp42_ba_pct"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2f BA (No-Flank)", lambda d: d["lw_42f_ba_nf"] * inv_r(d["netmhcpan42f_ba_pr_no_flank"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2c BA (3-aa Flanks, Alanine-Pad)", lambda d: d["lw_42c_ba_tA"] * inv_r(d["netmhcpan42c_ba_pr_termA"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)", lambda d: d["lw_42f_ba_tA"] * inv_r(d["netmhcpan42f_ba_pr_termA"]) * d["sup_st05"]),
         ("MHCflurry 2.5.45 BA (In-Vitro + MS-Reg)", lambda d: d["lw_mf"] * inv_r(d["mf_flank_aff_pct"]) * d["sup_st05"]),
-        ("NetMHCpan 4.2 EL", lambda d: d["lw_ne"] * inv_r(d["nmp42_el_pct"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2c EL (No-Flank)", lambda d: d["lw_ne"] * inv_r(d["nmp42_el_pct"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)", lambda d: d["lw_42c_el_tA"] * inv_r(d["netmhcpan42c_el_pr_termA"]) * d["sup_st05"]),
+        ("NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)", lambda d: d["lw_42f_el_tA"] * inv_r(d["netmhcpan42f_el_pr_termA"]) * d["sup_st05"]),
         ("BigMHC EL", lambda d: d["lw_bm"] * inv_r(d["bigmhc_el_pct"]) * d["sup_st05"]),
         ("HLApollo (10-aa Flanks)", lambda d: d["lw_ap"] * inv_r(d["hlapollo_global_pct"]) * d["sup_st05"]),
         ("MHCPrime", lambda d: d["lw_mp"] * inv_r(d["mhcprime_pct"]) * d["sup_st05"]),
@@ -1010,6 +1079,11 @@ def score_vault_rules_df(
     mf_ba_nm = df["mf_flank_aff_nm"].to_numpy(np.float32)
     lw_nb = locus_w_arr(df["nmp42_ba_best_allele"])
     lw_ne = locus_w_arr(df["nmp42_el_best_allele"])
+    lw_42c_el = locus_w_arr(df["netmhcpan42c_el_best_allele"])
+    lw_42f_el = locus_w_arr(df["netmhcpan42f_el_best_allele"])
+    lw_42f_el_tA = locus_w_arr(df["netmhcpan42f_el_termA_best_allele"])
+    lw_42f_el_nf = locus_w_arr(df["netmhcpan42f_el_no_flank_best_allele"])
+    lw_42f_ba = locus_w_arr(df["netmhcpan42f_ba_termA_best_allele"])
     lw_mf = locus_w_arr(df["mf_flank_best_allele"])
     lw_mp = locus_w_arr(df["mhcprime_best_allele"])
     lw_bm = locus_w_arr(df["bigmhc_el_best_allele"])
@@ -1018,6 +1092,11 @@ def score_vault_rules_df(
     ir_nb = inv_r(df["nmp42_ba_pct"].to_numpy())
     ir_mb = inv_r(df["mf_flank_aff_pct"].to_numpy())
     ir_ne = inv_r(df["nmp42_el_pct"].to_numpy())
+    ir_42c_el = inv_r(df["netmhcpan42c_el_pr"].to_numpy())
+    ir_42f_el = inv_r(df["netmhcpan42f_el_pr"].to_numpy())
+    ir_42f_el_tA = inv_r(df["netmhcpan42f_el_pr_termA"].to_numpy())
+    ir_42f_el_nf = inv_r(df["netmhcpan42f_el_pr_no_flank"].to_numpy())
+    ir_42f_ba = inv_r(df["netmhcpan42f_ba_pr_termA"].to_numpy())
     ir_mf = inv_r(df["mf_flank_pres_pct"].to_numpy())
     ir_mp = inv_r(df["mhcprime_pct"].to_numpy())
     ir_bm = inv_r(df["bigmhc_el_pct"].to_numpy())
@@ -1056,7 +1135,9 @@ def score_vault_rules_df(
     ba_nmp = lw_nb * ir_nb
     ba_mf = lw_mf * ir_mb
     core_33 = (((lw_mf + lw_mp + lw_ap) / 3.0) * ((ir_mf * ir_mp * ir_ap) ** (1.0 / 3.0)) * pep_mult).astype(np.float32)
-    core_pan = ((0.50 * lw_mf + 0.50 * lw_ne) * np.sqrt(ir_mf * ir_ne) * pep_mult).astype(np.float32)
+    core_33_nmp42f = (((lw_mf + lw_mp + lw_42f_el_tA) / 3.0) * ((ir_mf * ir_mp * ir_42f_el_tA) ** (1.0 / 3.0)) * pep_mult).astype(np.float32)
+    core_pan_42c = ((0.50 * lw_mf + 0.50 * lw_ne) * np.sqrt(ir_mf * ir_ne) * pep_mult).astype(np.float32)
+    core_pan_42f = ((0.50 * lw_mf + 0.50 * lw_42f_el_tA) * np.sqrt(ir_mf * ir_42f_el_tA) * pep_mult).astype(np.float32)
 
     return [
         ("OpenVax v1 (Vaxrank: NetMHCpan BA logistic x sqrt TPM)", logistic_norm_ic50(nmp_ba_nm) * sq_tpm),
@@ -1065,7 +1146,12 @@ def score_vault_rules_df(
         ("pVACtools / pVACseq (Pass <=500nM, TPM>=1; Sum-of-Ranks)", pvac_sr),
         ("MuPeXI Priority Score (NetMHCpan EL logistic x tanh TPM)", mupexi.astype(np.float32)),
         ("NetMHCpan 4.2 BA Uncompressed (inv_rank x HLA-C 0.50 x log2 A)", ba_nmp * sup_h),
+        ("NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)", lw_42f_ba * ir_42f_ba * sup_h),
         ("NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)", lw_ne * ir_ne * sup_h),
+        ("NetMHCpan 4.2f EL (No-Flank, 1/%Rank x HLA-C 0.50 x log2 A)", lw_42f_el_nf * ir_42f_el_nf * sup_h),
+        ("NetMHCpan 4.2c EL (3-aa Flanks, X-Pad)", lw_42c_el * ir_42c_el * sup_h),
+        ("NetMHCpan 4.2f EL (3-aa Flanks, X-Pad)", lw_42f_el * ir_42f_el * sup_h),
+        ("NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)", lw_42f_el_tA * ir_42f_el_tA * sup_h),
         ("MHCflurry 2.5.45 Flanked Uncompressed (inv_rank x HLA-C 0.50 x log2 A)", lw_mf * ir_mf * sup_h),
         ("MHCPrime Uncompressed (Flank-Blind Solo)", lw_mp * ir_mp * sup_h),
         ("MHCPrime x MHCflurry 15-aa Processing (Flank-Blind Rescue)", lw_mp * ir_mp * (mf_proc ** mfproc_prime_beta) * sup_h),
@@ -1075,8 +1161,10 @@ def score_vault_rules_df(
         ("Ablation: Open-Source Default + 10% Global MHCflurry BA Soft-OR", (0.90 * core_os_pep + 0.10 * ba_mf) * sup_h),
         ("Open-Source Default + Explicit Cysteine Rescue (50/50 NetMHCpan BA)", np.where(has_cys, 0.50 * core_os_pep + 0.50 * ba_nmp, core_os_pep) * sup_h),
         ("Open-Source Default + Explicit Cysteine Rescue (max NetMHCpan BA)", np.where(has_cys, np.maximum(core_os_pep, ba_nmp), core_os_pep) * sup_h),
+        ("Three-Model Flanked (MHCflurry x MHCPrime x NetMHCpan 4.2f Alanine-Flanked x Pepsickle)", core_33_nmp42f * sup_h),
         ("Three-Model Equal (MHCflurry x MHCPrime x HLApollo x Pepsickle)", core_33 * sup_h),
-        ("Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint)", core_pan * sup_j),
+        ("Pan-Mammalian (MHCflurry x NetMHCpan 4.2c No-Flank x Pepsickle, SimpleTE Joint)", core_pan_42c * sup_j),
+        ("Pan-Mammalian (MHCflurry x NetMHCpan 4.2f Alanine-Flanked x Pepsickle, SimpleTE Joint)", core_pan_42f * sup_j),
     ]
 
 
@@ -1469,6 +1557,223 @@ def run_exp7_streaming(loh_map: dict[str, set[str]], pep_beta: float, som_loh: d
     }
 
 
+# ---------------------------------------------------------------------------
+# Experiment 8: NetMHCpan 4.2c vs. 4.2f (Class I) & NetMHCIIpan 4.3b/h/k (Class II)
+# ---------------------------------------------------------------------------
+
+def run_exp8_netmhc_versions(loh_map: dict[str, set[str]], som_loh: dict[str, pd.DataFrame]) -> dict[str, Any]:
+    print("\n=== EXP 8: NETMHCPAN 4.2c VS. 4.2f (CLASS I) & NETMHCIIPAN 4.3b/h/k (CLASS II) ===", flush=True)
+    parity_p = NMP1_DIR / "version_parity_audit.json"
+    parity = json.loads(parity_p.read_text()) if parity_p.exists() else {}
+
+    # 8A. Class I 12-way head-to-head (4.2c vs 4.2f x No-Flank vs X-Pad vs Alanine -termAcon x EL/BA)
+    c1_specs = [
+        ("NetMHCpan 4.2c BA (No-Flank)", "netmhcpan42c_ba_pr_no_flank", "netmhcpan42c_ba_no_flank_best_allele", False),
+        ("NetMHCpan 4.2f BA (No-Flank)", "netmhcpan42f_ba_pr_no_flank", "netmhcpan42f_ba_no_flank_best_allele", False),
+        ("NetMHCpan 4.2c BA (3-aa Flanks, DTU X-Pad)", "netmhcpan42c_ba_pr", "netmhcpan42c_ba_best_allele", False),
+        ("NetMHCpan 4.2f BA (3-aa Flanks, DTU X-Pad)", "netmhcpan42f_ba_pr", "netmhcpan42f_ba_best_allele", False),
+        ("NetMHCpan 4.2c BA (3-aa Flanks, Alanine-Pad)", "netmhcpan42c_ba_pr_termA", "netmhcpan42c_ba_termA_best_allele", False),
+        ("NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)", "netmhcpan42f_ba_pr_termA", "netmhcpan42f_ba_termA_best_allele", False),
+        ("NetMHCpan 4.2c EL (No-Flank)", "netmhcpan42c_el_pr_no_flank", "netmhcpan42c_el_no_flank_best_allele", False),
+        ("NetMHCpan 4.2f EL (No-Flank)", "netmhcpan42f_el_pr_no_flank", "netmhcpan42f_el_no_flank_best_allele", False),
+        ("NetMHCpan 4.2c EL (3-aa Flanks, DTU X-Pad)", "netmhcpan42c_el_pr", "netmhcpan42c_el_best_allele", False),
+        ("NetMHCpan 4.2f EL (3-aa Flanks, DTU X-Pad)", "netmhcpan42f_el_pr", "netmhcpan42f_el_best_allele", False),
+        ("NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)", "netmhcpan42c_el_pr_termA", "netmhcpan42c_el_termA_best_allele", False),
+        ("NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)", "netmhcpan42f_el_pr_termA", "netmhcpan42f_el_termA_best_allele", False),
+        ("NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad, Active Runner-Up)", "netmhcpan42f_active_el_pr_termA", "netmhcpan42f_active_el_termA_best_allele", True),
+    ]
+    nut_a: dict[str, dict[str, list[float]]] = {s[0]: {"na": [], "na25": [], "nb": [], "nc": [], "c1": [], "c5": [], "fp_sc": []} for s in c1_specs}
+    nut_prm: dict[str, tuple[list[float], list[float]]] = {s[0]: ([], []) for s in c1_specs}
+    val_a: dict[str, dict[str, dict[str, float]]] = {s[0]: {} for s in c1_specs}
+
+    for cell in ALL_CELLS:
+        df = read_cell_df(cell, extra_cols=["c_flank"])
+        apply_loh_mask_inplace(df, loh_map[cell])
+        nc = (df["is_cta"] == 0).to_numpy()
+        ct = (df["is_cta"] == 1).to_numpy()
+        tpm = df["peptide_tpm"].fillna(0.0).to_numpy(np.float32)
+        te_h = df["simple_te_human"].to_numpy(np.float32)
+        sup_h = np.log2(1.0 + np.maximum(tpm * np.where(np.isfinite(te_h), np.exp(0.5 * te_h), 1.0), 0.0)).astype(np.float32)
+        has_cys = df["peptide"].astype(str).str.contains("C", regex=False).to_numpy()[nc]
+        strong_ba = (df["nmp42_ba_pct"].to_numpy(np.float32) <= 0.50)[nc]
+        short_c_nc = (df["c_flank"].fillna("").astype(str).str.split("*").str[0].str[:3].str.len() < 3).to_numpy()[nc]
+
+        if cell in NUT_CELLS:
+            y_a = df["is_ms_bioworks_astral"].to_numpy(np.int8)
+            y_b = df["is_ms_biognosys"].to_numpy(np.int8)[nc] if cell in NUT_BGS_CELLS else None
+            prm_m = df["prm_copy_number_per_cell"].notna().to_numpy()
+            prm_y = df.loc[prm_m, "prm_copy_number_per_cell"].to_numpy(float).tolist()
+            for label, pr_col, al_col, _ in c1_specs:
+                sc = (locus_w_arr(df[al_col]) * inv_r(df[pr_col].to_numpy()) * sup_h).astype(np.float32)
+                ap_a, ap25_a, _, _, _, ap_b, _ = fast_metrics_one_sort(y_a[nc], sc[nc], y_b=y_b, need_extra=True)
+                cta_ap, _, _, _, _, _, _ = fast_metrics_one_sort(y_a[ct], sc[ct], need_extra=False)
+                c1, c5 = cys_selection_ratios(has_cys, strong_ba, sc[nc])
+                top500 = np.argpartition(-np.nan_to_num(sc[nc], nan=-1e9), 499)[:500]
+                fp500 = top500[y_a[nc][top500] == 0]
+                fp_sc = float(100.0 * short_c_nc[fp500].mean()) if len(fp500) else 0.0
+                nut_a[label]["na"].append(ap_a); nut_a[label]["na25"].append(ap25_a); nut_a[label]["nc"].append(cta_ap)
+                nut_a[label]["c1"].append(c1); nut_a[label]["c5"].append(c5); nut_a[label]["fp_sc"].append(fp_sc)
+                if cell in NUT_BGS_CELLS:
+                    nut_a[label]["nb"].append(ap_b)
+                nut_prm[label][0].extend(sc[prm_m].tolist()); nut_prm[label][1].extend(prm_y)
+        else:
+            y_v = df["is_ms_biognosys"].to_numpy(np.int8)
+            for label, pr_col, al_col, _ in c1_specs:
+                sc = (locus_w_arr(df[al_col]) * inv_r(df[pr_col].to_numpy()) * sup_h).astype(np.float32)
+                ap, ap25, auc, p500, _, _, _ = fast_metrics_one_sort(y_v[nc], sc[nc], need_extra=True)
+                cta_ap, _, _, _, _, _, _ = fast_metrics_one_sort(y_v[ct], sc[ct], need_extra=False)
+                c1, c5 = cys_selection_ratios(has_cys, strong_ba, sc[nc])
+                top500 = np.argpartition(-np.nan_to_num(sc[nc], nan=-1e9), 499)[:500]
+                fp500 = top500[y_v[nc][top500] == 0]
+                fp_sc = float(100.0 * short_c_nc[fp500].mean()) if len(fp500) else 0.0
+                val_a[label][cell] = {"ap": ap, "ap25": ap25, "auc": auc, "p500": p500, "cta": cta_ap, "c1": c1, "c5": c5, "fp_sc": fp_sc}
+        del df
+        gc.collect()
+
+    # Somatic 12-way (on som_loh, which already has exact active-allele re-aggregation!)
+    som_acc: dict[str, list[tuple[float, int, int, int]]] = {s[0]: [] for s in c1_specs}
+    for cell in VAL_CELLS:
+        sdf = som_loh[cell]
+        agg = MutationAggregator(sdf)
+        pc = np.add.reduceat(sdf["is_ms_hit"].to_numpy(int)[agg.order], agg.starts)
+        tpm = sdf["alt_tpm"].fillna(0.0).to_numpy(np.float32)
+        te_h = sdf["wt_gene_simple_te_human"].to_numpy(np.float32)
+        sup_h = np.log2(1.0 + np.maximum(tpm * np.where(np.isfinite(te_h), np.exp(0.5 * te_h), 1.0), 0.0)).astype(np.float32)
+        for label, pr_col, al_col, is_runnerup in c1_specs:
+            p_c = "netmhcpan42f_el_pr_termA" if is_runnerup else pr_col
+            a_c = "netmhcpan42f_el_termA_best_allele" if is_runnerup else al_col
+            sc = np.nan_to_num((locus_w_arr(sdf[a_c]) * inv_r(sdf[p_c].to_numpy()) * sup_h).astype(np.float32), nan=0.0)
+            gs = np.add.reduceat(sc[agg.order], agg.starts)
+            ap_m, _, _, _, _, _, _ = fast_metrics_one_sort(agg.y_mut.astype(np.int8), gs, need_extra=False)
+            o = np.argsort(-gs, kind="mergesort")
+            som_acc[label].append((ap_m, int(pc[o[:5]].sum()), int(pc[o[:10]].sum()), int(pc[o[:20]].sum())))
+
+    c1_rows = []
+    for label, _, _, _ in c1_specs:
+        d = nut_a[label]
+        na, nb, nc_v = float(np.mean(d["na"])), float(np.mean(d["nb"])), float(np.mean(d["nc"]))
+        ps, py = nut_prm[label]
+        rho = float(spearmanr(ps, py).statistic) if len(ps) >= 5 else 0.0
+        if not np.isfinite(rho):
+            rho = 0.0
+        cv, hv = val_a[label]["COLO829"], val_a[label]["HCC1395"]
+        sr = som_acc[label]
+        row = {
+            "name": label,
+            "nut_astral_auprc": na, "nut_astral_auprc_025": float(np.mean(d["na25"])),
+            "nut_bgs_auprc": nb, "nut_cta_auprc": nc_v,
+            "discovery_composite": float((na + nb + nc_v) / 3.0),
+            "prm_rho": rho,
+            "nut_cys_top1pct": float(np.mean(d["c1"])), "nut_cys_top5pct": float(np.mean(d["c5"])),
+            "nut_fp500_short_c_pct": float(np.mean(d["fp_sc"])),
+            "full_2line_auprc": float(0.5 * (cv["ap"] + hv["ap"])),
+            "full_colo829_auprc": float(cv["ap"]),
+            "full_hcc1395_auprc": float(hv["ap"]),
+            "full_2line_auprc_025": float(0.5 * (cv["ap25"] + hv["ap25"])),
+            "full_p500": float(0.5 * (cv["p500"] + hv["p500"])),
+            "val_fp500_short_c_pct": float(0.5 * (cv["fp_sc"] + hv["fp_sc"])),
+            "cta_auprc": float(0.5 * (cv["cta"] + hv["cta"])),
+            "somatic_auprc": float(np.mean([x[0] for x in sr])),
+            "somatic_t5": sum(x[1] for x in sr), "somatic_t10": sum(x[2] for x in sr), "somatic_t20": sum(x[3] for x in sr),
+            "val_cys_top1pct": float(0.5 * (cv["c1"] + hv["c1"])), "val_cys_top5pct": float(0.5 * (cv["c5"] + hv["c5"])),
+        }
+        c1_rows.append(row)
+        print(f"  [Class I] {label:58s} | NUT={na:.3f}/{row['discovery_composite']:.3f} | VAL={row['full_2line_auprc']:.3f} P@500={row['full_p500']:4.1f}% (CtermFP={row['val_fp500_short_c_pct']:4.1f}%) | SOM={row['somatic_auprc']:.3f} ({row['somatic_t5']}/{row['somatic_t10']}/{row['somatic_t20']}) | Cys5={row['val_cys_top5pct']:.2f}x", flush=True)
+
+    # 8B. Class II 2025-2026 human mono-allelic MS benchmark (4.3b/4.3h/4.3k x No-Flank vs X-Pad vs Alanine-Pad)
+    c2_p = NMP2_DIR / "class2_2025_2026_netmhciipan_43b_43h_43k.parquet"
+    c2_out: dict[str, Any] = {}
+    if c2_p.exists():
+        c2 = pd.read_parquet(c2_p)
+        y2 = c2["is_ms_hit"].to_numpy(np.int8)
+        loc_arr = np.where(
+            c2["nmp2_allele"].str.startswith("DRB"), "HLA-DR",
+            np.where(c2["nmp2_allele"].str.contains("DQA1"), "HLA-DQ", "HLA-DP"),
+        )
+        full_flank_m = ((c2["n_flank_3"].str.len() == 3) & (c2["c_flank_3"].str.len() == 3)).to_numpy()
+        c2_specs = [
+            ("NetMHCIIpan 4.3b BA (No-Flank)", "netmhciipan43b_ba_pr_no_flank"),
+            ("NetMHCIIpan 4.3h BA (No-Flank)", "netmhciipan43h_ba_pr_no_flank"),
+            ("NetMHCIIpan 4.3k BA (No-Flank)", "netmhciipan43k_ba_pr_no_flank"),
+            ("NetMHCIIpan 4.3b BA (3-aa Flanks, DTU X-Pad)", "netmhciipan43b_ba_pr"),
+            ("NetMHCIIpan 4.3h BA (3-aa Flanks, DTU X-Pad)", "netmhciipan43h_ba_pr"),
+            ("NetMHCIIpan 4.3k BA (3-aa Flanks, DTU X-Pad)", "netmhciipan43k_ba_pr"),
+            ("NetMHCIIpan 4.3b BA (3-aa Flanks, Alanine-Pad)", "netmhciipan43b_ba_pr_termA"),
+            ("NetMHCIIpan 4.3h BA (3-aa Flanks, Alanine-Pad)", "netmhciipan43h_ba_pr_termA"),
+            ("NetMHCIIpan 4.3k BA (3-aa Flanks, Alanine-Pad)", "netmhciipan43k_ba_pr_termA"),
+            ("NetMHCIIpan 4.3b EL (No-Flank)", "netmhciipan43b_el_pr_no_flank"),
+            ("NetMHCIIpan 4.3h EL (No-Flank)", "netmhciipan43h_el_pr_no_flank"),
+            ("NetMHCIIpan 4.3k EL (No-Flank)", "netmhciipan43k_el_pr_no_flank"),
+            ("NetMHCIIpan 4.3b EL (3-aa Flanks, DTU X-Pad)", "netmhciipan43b_el_pr"),
+            ("NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad)", "netmhciipan43h_el_pr"),
+            ("NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad)", "netmhciipan43k_el_pr"),
+            ("NetMHCIIpan 4.3b EL (3-aa Flanks, Alanine-Pad)", "netmhciipan43b_el_pr_termA"),
+            ("NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)", "netmhciipan43h_el_pr_termA"),
+            ("NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)", "netmhciipan43k_el_pr_termA"),
+        ]
+        c2_rows = []
+        for label, pr_col in c2_specs:
+            if pr_col not in c2.columns:
+                continue
+            sc = inv_r(c2[pr_col].to_numpy(), 0.01)
+            ap, _, auc, _, _, _, _ = fast_metrics_one_sort(y2, sc, need_extra=True)
+            ap_int, _, auc_int, _, _, _, _ = fast_metrics_one_sort(y2[full_flank_m], sc[full_flank_m], need_extra=True)
+            k1 = max(1, int(round(0.01 * len(sc))))
+            top1_idx = np.argpartition(-sc, k1 - 1)[:k1]
+            prec_top1 = float(100.0 * y2[top1_idx].mean())
+            fp_top1 = top1_idx[y2[top1_idx] == 0]
+            fp_top1_term = float(100.0 * (~full_flank_m[fp_top1]).mean()) if len(fp_top1) else 0.0
+            rec_top10 = float(100.0 * y2[np.argpartition(-sc, max(1, int(round(0.10 * len(sc)))) - 1)[:max(1, int(round(0.10 * len(sc))))]].sum() / max(1, int(y2.sum())))
+            by_loc = {}
+            for loc in ("HLA-DR", "HLA-DQ", "HLA-DP"):
+                m = (loc_arr == loc)
+                if int(y2[m].sum()) >= 10:
+                    lap, _, lauc, _, _, _, _ = fast_metrics_one_sort(y2[m], sc[m], need_extra=True)
+                    by_loc[loc] = {"auprc": lap, "auroc": lauc, "n_pos": int(y2[m].sum())}
+            row2 = {
+                "name": label, "auprc": ap, "auroc": auc,
+                "interior_auprc": ap_int, "interior_auroc": auc_int,
+                "precision_top1pct": prec_top1, "fp_top1_terminal_pct": fp_top1_term,
+                "recall_top10pct": rec_top10,
+                "by_locus": by_loc,
+            }
+            c2_rows.append(row2)
+            print(f"  [Class II] {label:46s} | AUPRC={ap:.4f} (int={ap_int:.4f}) | AUROC={auc:.4f} | P@1%={prec_top1:5.1f}% (termFP={fp_top1_term:4.1f}%) | R@10%={rec_top10:5.1f}%", flush=True)
+
+        def _c2_shift(ca: str, cb: str) -> dict[str, float]:
+            d = np.abs(c2[ca].to_numpy(np.float64) - c2[cb].to_numpy(np.float64))
+            return {
+                "pct_changed": round(float((d > 1e-6).mean() * 100.0), 2),
+                "median_abs_diff": round(float(np.nanmedian(d)), 4),
+                "max_abs_diff": round(float(np.nanmax(d)), 4),
+            }
+        c2_out = {
+            "n_rows": int(len(c2)),
+            "n_positives": int(y2.sum()),
+            "n_alleles": int(c2["nmp2_allele"].nunique()),
+            "n_terminal_rows": int((~full_flank_m).sum()),
+            "studies": sorted(c2["study_id"].unique().tolist()),
+            "years": sorted(int(x) for x in c2["reference_year"].unique()),
+            "models": c2_rows,
+            "version_shifts": {
+                "4.3b_vs_4.3h_plain_el_pr": _c2_shift("netmhciipan43b_el_pr_no_flank", "netmhciipan43h_el_pr_no_flank"),
+                "4.3h_vs_4.3k_plain_el_pr": _c2_shift("netmhciipan43h_el_pr_no_flank", "netmhciipan43k_el_pr_no_flank"),
+                "4.3b_vs_4.3k_plain_el_pr": _c2_shift("netmhciipan43b_el_pr_no_flank", "netmhciipan43k_el_pr_no_flank"),
+                "4.3b_vs_4.3h_flank_el_pr": _c2_shift("netmhciipan43b_el_pr", "netmhciipan43h_el_pr"),
+                "4.3h_vs_4.3k_flank_el_pr": _c2_shift("netmhciipan43h_el_pr", "netmhciipan43k_el_pr"),
+                "4.3b_vs_4.3k_flank_el_pr": _c2_shift("netmhciipan43b_el_pr", "netmhciipan43k_el_pr"),
+                "4.3k_plain_vs_flank_el_pr": _c2_shift("netmhciipan43k_el_pr_no_flank", "netmhciipan43k_el_pr"),
+                "4.3k_plain_vs_flank_ba_pr": _c2_shift("netmhciipan43k_ba_pr_no_flank", "netmhciipan43k_ba_pr"),
+                "4.3k_xpad_vs_termA_el_pr": _c2_shift("netmhciipan43k_el_pr", "netmhciipan43k_el_pr_termA"),
+            },
+        }
+    return {
+        "class1_parity_audit": parity,
+        "class1_head_to_head": c1_rows,
+        "class2_2025_2026_monoallelic": c2_out,
+    }
+
+
 def _load_or_run(name: str, fn):
     ckpt = OUT_DIR / f".ckpt_{name}.json"
     if ckpt.exists():
@@ -1481,6 +1786,23 @@ def _load_or_run(name: str, fn):
 
 def main() -> None:
     t0 = time.time()
+    if "--refresh-exp6-exp8" in sys.argv and OUT_JSON.exists():
+        payload = json.loads(OUT_JSON.read_text())
+        loh_map = {c: set(v) for c, v in payload["exp0_qc_and_loh"]["loh_map"].items()}
+        nut = load_nut_compact(loh_map)
+        exp4_res = run_exp4_compact(nut, payload["exp3_processing_sweep"])
+        exp5_res = run_exp5_compact(nut, exp4_res["locked_betas"]["pepsickle_nc_beta"])
+        payload["exp4_pmhc_factorial_pairwise_greedy"] = exp4_res
+        payload["exp5_cysteine_audit"] = exp5_res
+        del nut
+        gc.collect()
+        som_raw, som_loh = load_somatic_pair(loh_map)
+        payload["exp6_final_blind_validation_vault"] = run_exp6_streaming(loh_map, exp4_res, som_raw, som_loh)
+        payload["exp8_netmhc_minor_versions_and_flanks"] = run_exp8_netmhc_versions(loh_map, som_loh)
+        payload["meta"]["generated_at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        OUT_JSON.write_text(json.dumps(payload, indent=2))
+        print(f"\nREFRESHED EXP 4, 5, 6 & 8 in {time.time()-t0:.1f}s -> {OUT_JSON}", flush=True)
+        return
     exp0_res = _load_or_run("exp0", run_exp0_streaming)
     loh_map = {c: set(v) for c, v in exp0_res["loh_map"].items()}
 
@@ -1498,12 +1820,13 @@ def main() -> None:
     som_raw, som_loh = load_somatic_pair(loh_map)
     exp6_res = _load_or_run("exp6", lambda: run_exp6_streaming(loh_map, exp4_res, som_raw, som_loh))
     exp7_res = _load_or_run("exp7", lambda: run_exp7_streaming(loh_map, exp4_res["locked_betas"]["pepsickle_nc_beta"], som_loh))
+    exp8_res = _load_or_run("exp8", lambda: run_exp8_netmhc_versions(loh_map, som_loh))
 
     payload = {
         "meta": {
             "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "elapsed_sec": round(time.time() - t0, 1),
-            "loh_rule": "Top-0.1% strong-binder recovery (NetMHCpan 4.2 EL <= 0.1% & TPM >= 10) < 8% of best HLA-A/B allele AND <= 32% of sister allele at same locus",
+            "loh_rule": "Top-0.1% strong-binder recovery (NetMHCpan 4.2c EL <= 0.1% & TPM >= 10) < 8% of best HLA-A/B allele AND <= 32% of sister allele at same locus",
             "loh_alleles": {c: sorted(v) for c, v in loh_map.items()},
         },
         "exp0_qc_and_loh": exp0_res,
@@ -1514,6 +1837,7 @@ def main() -> None:
         "exp5_cysteine_audit": exp5_res,
         "exp6_final_blind_validation_vault": exp6_res,
         "exp7_mechanistic_dogma_apples_to_apples": exp7_res,
+        "exp8_netmhc_minor_versions_and_flanks": exp8_res,
     }
     OUT_JSON.write_text(json.dumps(payload, indent=2))
     for ck in OUT_DIR.glob(".ckpt_*.json"):
