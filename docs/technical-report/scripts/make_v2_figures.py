@@ -45,30 +45,32 @@ plt.rcParams.update({
 
 # Plain-English display names for archived JSON keys (shared semantically with build_v2_report.py)
 RULE_DISPLAY_MAP: dict[str, str] = {
-    "OpenVax v1 (Vaxrank: NetMHCpan BA logistic x sqrt TPM)": "Vaxrank (NetMHCpan BA logistic x sqrt TPM)",
-    "OpenVax v1 + MHCflurry Pres (Naive Raw Prob x sqrt TPM)": "MHCflurry raw probability x sqrt TPM",
-    "LENS Priority Score (NetMHCpan BA linear x log2 TPM)": "LENS (NetMHCpan BA linear x log2 TPM)",
+    "OpenVax v1 (Vaxrank: NetMHCpan BA logistic x sqrt TPM)": "Vaxrank (NetMHCpan 4.2c BA logistic x sqrt TPM)",
+    "OpenVax v1 + MHCflurry Pres (Naive Raw Prob x sqrt TPM)": "MHCflurry 2.5.45 raw probability x sqrt TPM",
+    "LENS Priority Score (NetMHCpan BA linear x log2 TPM)": "LENS (NetMHCpan 4.2c BA linear x log2 TPM)",
     "pVACtools / pVACseq (Pass <=500nM, TPM>=1; Sum-of-Ranks)": "pVACtools / pVACseq (<=500 nM, TPM>=1, rank sum)",
-    "MuPeXI Priority Score (NetMHCpan EL logistic x tanh TPM)": "MuPeXI (NetMHCpan EL logistic x tanh TPM)",
-    "NetMHCpan 4.2 BA Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2 BA (1/%Rank x HLA-C 0.50 x log2 Abund.)",
-    "NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2 EL (1/%Rank x HLA-C 0.50 x log2 Abund.)",
+    "MuPeXI Priority Score (NetMHCpan EL logistic x tanh TPM)": "MuPeXI (NetMHCpan 4.2c EL logistic x tanh TPM)",
+    "NetMHCpan 4.2 BA Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2c BA (1/%Rank x HLA-C 0.50 x log2 Abund.)",
+    "NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2c EL (1/%Rank x HLA-C 0.50 x log2 Abund.)",
     "MHCflurry 2.5.45 Flanked Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "MHCflurry 2.5.45 Flanked (1/%Rank x HLA-C 0.50 x log2 Abund.)",
     "MHCPrime Uncompressed (Flank-Blind Solo)": "MHCPrime alone (flank-blind, 1/%Rank)",
-    "MHCPrime x MHCflurry 15-aa Processing (Flank-Blind Rescue)": "MHCPrime x MHCflurry 15-aa Processing",
+    "MHCPrime x MHCflurry 15-aa Processing (Flank-Blind Rescue)": "MHCPrime x MHCflurry 2.5.45 Processing",
     "MHCflurry (50%) x MHCPrime (50%) x Pepsickle (Open-Source Default)": "MHCflurry (50%) x MHCPrime (50%) x Pepsickle",
     "MHCflurry (50%) x MHCPrime (50%) x MHCflurry Proc (Discovery Proc Alt)": "MHCflurry (50%) x MHCPrime (50%) x MHCflurry Processing",
     "Discovery Greedy Open-Source (43/43/14 +BigMHC) x Pepsickle": "MHCflurry (43%) x MHCPrime (43%) x BigMHC EL (14%) x Pepsickle",
     "Ablation: Open-Source Default + 10% Global MHCflurry BA Soft-OR": "90% MHCflurry/MHCPrime + 10% MHCflurry BA (global blend)",
-    "Open-Source Default + Explicit Cysteine Rescue (50/50 NetMHCpan BA)": "MHCflurry/MHCPrime + Cysteine rescue (50/50 NetMHCpan BA)",
-    "Open-Source Default + Explicit Cysteine Rescue (max NetMHCpan BA)": "MHCflurry/MHCPrime + Cysteine rescue (max NetMHCpan BA)",
+    "Open-Source Default + Explicit Cysteine Rescue (50/50 NetMHCpan BA)": "MHCflurry/MHCPrime + Cysteine rescue (50/50 NetMHCpan 4.2c BA)",
+    "Open-Source Default + Explicit Cysteine Rescue (max NetMHCpan BA)": "MHCflurry/MHCPrime + Cysteine rescue (max NetMHCpan 4.2c BA)",
     "Three-Model Equal (MHCflurry x MHCPrime x HLApollo x Pepsickle)": "MHCflurry x MHCPrime x HLApollo (equal) x Pepsickle",
-    "Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint)": "Pan-Mammalian: MHCflurry x NetMHCpan EL x Pepsickle",
+    "Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint)": "Pan-Mammalian: MHCflurry x NetMHCpan 4.2c EL x Pepsickle",
+    "NetMHCpan 4.2 BA (In-Vitro Reference)": "NetMHCpan 4.2c BA (in-vitro reference)",
+    "NetMHCpan 4.2 EL": "NetMHCpan 4.2c EL",
     "MHCflurry 2.5.45 BA (In-Vitro + MS-Reg)": "MHCflurry 2.5.45 BA (in-vitro + MS-regularized)",
     "Open-Source Default (50/50 + Pepsickle, No Global BA)": "MHCflurry (50%) x MHCPrime (50%) x Pepsickle",
     "Ablation: +10% Global MHCflurry BA Soft-OR": "90% MHCflurry/MHCPrime + 10% MHCflurry BA (global blend)",
-    "Ablation: +10% Global NetMHCpan BA Soft-OR": "90% MHCflurry/MHCPrime + 10% NetMHCpan BA (global blend)",
-    "Explicit Cysteine Rescue (50/50 NetMHCpan BA on Cys)": "MHCflurry/MHCPrime + Cysteine rescue (50/50 NetMHCpan BA)",
-    "Explicit Cysteine Rescue (max NetMHCpan BA on Cys)": "MHCflurry/MHCPrime + Cysteine rescue (max NetMHCpan BA)",
+    "Ablation: +10% Global NetMHCpan BA Soft-OR": "90% MHCflurry/MHCPrime + 10% NetMHCpan 4.2c BA (global blend)",
+    "Explicit Cysteine Rescue (50/50 NetMHCpan BA on Cys)": "MHCflurry/MHCPrime + Cysteine rescue (50/50 NetMHCpan 4.2c BA)",
+    "Explicit Cysteine Rescue (max NetMHCpan BA on Cys)": "MHCflurry/MHCPrime + Cysteine rescue (max NetMHCpan 4.2c BA)",
 }
 
 MECH_DISPLAY_MAP: dict[str, str] = {
@@ -77,8 +79,8 @@ MECH_DISPLAY_MAP: dict[str, str] = {
     "Chain 2 (Flanked Proc, Zero MS-EL pMHC): RiboNN+BJ -> MF_Proc -> 3-BA Z_mean + t1/2(AB)": "Flanked-processing cascade:\nMHCflurry Proc + 3-BA (mean norm.) + half-life",
     "Chain 2 (Z_tot Full ER Sum): RiboNN+BJ -> MF_Proc -> 3-BA Z_tot + t1/2(AB)": "Flanked-processing cascade:\nMHCflurry Proc + 3-BA (total-pool norm.) + half-life",
     "Chain 2 (Bare: RiboNN Only, No BJ, No t1/2)": "Flanked-processing cascade:\nMHCflurry Proc + 3-BA (RiboNN only)",
-    "NetMHCpan 4.2 EL x RiboNN (Bare)": "NetMHCpan 4.2 EL x RiboNN",
-    "NetMHCpan 4.2 EL x RiboNN + BJ + t1/2(AB) (Apples-to-Apples)": "NetMHCpan 4.2 EL x RiboNN\n+ Bekker-Jensen + HLA-A/B half-life",
+    "NetMHCpan 4.2 EL x RiboNN (Bare)": "NetMHCpan 4.2c EL x RiboNN",
+    "NetMHCpan 4.2 EL x RiboNN + BJ + t1/2(AB) (Apples-to-Apples)": "NetMHCpan 4.2c EL x RiboNN\n+ Bekker-Jensen + HLA-A/B half-life",
     "MHCPrime x RiboNN (Bare)": "MHCPrime x RiboNN",
     "MHCPrime x RiboNN + BJ + t1/2(AB) (Apples-to-Apples)": "MHCPrime x RiboNN\n+ Bekker-Jensen + HLA-A/B half-life",
     "MHCflurry 2.5.45 Flanked x RiboNN (Bare)": "MHCflurry 2.5.45 Flanked x RiboNN",
@@ -200,7 +202,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         for r in cro
     ]
     h = 0.36
-    ax.barh(y + h / 2, [r["pct_nonbinders_gt5"] for r in cro], height=h, color=AMBER, label="Non-Binders (>5% NetMHCpan EL, % of all hits)")
+    ax.barh(y + h / 2, [r["pct_nonbinders_gt5"] for r in cro], height=h, color=AMBER, label="Non-Binders (>5% NetMHCpan 4.2c EL, % of all hits)")
     ax.barh(y - h / 2, [r["nb_full_tryptic_pct"] for r in cro], height=h, color=RED, label="Full-Tryptic (Prev & C-Term K/R, % of >5% non-binders)")
     ax.set_yticks(y)
     ax.set_yticklabels(lbls_t, fontsize=8.8)
@@ -222,7 +224,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.barh(y, [r["nut_bgs_seq_auroc"] for r in leak], height=h, color=TEAL, label="NUT 3 Lines | Biognosys DIA (2023, Unpublished)")
     ax.barh(y - h, [r["val_bgs_seq_auroc"] for r in leak], height=h, color=AMBER, label="COLO829, HCC1395 | Biognosys DIA (2026)")
     ax.set_yticks(y)
-    ax.set_yticklabels([r["model"] for r in leak], fontsize=8.8)
+    ax.set_yticklabels([r["model"].replace("NetMHCpan 4.2", "NetMHCpan 4.2c") for r in leak], fontsize=8.8)
     ax.set_xlabel("Within-(Gene, Peptide Length) Pure Sequence AUROC (Zero RNA, Active Alleles)")
     ax.set_title("Experiment 0: Training-Leakage Audit Across 11.1 Million Candidate Evaluations", fontweight="bold", pad=12, color=NAVY)
     ax.set_xlim(0.65, 0.99)
@@ -235,11 +237,11 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     e1 = data["exp1_transforms_combiners_coupling"]
     pick_e1 = [
-        ("MHCflurry raw probability x sqrt(TPM)", "T0 | OpenVax v1 + MHCflurry Pres (Naive Prob x sqrt TPM)", RED),
-        ("Vaxrank: NetMHCpan BA logistic x sqrt(TPM)", "T0 | OpenVax v1: NetMHCpan BA logistic(350,150) x sqrt(TPM)", SLATE),
-        ("NetMHCpan 4.2 BA: 1/(%Rank+0.01) x HLA-C 0.50 x log2", "T0 | NetMHCpan BA inv_rank x HLA-C 0.50 x log2(1+Abund)", SLATE),
-        ("NetMHCpan 4.2 EL: 1/(%Rank+0.01) x HLA-C 0.50 x log2", "T0 | NetMHCpan EL inv_rank x HLA-C 0.50 x log2(1+Abund)", SKY),
-        ("MHCflurry Flanked: 1/(%Rank+0.01) x HLA-C 0.50 x log2", "T0 | MHCflurry Flanked inv_rank x HLA-C 0.50 x log2(1+Abund)", SKY),
+        ("MHCflurry 2.5.45 raw probability x sqrt(TPM)", "T0 | OpenVax v1 + MHCflurry Pres (Naive Prob x sqrt TPM)", RED),
+        ("Vaxrank: NetMHCpan 4.2c BA logistic x sqrt(TPM)", "T0 | OpenVax v1: NetMHCpan BA logistic(350,150) x sqrt(TPM)", SLATE),
+        ("NetMHCpan 4.2c BA: 1/(%Rank+0.01) x HLA-C 0.50 x log2", "T0 | NetMHCpan BA inv_rank x HLA-C 0.50 x log2(1+Abund)", SLATE),
+        ("NetMHCpan 4.2c EL: 1/(%Rank+0.01) x HLA-C 0.50 x log2", "T0 | NetMHCpan EL inv_rank x HLA-C 0.50 x log2(1+Abund)", SKY),
+        ("MHCflurry 2.5.45 Flanked: 1/(%Rank+0.01) x HLA-C 0.50 x log2", "T0 | MHCflurry Flanked inv_rank x HLA-C 0.50 x log2(1+Abund)", SKY),
         ("50/50 Linear sum of raw probabilities x log2(1+Abund.)", "P2_MF+MP | Linear sum raw probs x log2(1+A)", AMBER),
         ("50/50 Arithmetic mean of 1/%Rank x log2(1+Abund.)", "P2_MF+MP | Arithmetic mean inv_rank (linear sum)", AMBER),
         ("50/50 Geometric mean of 1/%Rank x Linear (1+Abund.)", "P3_CPL | Core * Linear (1+A)", RED),
@@ -268,7 +270,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     e2 = data["exp2_abundance_x_pmhc_ladder"]["anchors"]
     for akey, fname, title in [
-        ("nmp42_ba", "fig05_abundance_x_pmhc_netmhcpan_ba.png", "Experiment 2A (Discovery): Expression & Translation Scaling on NetMHCpan 4.2 BA"),
+        ("nmp42_ba", "fig05_abundance_x_pmhc_netmhcpan_ba.png", "Experiment 2A (Discovery): Expression & Translation Scaling on NetMHCpan 4.2c BA"),
         ("mf_flank", "fig06_abundance_x_pmhc_mhcflurry.png", "Experiment 2B (Discovery): Expression & Translation Scaling on MHCflurry 2.5.45 Flanked"),
     ]:
         rows = e2[akey]["rows"]
@@ -322,7 +324,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.scatter([r["plus_abund_pep"]["discovery_composite"] for r in frows], y, color=TEAL, marker="D", s=48, zorder=6, label=f"+Abundance + Pepsickle N+C (beta={lb['pepsickle_nc_beta']:.2f})")
     ax.scatter([r["plus_abund_mfproc"]["discovery_composite"] for r in frows], y, color=RED, marker="^", s=52, zorder=6, label=f"+Abundance + MHCflurry Proc (beta={lb['mf_proc_on_mhcprime_beta']:.2f})")
     ax.set_yticks(y)
-    ax.set_yticklabels([r["label"] for r in frows], fontsize=8.8)
+    ax.set_yticklabels([r["label"].replace("NetMHCpan 4.2", "NetMHCpan 4.2c") for r in frows], fontsize=8.8)
     ax.set_xlabel("Mean Discovery AUPRC (Active HLA Alleles, NUT 4 Lines)")
     ax.set_title("Experiment 4A (Discovery): Nine-Model Peptide-MHC Comparison Across Feature Sets", fontweight="bold", pad=12, color=NAVY)
     _clean_ax(ax, "x")
@@ -334,7 +336,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     pw = e4["pairwise"]
     mat = np.array(pw["composite"], dtype=np.float64)
-    plbls = pw["labels"]
+    plbls = [s.replace("NetMHCpan 4.2", "NetMHCpan 4.2c") for s in pw["labels"]]
     fig, ax = plt.subplots(figsize=(9.2, 7.2))
     im = ax.imshow(mat, cmap="YlGnBu", vmin=float(np.min(mat)), vmax=float(np.max(mat)))
     ax.set_xticks(range(len(plbls)))
@@ -359,17 +361,17 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         "mf_flank": "MHCflurry",
         "mhcprime": "MHCPrime",
         "hlapollo": "HLApollo",
-        "nmp42_el": "NetMHCpan EL",
+        "nmp42_el": "NetMHCpan 4.2c EL",
         "mf_noflank": "MHCflurry No-Flank",
         "bigmhc_el": "BigMHC EL",
         "caphla_el": "CapHLA EL",
-        "nmp42_ba": "NetMHCpan BA",
+        "nmp42_ba": "NetMHCpan 4.2c BA",
         "mf_ba": "MHCflurry BA",
     }
     specs = [
         ("all_predictors", "All Predictors (+HLApollo)", PURPLE, "o", [12, 12, 11, 12, 11, 12, 11, 12]),
         ("open_source", "Open-Source Only", BLUE, "s", [-17, -17, -17, -17, -17, -17, -17, -17]),
-        ("pan_mammalian", "Pan-Mammalian (MHCflurry + NetMHCpan)", TEAL, "^", [-16, 11, -16, 11, -16, 11, -16, 11]),
+        ("pan_mammalian", "Pan-Mammalian (MHCflurry + NetMHCpan 4.2c)", TEAL, "^", [-16, 11, -16, 11, -16, 11, -16, 11]),
     ]
     for tkey, tlabel, col, mk, yoffs in specs:
         steps = tr[tkey]
@@ -413,7 +415,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.axvline(1.0, color=NAVY, linestyle="--", linewidth=1.1, label="Unbiased Parity (1.0x)")
     ax.set_yticks(y)
     ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], r["name"]) for r in e5], fontsize=8.3)
-    ax.set_xlabel("Relative Cysteine Selection Ratio (Among Strong Binders, NetMHCpan 4.2 BA <= 0.50%)")
+    ax.set_xlabel("Relative Cysteine Selection Ratio (Among Strong Binders, NetMHCpan 4.2c BA <= 0.50%)")
     ax.set_title("Experiment 5 (Discovery): Cysteine Bias Audit and Targeted Cysteine Rescue", fontweight="bold", pad=28, color=NAVY)
     _clean_ax(ax, "x")
     ax.set_xlim(0, 1.08)
@@ -492,13 +494,13 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.axvline(0.0, color=NAVY, linewidth=1.0)
     ax.set_yticks(y)
     ax.set_yticklabels([x[0] for x in combined_s], fontsize=8.8)
-    ax.set_xlabel("Within-Allele AUPRC Change from Adding NetMHCstabpan Half-Life Saturation")
+    ax.set_xlabel("Within-Allele AUPRC Change from Adding NetMHCstabpan 1.0a Half-Life Saturation")
     ax.set_title("Section 10: Per-Allele Kinetic Stability Audit Across All Active Alleles", fontweight="bold", pad=50, color=NAVY)
     _clean_ax(ax, "x")
     handles = [
         Patch(facecolor=TEAL, label="Active HLA-A/B (Positive Gain)"),
         Patch(facecolor=AMBER, label="Active HLA-A/B (Negative Change, e.g. HLA-B*18:01)"),
-        Patch(facecolor=RED, label="Active HLA-C (Untrained in NetMHCstabpan 1.0)"),
+        Patch(facecolor=RED, label="Active HLA-C (Untrained in NetMHCstabpan 1.0a)"),
     ]
     ax.legend(handles=handles, bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
     paths.append(_save(fig, "fig16_per_allele_stability_29active.png"))
