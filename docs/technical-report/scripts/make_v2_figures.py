@@ -1,4 +1,4 @@
-"""Generate all 17 crisp single-panel 300-DPI PNG figures for the Living Technical Report.
+"""Generate all 19 crisp single-panel 300-DPI PNG figures for the Living Technical Report.
 
 Reads strictly from ``docs/technical-report/results/unified_v2_results.json`` so every
 plotted value matches every table and prose claim identically. Uses plain, practitioner-
@@ -8,6 +8,7 @@ invented acronyms).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,11 @@ plt.rcParams.update({
     "axes.facecolor": "white",
 })
 
+
+def _pin_nmp(text: str) -> str:
+    return re.sub(r"NetMHCpan 4\.2(?![a-z])", "NetMHCpan 4.2c", text)
+
+
 # Plain-English display names for archived JSON keys (shared semantically with build_v2_report.py)
 RULE_DISPLAY_MAP: dict[str, str] = {
     "OpenVax v1 (Vaxrank: NetMHCpan BA logistic x sqrt TPM)": "Vaxrank (NetMHCpan 4.2c BA logistic x sqrt TPM)",
@@ -50,9 +56,14 @@ RULE_DISPLAY_MAP: dict[str, str] = {
     "LENS Priority Score (NetMHCpan BA linear x log2 TPM)": "LENS (NetMHCpan 4.2c BA linear x log2 TPM)",
     "pVACtools / pVACseq (Pass <=500nM, TPM>=1; Sum-of-Ranks)": "pVACtools / pVACseq (<=500 nM, TPM>=1, rank sum)",
     "MuPeXI Priority Score (NetMHCpan EL logistic x tanh TPM)": "MuPeXI (NetMHCpan 4.2c EL logistic x tanh TPM)",
-    "NetMHCpan 4.2 BA Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2c BA (1/%Rank x HLA-C 0.50 x log2 Abund.)",
-    "NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2c EL (1/%Rank x HLA-C 0.50 x log2 Abund.)",
-    "MHCflurry 2.5.45 Flanked Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "MHCflurry 2.5.45 Flanked (1/%Rank x HLA-C 0.50 x log2 Abund.)",
+    "NetMHCpan 4.2 BA Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2c BA (No-Flank, 1/%Rank x log2 Abund.)",
+    "NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)": "NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad)",
+    "NetMHCpan 4.2 EL Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2c EL (No-Flank, 1/%Rank x log2 Abund.)",
+    "NetMHCpan 4.2f EL (No-Flank, 1/%Rank x HLA-C 0.50 x log2 A)": "NetMHCpan 4.2f EL (No-Flank, 1/%Rank x log2 Abund.)",
+    "NetMHCpan 4.2c EL (3-aa Flanks, X-Pad)": "NetMHCpan 4.2c EL (3-aa Flanks, DTU X-Pad)",
+    "NetMHCpan 4.2f EL (3-aa Flanks, X-Pad)": "NetMHCpan 4.2f EL (3-aa Flanks, DTU X-Pad)",
+    "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)": "NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad)",
+    "MHCflurry 2.5.45 Flanked Uncompressed (inv_rank x HLA-C 0.50 x log2 A)": "MHCflurry 2.5.45 Flanked (1/%Rank x log2 Abund.)",
     "MHCPrime Uncompressed (Flank-Blind Solo)": "MHCPrime alone (flank-blind, 1/%Rank)",
     "MHCPrime x MHCflurry 15-aa Processing (Flank-Blind Rescue)": "MHCPrime x MHCflurry 2.5.45 Processing",
     "MHCflurry (50%) x MHCPrime (50%) x Pepsickle (Open-Source Default)": "MHCflurry (50%) x MHCPrime (50%) x Pepsickle",
@@ -61,10 +72,22 @@ RULE_DISPLAY_MAP: dict[str, str] = {
     "Ablation: Open-Source Default + 10% Global MHCflurry BA Soft-OR": "90% MHCflurry/MHCPrime + 10% MHCflurry BA (global blend)",
     "Open-Source Default + Explicit Cysteine Rescue (50/50 NetMHCpan BA)": "MHCflurry/MHCPrime + Cysteine rescue (50/50 NetMHCpan 4.2c BA)",
     "Open-Source Default + Explicit Cysteine Rescue (max NetMHCpan BA)": "MHCflurry/MHCPrime + Cysteine rescue (max NetMHCpan 4.2c BA)",
+    "Three-Model Flanked (MHCflurry x MHCPrime x NetMHCpan 4.2f Alanine-Flanked x Pepsickle)": "MHCflurry x MHCPrime x NetMHCpan 4.2f Alanine-Flanked x Pepsickle",
     "Three-Model Equal (MHCflurry x MHCPrime x HLApollo x Pepsickle)": "MHCflurry x MHCPrime x HLApollo (equal) x Pepsickle",
+    "Pan-Mammalian (MHCflurry x NetMHCpan 4.2c No-Flank x Pepsickle, SimpleTE Joint)": "Pan-Mammalian: MHCflurry x NetMHCpan 4.2c No-Flank x Pepsickle",
+    "Pan-Mammalian (MHCflurry x NetMHCpan 4.2f Alanine-Flanked x Pepsickle, SimpleTE Joint)": "Pan-Mammalian: MHCflurry x NetMHCpan 4.2f Alanine-Flanked x Pepsickle",
     "Pan-Mammalian (MHCflurry x NetMHCpan EL x Pepsickle, SimpleTE Joint)": "Pan-Mammalian: MHCflurry x NetMHCpan 4.2c EL x Pepsickle",
-    "NetMHCpan 4.2 BA (In-Vitro Reference)": "NetMHCpan 4.2c BA (in-vitro reference)",
-    "NetMHCpan 4.2 EL": "NetMHCpan 4.2c EL",
+    "NetMHCpan 4.2 BA (In-Vitro Reference)": "NetMHCpan 4.2c BA (No-Flank, in-vitro reference)",
+    "NetMHCpan 4.2c BA (No-Flank, In-Vitro Reference)": "NetMHCpan 4.2c BA (No-Flank, in-vitro reference)",
+    "NetMHCpan 4.2f BA (No-Flank)": "NetMHCpan 4.2f BA (No-Flank)",
+    "NetMHCpan 4.2c BA (3-aa Flanks)": "NetMHCpan 4.2c BA (3-aa Flanks, DTU X-Pad)",
+    "NetMHCpan 4.2f BA (3-aa Flanks)": "NetMHCpan 4.2f BA (3-aa Flanks, DTU X-Pad)",
+    "NetMHCpan 4.2c BA (3-aa Flanks, Alanine-Pad)": "NetMHCpan 4.2c BA (3-aa Flanks, Alanine-Pad)",
+    "NetMHCpan 4.2 EL": "NetMHCpan 4.2c EL (No-Flank)",
+    "NetMHCpan 4.2c EL (No-Flank)": "NetMHCpan 4.2c EL (No-Flank)",
+    "NetMHCpan 4.2c EL (3-aa Flanks)": "NetMHCpan 4.2c EL (3-aa Flanks, DTU X-Pad)",
+    "NetMHCpan 4.2f EL (3-aa Flanks)": "NetMHCpan 4.2f EL (3-aa Flanks, DTU X-Pad)",
+    "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)": "NetMHCpan 4.2c EL (3-aa Flanks, Alanine-Pad)",
     "MHCflurry 2.5.45 BA (In-Vitro + MS-Reg)": "MHCflurry 2.5.45 BA (in-vitro + MS-regularized)",
     "Open-Source Default (50/50 + Pepsickle, No Global BA)": "MHCflurry (50%) x MHCPrime (50%) x Pepsickle",
     "Ablation: +10% Global MHCflurry BA Soft-OR": "90% MHCflurry/MHCPrime + 10% MHCflurry BA (global blend)",
@@ -217,14 +240,14 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # Fig 03: Experiment 0 Leakage Audit (Within-(Gene, Length) Pure Sequence AUROC)
     # ------------------------------------------------------------------
     leak = sorted(data["exp0_qc_and_loh"]["leakage_audit"], key=lambda r: r["nut_astral_seq_auroc"])
-    fig, ax = plt.subplots(figsize=(8.8, 5.2))
+    fig, ax = plt.subplots(figsize=(9.2, 5.8))
     y = np.arange(len(leak))
     h = 0.26
     ax.barh(y + h, [r["nut_astral_seq_auroc"] for r in leak], height=h, color=BLUE, label="NUT 4 Lines | MS Bioworks Astral (2026, Unpublished)")
     ax.barh(y, [r["nut_bgs_seq_auroc"] for r in leak], height=h, color=TEAL, label="NUT 3 Lines | Biognosys DIA (2023, Unpublished)")
     ax.barh(y - h, [r["val_bgs_seq_auroc"] for r in leak], height=h, color=AMBER, label="COLO829, HCC1395 | Biognosys DIA (2026)")
     ax.set_yticks(y)
-    ax.set_yticklabels([r["model"].replace("NetMHCpan 4.2", "NetMHCpan 4.2c") for r in leak], fontsize=8.8)
+    ax.set_yticklabels([_pin_nmp(r["model"]) for r in leak], fontsize=8.6)
     ax.set_xlabel("Within-(Gene, Peptide Length) Pure Sequence AUROC (Zero RNA, Active Alleles)")
     ax.set_title("Experiment 0: Training-Leakage Audit Across 11.1 Million Candidate Evaluations", fontweight="bold", pad=12, color=NAVY)
     ax.set_xlim(0.65, 0.99)
@@ -312,44 +335,44 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         paths.append(_save(fig, fname))
 
     # ------------------------------------------------------------------
-    # Fig 09: Experiment 4A — 9-Model pMHC Factorial (exact selected betas)
+    # Fig 09: Experiment 4A — Eleven-Model pMHC Factorial (exact selected betas)
     # ------------------------------------------------------------------
     e4 = data["exp4_pmhc_factorial_pairwise_greedy"]
     lb = e4["locked_betas"]
     frows = sorted(e4["factorial"], key=lambda r: r["plus_abund"]["discovery_composite"])
-    fig, ax = plt.subplots(figsize=(9.2, 5.2))
+    fig, ax = plt.subplots(figsize=(9.6, 5.9))
     y = np.arange(len(frows))
     ax.barh(y, [r["plus_abund"]["discovery_composite"] for r in frows], height=0.56, color=SKY, alpha=0.82, label="+Abundance (log2 Peptide TPM x SimpleTE)")
     ax.scatter([r["pmhc_only"]["discovery_composite"] for r in frows], y, color=SLATE, marker="o", s=46, zorder=5, label="pMHC Only (Zero RNA)")
     ax.scatter([r["plus_abund_pep"]["discovery_composite"] for r in frows], y, color=TEAL, marker="D", s=48, zorder=6, label=f"+Abundance + Pepsickle N+C (beta={lb['pepsickle_nc_beta']:.2f})")
     ax.scatter([r["plus_abund_mfproc"]["discovery_composite"] for r in frows], y, color=RED, marker="^", s=52, zorder=6, label=f"+Abundance + MHCflurry Proc (beta={lb['mf_proc_on_mhcprime_beta']:.2f})")
     ax.set_yticks(y)
-    ax.set_yticklabels([r["label"].replace("NetMHCpan 4.2", "NetMHCpan 4.2c") for r in frows], fontsize=8.8)
+    ax.set_yticklabels([_pin_nmp(r["label"]) for r in frows], fontsize=8.6)
     ax.set_xlabel("Mean Discovery AUPRC (Active HLA Alleles, NUT 4 Lines)")
-    ax.set_title("Experiment 4A (Discovery): Nine-Model Peptide-MHC Comparison Across Feature Sets", fontweight="bold", pad=12, color=NAVY)
+    ax.set_title(f"Experiment 4A (Discovery): {len(frows)}-Model Peptide-MHC Comparison Across Feature Sets", fontweight="bold", pad=12, color=NAVY)
     _clean_ax(ax, "x")
     ax.legend(loc="lower right", frameon=True, facecolor="white", framealpha=0.95)
     paths.append(_save(fig, "fig09_pmhc_factorial_9models.png"))
 
     # ------------------------------------------------------------------
-    # Fig 10: Experiment 4B — 9x9 Pairwise pMHC Synergy Heatmap
+    # Fig 10: Experiment 4B — Pairwise pMHC Synergy Heatmap
     # ------------------------------------------------------------------
     pw = e4["pairwise"]
     mat = np.array(pw["composite"], dtype=np.float64)
-    plbls = [s.replace("NetMHCpan 4.2", "NetMHCpan 4.2c") for s in pw["labels"]]
-    fig, ax = plt.subplots(figsize=(9.2, 7.2))
+    plbls = [_pin_nmp(s) for s in pw["labels"]]
+    fig, ax = plt.subplots(figsize=(10.2, 8.2))
     im = ax.imshow(mat, cmap="YlGnBu", vmin=float(np.min(mat)), vmax=float(np.max(mat)))
     ax.set_xticks(range(len(plbls)))
     ax.set_yticks(range(len(plbls)))
-    ax.set_xticklabels(plbls, rotation=34, ha="right", fontsize=9.0)
-    ax.set_yticklabels(plbls, fontsize=9.0)
+    ax.set_xticklabels(plbls, rotation=36, ha="right", fontsize=8.5)
+    ax.set_yticklabels(plbls, fontsize=8.5)
     mid = 0.5 * (float(np.min(mat)) + float(np.max(mat)))
     for i in range(len(plbls)):
         for j in range(len(plbls)):
-            ax.text(j, i, f"{mat[i, j]:.3f}", ha="center", va="center", fontsize=8.6, color="white" if mat[i, j] > mid + 0.03 else NAVY)
+            ax.text(j, i, f"{mat[i, j]:.3f}", ha="center", va="center", fontsize=7.9, color="white" if mat[i, j] > mid + 0.03 else NAVY)
     cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     cbar.set_label("Mean Discovery AUPRC (50/50 Geometric Mean)")
-    ax.set_title("Experiment 4B (Discovery): Nine-by-Nine Pairwise Peptide-MHC Synergy Matrix", fontweight="bold", pad=12, color=NAVY)
+    ax.set_title(f"Experiment 4B (Discovery): {len(plbls)}-by-{len(plbls)} Pairwise Peptide-MHC Synergy Matrix", fontweight="bold", pad=12, color=NAVY)
     paths.append(_save(fig, "fig10_pairwise_synergy_matrix.png"))
 
     # ------------------------------------------------------------------
@@ -362,6 +385,8 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         "mhcprime": "MHCPrime",
         "hlapollo": "HLApollo",
         "nmp42_el": "NetMHCpan 4.2c EL",
+        "nmp42c_el_flank": "NetMHCpan 4.2c Flank",
+        "nmp42f_el_flank": "NetMHCpan 4.2f Flank",
         "mf_noflank": "MHCflurry No-Flank",
         "bigmhc_el": "BigMHC EL",
         "caphla_el": "CapHLA EL",
@@ -371,7 +396,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     specs = [
         ("all_predictors", "All Predictors (+HLApollo)", PURPLE, "o", [12, 12, 11, 12, 11, 12, 11, 12]),
         ("open_source", "Open-Source Only", BLUE, "s", [-17, -17, -17, -17, -17, -17, -17, -17]),
-        ("pan_mammalian", "Pan-Mammalian (MHCflurry + NetMHCpan 4.2c)", TEAL, "^", [-16, 11, -16, 11, -16, 11, -16, 11]),
+        ("pan_mammalian", "Pan-Mammalian (MHCflurry + NetMHCpan 4.2c/4.2f)", TEAL, "^", [-16, 11, -16, 11, -16, 11, -16, 11]),
     ]
     for tkey, tlabel, col, mk, yoffs in specs:
         steps = tr[tkey]
@@ -407,18 +432,18 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # Fig 12: Experiment 5 — Cysteine Safety Audit (Discovery NUT 4 Lines)
     # ------------------------------------------------------------------
     e5 = data["exp5_cysteine_audit"]
-    fig, ax = plt.subplots(figsize=(9.5, 5.7))
+    fig, ax = plt.subplots(figsize=(9.8, 6.6))
     y = np.arange(len(e5))[::-1]
     h = 0.36
     ax.barh(y + h / 2, [r["nut_cys_top1pct"] for r in e5], height=h, color=RED, label="Top-1% Cysteine Ratio")
     ax.barh(y - h / 2, [r["nut_cys_top5pct"] for r in e5], height=h, color=AMBER, label="Top-5% Cysteine Ratio")
     ax.axvline(1.0, color=NAVY, linestyle="--", linewidth=1.1, label="Unbiased Parity (1.0x)")
     ax.set_yticks(y)
-    ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], r["name"]) for r in e5], fontsize=8.3)
+    ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], _pin_nmp(r["name"])) for r in e5], fontsize=8.2)
     ax.set_xlabel("Relative Cysteine Selection Ratio (Among Strong Binders, NetMHCpan 4.2c BA <= 0.50%)")
     ax.set_title("Experiment 5 (Discovery): Cysteine Bias Audit and Targeted Cysteine Rescue", fontweight="bold", pad=28, color=NAVY)
     _clean_ax(ax, "x")
-    ax.set_xlim(0, 1.08)
+    ax.set_xlim(0, 1.12)
     ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=3, frameon=True, facecolor="white", framealpha=0.95)
     paths.append(_save(fig, "fig12_cysteine_safety_audit.png"))
 
@@ -427,14 +452,14 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     v_loh = data["exp6_final_blind_validation_vault"]["loh_aware_vault"]
     v_germ = {r["name"]: r for r in data["exp6_final_blind_validation_vault"]["germline_all_alleles_vault"]}
-    fig, ax = plt.subplots(figsize=(10.5, 7.2))
+    fig, ax = plt.subplots(figsize=(10.8, 8.8))
     y = np.arange(len(v_loh))[::-1]
     h = 0.34
     ax.barh(y + h / 2, [r["full_2line_auprc"] for r in v_loh], height=h, color=BLUE, label="Active-Allele Whole Proteome AUPRC (COLO829 Active 3 + HCC1395)")
     ax.barh(y - h / 2, [r["cta_auprc"] for r in v_loh], height=h, color=TEAL, label="Active-Allele CTA AUPRC (487 CTAs)")
-    ax.scatter([v_germ[r["name"]]["full_2line_auprc"] for r in v_loh], y + h / 2, color=RED, marker="D", s=34, zorder=5, label="All Germline Alleles Whole Proteome AUPRC")
+    ax.scatter([v_germ[r["name"]]["full_2line_auprc"] for r in v_loh], y + h / 2, color=RED, marker="D", s=30, zorder=5, label="All Germline Alleles Whole Proteome AUPRC")
     ax.set_yticks(y)
-    ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], r["name"]) for r in v_loh], fontsize=8.4)
+    ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], _pin_nmp(r["name"])) for r in v_loh], fontsize=8.1)
     ax.set_xlabel("Held-Out Validation AUPRC (COLO829 & HCC1395 | Biognosys DIA)")
     ax.set_title("Section 9: Held-Out Validation on Whole Proteomes and Cancer-Testis Antigens", fontweight="bold", pad=50, color=NAVY)
     _clean_ax(ax, "x")
@@ -444,21 +469,95 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     # Fig 14: Section 9 — Held-Out Validation (1,362 Somatic Mutations)
     # ------------------------------------------------------------------
-    fig, ax = plt.subplots(figsize=(10.5, 6.8))
+    fig, ax = plt.subplots(figsize=(10.8, 8.4))
     y = np.arange(len(v_loh))[::-1]
     bars = ax.barh(y, [r["somatic_auprc"] for r in v_loh], height=0.64, color=PURPLE, alpha=0.88)
     ax.set_yticks(y)
-    ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], r["name"]) for r in v_loh], fontsize=8.4)
+    ax.set_yticklabels([RULE_DISPLAY_MAP.get(r["name"], _pin_nmp(r["name"])) for r in v_loh], fontsize=8.1)
     ax.set_xlabel("Held-Out Somatic Mutation-Level AUPRC (1,362 Expressed Mutations; COLO829 Active 3 Alleles)")
     ax.set_title("Section 9: Held-Out Validation on Somatic Neoantigens (AUPRC & Top-5 / 10 / 20 Recall)", fontweight="bold", pad=12, color=NAVY)
     _clean_ax(ax, "x")
     for b, r in zip(bars, v_loh):
-        ax.text(b.get_width() + 0.008, b.get_y() + b.get_height() / 2, f"{r['somatic_auprc']:.3f} ({r['somatic_t5']}/{r['somatic_t10']}/{r['somatic_t20']})", va="center", fontsize=8.5, color=NAVY)
+        ax.text(b.get_width() + 0.008, b.get_y() + b.get_height() / 2, f"{r['somatic_auprc']:.3f} ({r['somatic_t5']}/{r['somatic_t10']}/{r['somatic_t20']})", va="center", fontsize=8.0, color=NAVY)
     ax.set_xlim(0, max(r["somatic_auprc"] for r in v_loh) * 1.24)
     paths.append(_save(fig, "fig14_blind_validation_somatic.png"))
 
     # ------------------------------------------------------------------
-    # Fig 15: Section 10 — Mechanistic Cascades vs. MS-Trained Models
+    # Fig 17: Section 10 — NetMHCpan 4.2c vs. 4.2f Across Flanking & Padding Modes
+    # ------------------------------------------------------------------
+    e8 = data["exp8_netmhc_minor_versions_and_flanks"]
+    c1_rows = [r for r in e8["class1_head_to_head"] if "Active Runner-Up" not in r["name"]]
+    fig, ax = plt.subplots(figsize=(10.6, 7.6))
+    y = np.arange(len(c1_rows))[::-1]
+    h = 0.26
+    ax.barh(y + h, [r["nut_astral_auprc"] for r in c1_rows], height=h, color=BLUE, label="NUT 4 Lines | MS Bioworks Proteome AUPRC")
+    ax.barh(y, [r["full_2line_auprc"] for r in c1_rows], height=h, color=TEAL, label="COLO829, HCC1395 | Biognosys Proteome AUPRC")
+    ax.barh(y - h, [r["somatic_auprc"] for r in c1_rows], height=h, color=PURPLE, alpha=0.88, label="COLO829, HCC1395 | Somatic Mutation AUPRC")
+    ax.set_yticks(y)
+    ax.set_yticklabels([r["name"] for r in c1_rows], fontsize=8.4)
+    ax.set_xlabel("AUPRC (Active HLA Alleles, 1/(%Rank + 0.01) x HLA-C 0.50 x log2 Abundance)")
+    ax.set_title("Section 10A: NetMHCpan 4.2c vs. 4.2f Across No-Flank, DTU X-Padding, and Alanine Padding", fontweight="bold", pad=38, color=NAVY)
+    _clean_ax(ax, "x")
+    max_x1 = max(max(r["full_2line_auprc"], r["somatic_auprc"], r["nut_astral_auprc"]) for r in c1_rows)
+    for idx_r, r in enumerate(c1_rows):
+        yi = y[idx_r]
+        right_edge = max(r["nut_astral_auprc"], r["full_2line_auprc"], r["somatic_auprc"])
+        fp_pct = r.get("val_fp500_short_c_pct", 0.0)
+        tag = f"  P@500={r['full_p500']:.1f}%, C-term FP={fp_pct:.1f}%"
+        ax.text(
+            right_edge + 0.008,
+            yi,
+            tag,
+            va="center",
+            fontsize=7.9,
+            color="#991b1b" if fp_pct >= 15.0 else NAVY,
+            fontweight="bold" if ("4.2f EL" in r["name"] and "Alanine" in r["name"]) else "normal",
+        )
+    ax.set_xlim(0, max_x1 * 1.48)
+    ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=3, frameon=True, facecolor="white", framealpha=0.95)
+    paths.append(_save(fig, "fig17_netmhcpan_42c_vs_42f_flanks.png"))
+
+    # ------------------------------------------------------------------
+    # Fig 18: Section 10 — NetMHCIIpan 4.3b / 4.3h / 4.3k Across Flanking & Padding Modes
+    # ------------------------------------------------------------------
+    c2_el = [r for r in e8["class2_2025_2026_monoallelic"]["models"] if " EL " in r["name"]]
+    fig, ax = plt.subplots(figsize=(10.6, 6.8))
+    y = np.arange(len(c2_el))[::-1]
+    h = 0.20
+    ax.barh(y + 1.5 * h, [r["auprc"] for r in c2_el], height=h, color=BLUE, label="All 42 Class II Alleles (94,952 rows)")
+    ax.barh(y + 0.5 * h, [r["by_locus"]["HLA-DR"]["auprc"] for r in c2_el], height=h, color=TEAL, label="HLA-DR (22 alleles, 8,012 ligands)")
+    ax.barh(y - 0.5 * h, [r["by_locus"]["HLA-DQ"]["auprc"] for r in c2_el], height=h, color=AMBER, label="HLA-DQ (13 alleles, 407 ligands)")
+    ax.barh(y - 1.5 * h, [r["by_locus"]["HLA-DP"]["auprc"] for r in c2_el], height=h, color=PURPLE, label="HLA-DP (7 alleles, 213 ligands)")
+    ax.set_yticks(y)
+    ax.set_yticklabels([r["name"] for r in c2_el], fontsize=8.4)
+    ax.set_xlabel("Eluted-Ligand AUPRC (Post-2024 Human Mono-Allelic Mass Spectrometry Cohort)")
+    ax.set_title("Section 10B: NetMHCIIpan 4.3b, 4.3h, and 4.3k Across No-Flank, DTU X-Padding, and Alanine Padding", fontweight="bold", pad=48, color=NAVY)
+    _clean_ax(ax, "x")
+    for idx_r, r in enumerate(c2_el):
+        yi = y[idx_r]
+        right_edge = max(
+            r["auprc"],
+            r["by_locus"]["HLA-DR"]["auprc"],
+            r["by_locus"]["HLA-DQ"]["auprc"],
+            r["by_locus"]["HLA-DP"]["auprc"],
+        )
+        tfp = r.get("fp_top1_terminal_pct", 0.0)
+        tag = f"  P@1%={r['precision_top1pct']:.1f}%, Term FP={tfp:.1f}%"
+        ax.text(
+            right_edge + 0.012,
+            yi,
+            tag,
+            va="center",
+            fontsize=7.9,
+            color="#991b1b" if tfp >= 25.0 else NAVY,
+            fontweight="bold" if ("4.3k EL" in r["name"] and "Alanine" in r["name"]) else "normal",
+        )
+    ax.set_xlim(0, 1.32)
+    ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
+    paths.append(_save(fig, "fig18_netmhciipan_43_versions_flanks.png"))
+
+    # ------------------------------------------------------------------
+    # Fig 15: Section 11 — Mechanistic Cascades vs. MS-Trained Models
     # ------------------------------------------------------------------
     mrows = data["exp7_mechanistic_dogma_apples_to_apples"]["models"]
     fig, ax = plt.subplots(figsize=(10.4, 8.4))
@@ -468,15 +567,15 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.barh(y, [r["full_2line_auprc"] for r in mrows], height=h, color=TEAL, label="COLO829/HCC1395 Biognosys Raw (1.00%)")
     ax.barh(y - h, [r["full_2line_auprc_025"] for r in mrows], height=h, color=AMBER, label="COLO829/HCC1395 @0.25% Matched")
     ax.set_yticks(y)
-    ax.set_yticklabels([MECH_DISPLAY_MAP.get(r["name"], r["name"]) for r in mrows], fontsize=8.2)
+    ax.set_yticklabels([MECH_DISPLAY_MAP.get(r["name"], _pin_nmp(r["name"])) for r in mrows], fontsize=8.2)
     ax.set_xlabel("Whole-Proteome AUPRC (Active Alleles; Raw and Prevalence-Matched @0.25%)")
-    ax.set_title("Section 10: Mechanistic Antigen Processing Cascades vs. MS-Trained Predictors", fontweight="bold", pad=52, color=NAVY)
+    ax.set_title("Section 11: Mechanistic Antigen Processing Cascades vs. MS-Trained Predictors", fontweight="bold", pad=52, color=NAVY)
     _clean_ax(ax, "x")
     ax.legend(bbox_to_anchor=(0.48, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
     paths.append(_save(fig, "fig15_mechanistic_apples_to_apples.png"))
 
     # ------------------------------------------------------------------
-    # Fig 16: Section 10 — Per-Allele NetMHCstabpan Half-Life Saturation Audit
+    # Fig 16: Section 11 — Per-Allele NetMHCstabpan Half-Life Saturation Audit
     # ------------------------------------------------------------------
     s_nut = data["exp7_mechanistic_dogma_apples_to_apples"]["per_allele_stability_nut"]
     s_val = data["exp7_mechanistic_dogma_apples_to_apples"]["per_allele_stability_val"]
@@ -495,7 +594,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.set_yticks(y)
     ax.set_yticklabels([x[0] for x in combined_s], fontsize=8.8)
     ax.set_xlabel("Within-Allele AUPRC Change from Adding NetMHCstabpan 1.0a Half-Life Saturation")
-    ax.set_title("Section 10: Per-Allele Kinetic Stability Audit Across All Active Alleles", fontweight="bold", pad=50, color=NAVY)
+    ax.set_title("Section 11: Per-Allele Kinetic Stability Audit Across All Active Alleles", fontweight="bold", pad=50, color=NAVY)
     _clean_ax(ax, "x")
     handles = [
         Patch(facecolor=TEAL, label="Active HLA-A/B (Positive Gain)"),
