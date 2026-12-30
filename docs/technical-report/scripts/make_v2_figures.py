@@ -149,53 +149,86 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     paths: list[Path] = []
 
     # ------------------------------------------------------------------
-    # Fig 01: 2D Functional HLA Loss Quadrant Audit (All 33 Pairs)
-    # Clearly separates the 4 lost alleles (<8% A/B AND <=32% locus)
-    # from the 4 physiological low-expressing active NUT HLA-C alleles!
+    # Fig 01: Three-Tier Functional HLA Status Audit (All 33 Pairs)
+    # Separates Lost / Near-FPR (red, 4 alleles), Low Abundance Active
+    # (amber/orange, 11 alleles), and High-Abundance Active (18 alleles).
     # ------------------------------------------------------------------
     al_rows = data["exp0_qc_and_loh"]["allele_loh_audit"]
     fig, ax = plt.subplots(figsize=(10.2, 6.4))
 
-    # Shaded zones
-    ax.add_patch(Rectangle((2.0, 0.0), 6.0, 32.0, facecolor="#fee2e2", edgecolor="none", alpha=0.68, zorder=0))
-    ax.add_patch(Rectangle((2.0, 32.0), 6.0, 76.0, facecolor="#f1f5f9", edgecolor="none", alpha=0.72, zorder=0))
+    # Shaded status zones
+    ax.add_patch(Rectangle((2.0, 0.0), 6.0, 32.0, facecolor="#fee2e2", edgecolor="none", alpha=0.72, zorder=0))
+    ax.add_patch(Rectangle((2.0, 32.0), 6.0, 77.0, facecolor="#fef3c7", edgecolor="none", alpha=0.62, zorder=0))
+    ax.add_patch(Rectangle((8.0, 0.0), 7.0, 109.0, facecolor="#fef3c7", edgecolor="none", alpha=0.62, zorder=0))
     ax.axvline(8.0, color=RED, linestyle="--", linewidth=1.2, zorder=2)
-    ax.axhline(32.0, color=RED, linestyle="--", linewidth=1.2, zorder=2)
+    ax.axhline(32.0, xmin=0.0, xmax=0.335, color=RED, linestyle="--", linewidth=1.2, zorder=2)
+    ax.axvline(15.0, color=AMBER, linestyle=":", linewidth=1.25, zorder=2)
 
-    ax.text(2.15, 2.0, "Functional Loss Zone\n(<8% Best HLA-A/B\n& <=32% Same Locus)", fontsize=8.0, color="#991b1b", fontweight="bold", va="bottom", ha="left", zorder=3)
-    ax.text(2.15, 105.5, "Normal Low-Expressing HLA-C\n(Active: 37%–100% of sister HLA-C)", fontsize=8.1, color=SLATE, fontweight="bold", va="top", ha="left", zorder=3)
+    ax.text(
+        2.15,
+        2.0,
+        "Lost / Near-FPR Zone\n(<8% A/B & <=32% Locus)\n1.9%–3.0% of cell hits",
+        fontsize=7.9,
+        color="#991b1b",
+        fontweight="bold",
+        va="bottom",
+        ha="left",
+        zorder=3,
+    )
+    ax.text(
+        2.15,
+        106.0,
+        "Low Abundance (Active — Kept)\n(<15% A/B, above loss floor)\n3.2%–6.7% of cell hits",
+        fontsize=8.0,
+        color="#92400e",
+        fontweight="bold",
+        va="top",
+        ha="left",
+        zorder=3,
+    )
+    ax.text(
+        16.4,
+        106.0,
+        "Active (High Abundance)\n7.2%–68.2% of cell hits",
+        fontsize=8.0,
+        color=NAVY,
+        fontweight="bold",
+        va="top",
+        ha="left",
+        zorder=3,
+    )
 
-    loc_style = {
-        "HLA-A": (BLUE, "o", "Active HLA-A"),
-        "HLA-B": (TEAL, "s", "Active HLA-B"),
-        "HLA-C": (SLATE, "^", "Active HLA-C"),
-    }
+    loc_marker = {"HLA-A": "o", "HLA-B": "s", "HLA-C": "^"}
+    loc_color = {"HLA-A": BLUE, "HLA-B": TEAL, "HLA-C": SLATE}
     for r in al_rows:
         xv = max(r["vs_best_ab"] * 100.0, 2.1)
         yv = r["vs_same_locus"] * 100.0
+        mk = loc_marker[r["locus"]]
         if r["flagged_loh"]:
             ax.scatter(xv, yv, color=RED, marker="D", s=86, edgecolor=NAVY, linewidth=0.9, zorder=6)
+        elif r["vs_best_ab"] < 0.15:
+            ax.scatter(xv, yv, color=AMBER, marker=mk, s=70, edgecolor=NAVY, linewidth=0.65, alpha=0.95, zorder=5)
         else:
-            col, mk, _ = loc_style[r["locus"]]
-            ax.scatter(xv, yv, color=col, marker=mk, s=64, edgecolor=NAVY, linewidth=0.5, alpha=0.90, zorder=5)
+            ax.scatter(xv, yv, color=loc_color[r["locus"]], marker=mk, s=64, edgecolor=NAVY, linewidth=0.5, alpha=0.90, zorder=5)
 
     # Carefully placed non-overlapping annotations for all key alleles
     label_offsets: dict[tuple[str, str], tuple[int, int, str]] = {
-        # The 4 flagged lost alleles
+        # The 4 flagged lost / near-FPR alleles
         ("PER403", "HLA-B*08:01"): (8, -2, "left"),
         ("10-15", "HLA-B*27:02"): (10, -10, "left"),
         ("COLO829", "HLA-B*08:01"): (48, -2, "left"),
         ("COLO829", "HLA-C*07:06"): (48, 8, "left"),
-        # The 4 low-bar ACTIVE NUT HLA-C alleles (directly answering the user's question!)
+        # Low-abundance ACTIVE alleles (amber/orange tier)
         ("PER403", "HLA-C*07:01"): (8, -2, "left"),
         ("PER403", "HLA-C*04:01"): (8, -16, "left"),
         ("TC-797", "HLA-C*07:02"): (8, 3, "left"),
         ("14169", "HLA-C*07:02"): (8, 4, "left"),
-        # Key borderline / active reference alleles
         ("14169", "HLA-B*44:02"): (8, 3, "left"),
+        ("HCC1395", "HLA-C*07:01"): (8, 3, "left"),
+        ("10-15", "HLA-B*35:01"): (-6, -15, "right"),
+        # Key high-abundance active reference alleles
         ("14169", "HLA-A*29:02"): (8, -4, "left"),
         ("PER403", "HLA-A*24:02"): (8, -4, "left"),
-        ("HCC1395", "HLA-C*07:01"): (8, 3, "left"),
         ("COLO829", "HLA-C*03:04"): (-8, -12, "right"),
         ("HCC1395", "HLA-B*08:01"): (-8, -14, "right"),
     }
@@ -206,9 +239,11 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         xv = max(r["vs_best_ab"] * 100.0, 2.1)
         yv = r["vs_same_locus"] * 100.0
         dx, dy, ha = label_offsets[key]
+        is_low = (not r["flagged_loh"]) and (r["vs_best_ab"] < 0.15)
         txt = f"{r['cell']} {r['allele'].replace('HLA-', '')}"
         if r["flagged_loh"]:
             txt += " [Lost]"
+        txt_col = "#991b1b" if r["flagged_loh"] else ("#92400e" if is_low else NAVY)
         ax.annotate(
             txt,
             (xv, yv),
@@ -218,7 +253,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
             va="center",
             fontsize=8.0,
             fontweight="bold" if r["flagged_loh"] else "normal",
-            color="#991b1b" if r["flagged_loh"] else NAVY,
+            color=txt_col,
             arrowprops={"arrowstyle": "-", "color": "#94a3b8", "lw": 0.75} if (abs(dy) > 8 or abs(dx) > 20) else None,
             zorder=7,
         )
@@ -232,13 +267,14 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.set_yticklabels(["0%", "20%", "32%", "50%", "75%", "100%"])
     ax.set_xlabel("Top-0.1% Strong-Binder Recovery Relative to Cell Line's Strongest HLA-A/B Allele (log scale)")
     ax.set_ylabel("Recovery Relative to Strongest Allele at Same Locus (%)")
-    ax.set_title("Two-Axis Functional HLA Loss Audit Separates Lost Alleles from Normal Low HLA-C", fontweight="bold", pad=12, color=NAVY)
+    ax.set_title("Three-Tier HLA Allele Status Separates Lost Alleles from Low-Abundance Active Alleles", fontweight="bold", pad=12, color=NAVY)
     _clean_ax(ax, "both")
     handles = [
-        plt.Line2D([0], [0], marker="D", color="w", markerfacecolor=RED, markeredgecolor=NAVY, markersize=8, label="Functionally Lost (4 alleles)"),
-        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=BLUE, markeredgecolor=NAVY, markersize=7.5, label="Active HLA-A"),
-        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=TEAL, markeredgecolor=NAVY, markersize=7.5, label="Active HLA-B"),
-        plt.Line2D([0], [0], marker="^", color="w", markerfacecolor=SLATE, markeredgecolor=NAVY, markersize=7.5, label="Active HLA-C"),
+        plt.Line2D([0], [0], marker="D", color="w", markerfacecolor=RED, markeredgecolor=NAVY, markersize=8, label="Lost / Near-FPR (4 alleles, masked)"),
+        plt.Line2D([0], [0], marker="^", color="w", markerfacecolor=AMBER, markeredgecolor=NAVY, markersize=7.5, label="Low Abundance — Active (11 alleles, kept)"),
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=BLUE, markeredgecolor=NAVY, markersize=7.5, label="Active HLA-A (high abundance)"),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=TEAL, markeredgecolor=NAVY, markersize=7.5, label="Active HLA-B (high abundance)"),
+        plt.Line2D([0], [0], marker="^", color="w", markerfacecolor=SLATE, markeredgecolor=NAVY, markersize=7.5, label="Active HLA-C (high abundance)"),
     ]
     ax.legend(handles=handles, loc="lower right", frameon=True, facecolor="white", framealpha=0.96)
     paths.append(_save(fig, "fig01_allele_loh_audit.png"))
