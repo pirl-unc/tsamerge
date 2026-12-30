@@ -83,7 +83,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         data["exp0_qc_and_loh"]["allele_loh_audit"],
         key=lambda r: (not r["flagged_loh"], r["vs_best_ab"]),
     )
-    fig, ax = plt.subplots(figsize=(9.2, 8.6))
+    fig, ax = plt.subplots(figsize=(10.6, 8.2))
     y = np.arange(len(al_rows))
     vals = [r["vs_best_ab"] * 100.0 for r in al_rows]
     labels = [f"{r['cell']} | {r['allele']}" for r in al_rows]
@@ -91,12 +91,12 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         RED if r["flagged_loh"] else (BLUE if r["locus"] == "HLA-A" else TEAL if r["locus"] == "HLA-B" else SLATE)
         for r in al_rows
     ]
-    bars = ax.barh(y, vals, color=cols, height=0.68, edgecolor=NAVY, linewidth=0.3)
-    ax.axvline(8.0, color=RED, linestyle="--", linewidth=1.1, label="8% Best HLA-A/B Threshold")
+    bars = ax.barh(y, vals, color=cols, height=0.70, edgecolor=NAVY, linewidth=0.3)
+    ax.axvline(8.0, color=RED, linestyle="--", linewidth=1.2, label="8% Best HLA-A/B Threshold")
     ax.set_yticks(y)
-    ax.set_yticklabels(labels, fontsize=8.4)
-    ax.set_xlabel("Top-0.1% Strong-Binder MS Recovery Relative to Cell Line's Best HLA-A/B Allele (%)")
-    ax.set_title("Functional HLA LOH Audit Across All 33 (Cell Line, Allele) Pairs (6 Cell Lines)", fontweight="bold", pad=12, color=NAVY)
+    ax.set_yticklabels(labels, fontsize=9.0)
+    ax.set_xlabel("Top-0.1% Strong-Binder MS Recovery Relative to Cell Line's Best HLA-A/B Allele (%)", fontsize=10.2)
+    ax.set_title("Functional HLA LOH Audit Across All 33 (Cell Line, Allele) Pairs (6 Cell Lines)", fontweight="bold", pad=12, color=NAVY, fontsize=12.4)
     _clean_ax(ax, "x")
     for b, r in zip(bars, al_rows):
         tag = f"  {r['rec01_pct']:.2f}% ({r['vs_same_locus']:.2f}x locus) [LOH]" if r["flagged_loh"] else f"  {r['rec01_pct']:.2f}%"
@@ -105,11 +105,11 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
             b.get_y() + b.get_height() / 2,
             tag,
             va="center",
-            fontsize=7.8,
+            fontsize=8.4,
             color="#991b1b" if r["flagged_loh"] else NAVY,
             fontweight="bold" if r["flagged_loh"] else "normal",
         )
-    ax.set_xlim(0, 132)
+    ax.set_xlim(0, 126)
     handles = [
         Patch(facecolor=RED, edgecolor=NAVY, label="Flagged Functional LOH (<8% A/B & <=32% locus)"),
         Patch(facecolor=BLUE, edgecolor=NAVY, label="Active HLA-A"),
@@ -287,16 +287,16 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     pw = e4["pairwise"]
     mat = np.array(pw["composite"], dtype=np.float64)
     plbls = pw["labels"]
-    fig, ax = plt.subplots(figsize=(8.2, 7.0))
+    fig, ax = plt.subplots(figsize=(9.2, 7.2))
     im = ax.imshow(mat, cmap="YlGnBu", vmin=float(np.min(mat)), vmax=float(np.max(mat)))
     ax.set_xticks(range(len(plbls)))
     ax.set_yticks(range(len(plbls)))
-    ax.set_xticklabels(plbls, rotation=34, ha="right", fontsize=8.5)
-    ax.set_yticklabels(plbls, fontsize=8.5)
+    ax.set_xticklabels(plbls, rotation=34, ha="right", fontsize=9.0)
+    ax.set_yticklabels(plbls, fontsize=9.0)
     mid = 0.5 * (float(np.min(mat)) + float(np.max(mat)))
     for i in range(len(plbls)):
         for j in range(len(plbls)):
-            ax.text(j, i, f"{mat[i, j]:.3f}", ha="center", va="center", fontsize=8.0, color="white" if mat[i, j] > mid + 0.03 else NAVY)
+            ax.text(j, i, f"{mat[i, j]:.3f}", ha="center", va="center", fontsize=8.6, color="white" if mat[i, j] > mid + 0.03 else NAVY)
     cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     cbar.set_label("Discovery Composite AUPRC (50/50 Geomean)")
     ax.set_title("Experiment 4B (Discovery): 9 x 9 Pairwise pMHC Synergy Matrix (LOH-Aware)", fontweight="bold", pad=12, color=NAVY)
@@ -377,14 +377,14 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     v_loh = data["exp6_final_blind_validation_vault"]["loh_aware_vault"]
     v_germ = {r["name"]: r for r in data["exp6_final_blind_validation_vault"]["germline_all_alleles_vault"]}
-    fig, ax = plt.subplots(figsize=(9.8, 7.2))
+    fig, ax = plt.subplots(figsize=(10.5, 7.2))
     y = np.arange(len(v_loh))[::-1]
     h = 0.34
     ax.barh(y + h / 2, [r["full_2line_auprc"] for r in v_loh], height=h, color=BLUE, label="LOH-Aware Full Proteome AUPRC (COLO829 Active 3 + HCC1395)")
     ax.barh(y - h / 2, [r["cta_auprc"] for r in v_loh], height=h, color=TEAL, label="LOH-Aware CTA AUPRC (487 CTAs)")
-    ax.scatter([v_germ[r["name"]]["full_2line_auprc"] for r in v_loh], y + h / 2, color=RED, marker="D", s=30, zorder=5, label="Germline Pre-LOH Full Proteome AUPRC")
+    ax.scatter([v_germ[r["name"]]["full_2line_auprc"] for r in v_loh], y + h / 2, color=RED, marker="D", s=34, zorder=5, label="Germline Pre-LOH Full Proteome AUPRC")
     ax.set_yticks(y)
-    ax.set_yticklabels([r["name"] for r in v_loh], fontsize=8.0)
+    ax.set_yticklabels([r["name"] for r in v_loh], fontsize=8.5)
     ax.set_xlabel("Held-Out Blind Validation AUPRC (COLO829 & HCC1395 | Biognosys DIA)")
     ax.set_title("Section 9: Held-Out Blind Validation Vault (Whole Proteome & CTAs, LOH-Aware vs. Germline)", fontweight="bold", pad=50, color=NAVY)
     _clean_ax(ax, "x")
@@ -394,16 +394,16 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # ------------------------------------------------------------------
     # Fig 14: Section 9 — Final Blind Validation Vault (1,362 Somatic Mutations)
     # ------------------------------------------------------------------
-    fig, ax = plt.subplots(figsize=(9.6, 6.6))
+    fig, ax = plt.subplots(figsize=(10.5, 6.8))
     y = np.arange(len(v_loh))[::-1]
-    bars = ax.barh(y, [r["somatic_auprc"] for r in v_loh], height=0.62, color=PURPLE, alpha=0.88)
+    bars = ax.barh(y, [r["somatic_auprc"] for r in v_loh], height=0.64, color=PURPLE, alpha=0.88)
     ax.set_yticks(y)
-    ax.set_yticklabels([r["name"] for r in v_loh], fontsize=8.0)
+    ax.set_yticklabels([r["name"] for r in v_loh], fontsize=8.5)
     ax.set_xlabel("Held-Out Somatic Mutation-Level AUPRC (1,362 Expressed Mutations; COLO829 Active 3 Alleles)")
     ax.set_title("Section 9: Held-Out Blind Validation on Somatic Neoantigens (AUPRC & Top-5 / 10 / 20 Recall)", fontweight="bold", pad=12, color=NAVY)
     _clean_ax(ax, "x")
     for b, r in zip(bars, v_loh):
-        ax.text(b.get_width() + 0.008, b.get_y() + b.get_height() / 2, f"{r['somatic_auprc']:.3f} ({r['somatic_t5']}/{r['somatic_t10']}/{r['somatic_t20']})", va="center", fontsize=8.0, color=NAVY)
+        ax.text(b.get_width() + 0.008, b.get_y() + b.get_height() / 2, f"{r['somatic_auprc']:.3f} ({r['somatic_t5']}/{r['somatic_t10']}/{r['somatic_t20']})", va="center", fontsize=8.5, color=NAVY)
     ax.set_xlim(0, max(r["somatic_auprc"] for r in v_loh) * 1.24)
     paths.append(_save(fig, "fig14_blind_validation_somatic.png"))
 
@@ -411,18 +411,22 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     # Fig 15: Section 10 — Apples-to-Apples Mechanistic Dogma vs MS-Trained Models
     # ------------------------------------------------------------------
     mrows = data["exp7_mechanistic_dogma_apples_to_apples"]["models"]
-    fig, ax = plt.subplots(figsize=(10.2, 7.6))
+    fig, ax = plt.subplots(figsize=(10.2, 8.2))
     y = np.arange(len(mrows))[::-1]
     h = 0.27
     ax.barh(y + h, [r["nut_astral_auprc"] for r in mrows], height=h, color=BLUE, label="NUT MS Bioworks Astral (Prev. 0.29%)")
     ax.barh(y, [r["full_2line_auprc"] for r in mrows], height=h, color=TEAL, label="COLO829/HCC1395 Biognosys Raw (1.00%)")
     ax.barh(y - h, [r["full_2line_auprc_025"] for r in mrows], height=h, color=AMBER, label="COLO829/HCC1395 @0.25% Matched")
     ax.set_yticks(y)
-    ax.set_yticklabels([_pretty_mech_name(r["name"]) for r in mrows], fontsize=7.6)
+    wrapped_m = [
+        _pretty_mech_name(r["name"]).replace(": ", ":\n").replace(" (Apples-to-Apples)", "\n(Apples-to-Apples)")
+        for r in mrows
+    ]
+    ax.set_yticklabels(wrapped_m, fontsize=8.3)
     ax.set_xlabel("Whole-Proteome AUPRC (LOH-Aware; Raw and Prevalence-Matched @0.25%)")
     ax.set_title("Section 10: Strictly Apples-to-Apples Mechanistic Dogma vs. Standalone MS Models", fontweight="bold", pad=52, color=NAVY)
     _clean_ax(ax, "x")
-    ax.legend(bbox_to_anchor=(0.45, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
+    ax.legend(bbox_to_anchor=(0.48, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
     paths.append(_save(fig, "fig15_mechanistic_apples_to_apples.png"))
 
     # ------------------------------------------------------------------
@@ -436,14 +440,14 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     for a, v in s_val.items():
         combined_s.append((f"COLO829/HCC1395 | {a}", v["delta_hl_sat"], a.startswith("HLA-C")))
     combined_s.sort(key=lambda x: x[1])
-    fig, ax = plt.subplots(figsize=(8.8, 7.8))
+    fig, ax = plt.subplots(figsize=(10.2, 7.6))
     y = np.arange(len(combined_s))
     deltas = [x[1] for x in combined_s]
     cols = [RED if x[2] else (TEAL if x[1] >= 0 else AMBER) for x in combined_s]
-    ax.barh(y, deltas, color=cols, height=0.66)
+    ax.barh(y, deltas, color=cols, height=0.68)
     ax.axvline(0.0, color=NAVY, linewidth=1.0)
     ax.set_yticks(y)
-    ax.set_yticklabels([x[0] for x in combined_s], fontsize=8.2)
+    ax.set_yticklabels([x[0] for x in combined_s], fontsize=8.8)
     ax.set_xlabel("Within-Allele AUPRC Change from Adding Same-Allele NetMHCstabpan t1/2 Saturation")
     ax.set_title("Section 10: Per-Allele Kinetic Stability Audit Across All Active Alleles (NUT + Validation)", fontweight="bold", pad=50, color=NAVY)
     _clean_ax(ax, "x")

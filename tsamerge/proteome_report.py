@@ -1406,8 +1406,8 @@ def build_proteome_pdf(
         if not fpath.exists():
             continue
         img = platypus.Image(str(fpath))
-        max_w = 6.9 * units.inch
-        max_h = 4.3 * units.inch
+        max_w = 7.25 * units.inch
+        max_h = 6.2 * units.inch
         ratio = min(max_w / max(img.imageWidth, 1), max_h / max(img.imageHeight, 1))
         img.drawWidth = img.imageWidth * ratio
         img.drawHeight = img.imageHeight * ratio

@@ -1,6 +1,6 @@
 # Full-Proteome MHC Class I Epitope Prioritization: Functional HLA LOH Audit, Mass Spectrometry Forensics, and Unified Discovery-to-Validation Study
 
-*Living Technical Report (v2) | Synchronized with tsamerge 0.7.9 | Updated 2026-12-29 | Single Unified Ensembl Release 115 Archive (11,107,011 rows across 6 cancer cell lines)*
+*Living Technical Report (v2) | Synchronized with tsamerge 0.7.10 | Updated 2026-12-29 | Single Unified Ensembl Release 115 Archive (11,107,011 rows across 6 cancer cell lines)*
 
 
 ## Executive Summary: What Actually Drives Signal?
@@ -407,7 +407,7 @@ Unlocking the held-out COLO829 and HCC1395 Biognosys DIA vault across all 18 pre
 
 ## 11. Recommended Production Recipes, Proteome Report CLI, and Conclusion
 
-Every finding in this report translates directly into simple, zero-bloat scoring recipes compatible with `topiary 6.50+`, `orfdata 0.85+`, and `tsamerge 0.7.9`, plus a reusable `tsamerge proteome-report` command that runs the exact functional LOH audit, tryptic carryover QC, prevalence-matched benchmarking, and Cysteine chemistry audit on any proteome-wide prediction Parquet archive (emitting a PDF report, individual 300-DPI PNG figures, and JSON summary).
+Every finding in this report translates directly into simple, zero-bloat scoring recipes compatible with `topiary 6.50+`, `orfdata 0.85+`, and `tsamerge 0.7.10`, plus a reusable `tsamerge proteome-report` command that runs the exact functional LOH audit, tryptic carryover QC, prevalence-matched benchmarking, and Cysteine chemistry audit on any proteome-wide prediction Parquet archive (emitting a PDF report, individual 300-DPI PNG figures, and JSON summary).
 
 
 ```python

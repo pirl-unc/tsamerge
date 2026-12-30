@@ -34,7 +34,7 @@ FIG_DIR = ROOT / "figures"
 OUT_MD = ROOT / "epitope_prioritization_report.md"
 OUT_PDF = ROOT / "epitope_prioritization_report.pdf"
 
-PACKAGE_VERSION = "tsamerge 0.7.9"
+PACKAGE_VERSION = "tsamerge 0.7.10"
 REPORT_DATE = "2026-12-29"
 
 NAVY = colors.HexColor("#0f172a")
@@ -216,13 +216,13 @@ def build_report(data: dict[str, Any]) -> tuple[Path, Path]:
         story.append(t)
         story.append(Spacer(1, 0.1 * inch))
 
-    def add_fig(filename: str, caption: str, max_h_in: float = 4.35) -> None:
+    def add_fig(filename: str, caption: str, max_h_in: float = 6.8) -> None:
         fpath = FIG_DIR / filename
         md_lines.append(f"\n![{caption}](figures/{filename})\n")
         md_lines.append(f"*{caption}*\n")
         if fpath.exists():
             img = Image(str(fpath))
-            max_w = 7.0 * inch
+            max_w = 7.35 * inch
             max_h = max_h_in * inch
             ratio = min(max_w / max(img.imageWidth, 1), max_h / max(img.imageHeight, 1))
             img.drawWidth = img.imageWidth * ratio
@@ -230,7 +230,7 @@ def build_report(data: dict[str, Any]) -> tuple[Path, Path]:
             story.append(KeepTogether([
                 img,
                 Paragraph(f"<i>{escape(caption)}</i>", s_cap),
-                Spacer(1, 0.08 * inch),
+                Spacer(1, 0.1 * inch),
             ]))
 
     def add_code(block: str) -> None:
@@ -335,7 +335,7 @@ def build_report(data: dict[str, Any]) -> tuple[Path, Path]:
         [0.65, 0.85, 0.72, 0.65, 0.58, 0.92, 2.15, 0.58],
         highlight_rows=al_hi,
     )
-    add_fig("fig01_allele_loh_audit.png", "Figure 1. Per-allele Top-0.1% strong-binder recovery (TPM >= 10) normalized to each cell line's best HLA-A/B allele. Exactly 4 alleles trigger the objective LOH rule (<8% best A/B and <=32% same-locus sister allele).")
+    add_fig("fig01_allele_loh_audit.png", "Figure 1. Per-allele Top-0.1% strong-binder recovery (TPM >= 10) normalized to each cell line's best HLA-A/B allele. Exactly 4 alleles trigger the objective LOH rule (<8% best A/B and <=32% same-locus sister allele).", max_h_in=7.8)
 
     add_h2("3.2 Why Biognosys Appeared Easier to Predict Than MS Bioworks (No NetMHCpan Pre-Filter!)")
     add_p(
@@ -514,7 +514,7 @@ def build_report(data: dict[str, Any]) -> tuple[Path, Path]:
         f"Running strict 8-step greedy forward selection on LOH-aware Discovery Composite (every step explicitly labeled in Figure 11) shows that symmetric `50% MHCflurry + 50% MHCPrime` captures virtually the entire two-model open-source gain (`{e4['greedy_tracks']['open_source'][1]['discovery_composite']:.4f}`, outperforming both `67/33` and `40/60`), while the peak multi-step Discovery Open-Source ensemble adds `BigMHC EL` (`{os_step5_str}`, `Composite = {os_step5_c:.4f}`). On the All-Predictors track, greedy search peaks at **`{all_step3_str}`** (`Composite = {all_step3_c:.4f}`). To maintain strict Discovery discipline with zero post-hoc weight flipping, Section 9 pre-registers symmetric `50/50` (`Open-Source Default`), the exact peak Discovery Greedy Open-Source recipe (`{os_step5_str}`), and equal `33/33/33` (`Three-Model Equal`)."
     )
     add_fig("fig09_pmhc_factorial_9models.png", f"Figure 9. Experiment 4A (Discovery): 9-model pMHC factorial using exact Experiment 3 locked exponents (Pepsickle beta={lb['pepsickle_nc_beta']:.2f}, MHCflurry Processing beta={lb['mf_proc_on_mhcprime_beta']:.2f}).")
-    add_fig("fig10_pairwise_synergy_matrix.png", "Figure 10. Experiment 4B (Discovery): 9 x 9 pairwise pMHC synergy matrix (50/50 geometric mean of inverse %Rank on LOH-aware Discovery Composite).")
+    add_fig("fig10_pairwise_synergy_matrix.png", "Figure 10. Experiment 4B (Discovery): 9 x 9 pairwise pMHC synergy matrix (50/50 geometric mean of inverse %Rank on LOH-aware Discovery Composite).", max_h_in=7.5)
     add_fig("fig11_greedy_selection_trajectory.png", "Figure 11. Experiment 4C (Discovery): 8-step greedy forward selection trajectory with every added predictor explicitly annotated.")
 
     # ==================================================================
@@ -615,8 +615,8 @@ def build_report(data: dict[str, Any]) -> tuple[Path, Path]:
         t9b_rows,
         [2.25, 1.30, 0.95, 1.00, 0.82, 0.78],
     )
-    add_fig("fig13_blind_validation_full_and_ctas.png", "Figure 13. Section 9 Held-Out Blind Validation Vault on COLO829 & HCC1395 whole proteomes and 487 CTAs (bars = LOH-aware; red diamonds = germline pre-LOH full-proteome AUPRC).")
-    add_fig("fig14_blind_validation_somatic.png", "Figure 14. Section 9 Held-Out Blind Validation Vault on all 1,362 expressed somatic mutations (COLO829 re-aggregated strictly on active 3 alleles).")
+    add_fig("fig13_blind_validation_full_and_ctas.png", "Figure 13. Section 9 Held-Out Blind Validation Vault on COLO829 & HCC1395 whole proteomes and 487 CTAs (bars = LOH-aware; red diamonds = germline pre-LOH full-proteome AUPRC).", max_h_in=7.6)
+    add_fig("fig14_blind_validation_somatic.png", "Figure 14. Section 9 Held-Out Blind Validation Vault on all 1,362 expressed somatic mutations (COLO829 re-aggregated strictly on active 3 alleles).", max_h_in=7.6)
 
     # ==================================================================
     # SECTION 10: POST-VAULT EXPLORATORY MECHANISTIC DOGMA (APPLES-TO-APPLES)
@@ -660,8 +660,8 @@ def build_report(data: dict[str, Any]) -> tuple[Path, Path]:
         t10_rows,
         [2.56, 0.72, 0.88, 0.50, 0.50, 0.54, 0.56, 0.56],
     )
-    add_fig("fig15_mechanistic_apples_to_apples.png", "Figure 15. Section 10 strictly apples-to-apples comparison across NUT MS Bioworks, Blind Raw AUPRC, and Blind @0.25% Prevalence-Matched AUPRC.")
-    add_fig("fig16_per_allele_stability_29active.png", "Figure 16. Per-allele NetMHCstabpan 1.0 half-life saturation AUPRC delta across all active HLA alleles in NUT Discovery and Blind Validation.")
+    add_fig("fig15_mechanistic_apples_to_apples.png", "Figure 15. Section 10 strictly apples-to-apples comparison across NUT MS Bioworks, Blind Raw AUPRC, and Blind @0.25% Prevalence-Matched AUPRC.", max_h_in=7.8)
+    add_fig("fig16_per_allele_stability_29active.png", "Figure 16. Per-allele NetMHCstabpan 1.0 half-life saturation AUPRC delta across all active HLA alleles in NUT Discovery and Blind Validation.", max_h_in=7.8)
 
     # ==================================================================
     # SECTION 11: RECOMMENDED RECIPES, PROTEOME-REPORT CLI & CONCLUSION
@@ -726,10 +726,10 @@ pan_mammalian = (
     doc = SimpleDocTemplate(
         str(OUT_PDF),
         pagesize=letter,
-        leftMargin=0.62 * inch,
-        rightMargin=0.62 * inch,
-        topMargin=0.62 * inch,
-        bottomMargin=0.62 * inch,
+        leftMargin=0.55 * inch,
+        rightMargin=0.55 * inch,
+        topMargin=0.58 * inch,
+        bottomMargin=0.58 * inch,
         title="Full-Proteome MHC Class I Epitope Prioritization (v2 Living Technical Report)",
     )
     doc.build(story)
