@@ -1,4 +1,4 @@
-"""Generate all 23 crisp single-panel 300-DPI PNG figures for the Living Technical Report.
+"""Generate all crisp single-panel 300-DPI PNG figures for the Living Technical Report.
 
 Reads strictly from ``docs/technical-report/results/unified_v2_results.json`` so every
 plotted value matches every table and prose claim identically. Uses plain, practitioner-
@@ -780,6 +780,173 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.set_xlim(0, 1.32)
     ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
     paths.append(_save(fig, "fig18_netmhciipan_43_versions_flanks.png"))
+
+    # ------------------------------------------------------------------
+    # Fig 18b: Seven-Tool Class II Head-to-Head + Top Ensembles (Matched 12-21 / 39 Alleles)
+    # ------------------------------------------------------------------
+    c2_mt = e8.get("class2_multitool_head_to_head")
+    if c2_mt:
+        mt_by_name = {r["name"]: r for r in c2_mt["models_matched_12_21_39alleles"]}
+        ens_by_name = {r["name"]: r for r in c2_mt["ensembles_matched"]}
+
+        c2_standings: list[tuple[str, dict[str, Any], bool]] = [
+            ("CapHLA EL x HLAIIPred (Open-Source)", ens_by_name["CapHLA EL x HLAIIPred"], True),
+            ("DeepMHCIIpro 1.0.2 x CapHLA EL x HLAIIPred (Open-Source)", ens_by_name["DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL x HLAIIPred"], True),
+            ("DeepMHCIIpro 1.0.2 x CapHLA EL (Open-Source)", ens_by_name["DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL"], True),
+            ("CapHLA Class II EL (No-Flank, Open-Source)", mt_by_name["CapHLA Class II EL (No-Flank)"], False),
+            ("NetMHCIIpan 4.3k (Alanine) x CapHLA EL", ens_by_name["NetMHCIIpan 4.3k (Alanine) x CapHLA EL"], True),
+            ("HLAIIPred (No-Flank, Open-Source)", mt_by_name["HLAIIPred (No-Flank)"], False),
+            ("DeepMHCIIpro 1.0.2 EL (Alanine Flanks, Open-Source)", mt_by_name["DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad)"], False),
+            ("NetMHCIIpan 4.3h EL (Alanine Flanks)", mt_by_name["NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)"], False),
+            ("NetMHCIIpan 4.3k EL (Alanine Flanks)", mt_by_name["NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)"], False),
+            ("MixMHC2pred 2.0.2 (Native Dash Flanks)", mt_by_name["MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash)"], False),
+            ("Graph-pMHC (Native End-Token Flanks)", mt_by_name["Graph-pMHC (3-aa Flanks, Native End Token)"], False),
+            ("AEGIS (No-Flank, Open-Source)", mt_by_name["AEGIS (No-Flank)"], False),
+        ]
+
+        fig, ax = plt.subplots(figsize=(10.8, 7.2))
+        y = np.arange(len(c2_standings))[::-1]
+        h = 0.25
+        ax.barh(y + h, [r["auprc"] for _, r, _ in c2_standings], height=h, color=BLUE, label="Pooled AUPRC (39 Alleles, 7,950 Ligands)")
+        ax.barh(y, [r["mean_allele_auprc"] for _, r, _ in c2_standings], height=h, color=TEAL, label="Macro-Average Allele AUPRC (39 Alleles)")
+        ax.barh(y - h, [r["by_locus"]["HLA-DQ"]["auprc"] for _, r, _ in c2_standings], height=h, color=AMBER, label="HLA-DQ AUPRC (13 Heterodimers)")
+        ax.set_yticks(y)
+        ax.set_yticklabels([lbl for lbl, _, _ in c2_standings], fontsize=8.4)
+        ax.set_xlabel("Eluted-Ligand AUPRC (Matched 12–21-mers Across 39 Post-2024 Human Class II Alleles)")
+        ax.set_title("Seven-Tool MHC Class II Head-to-Head and Open-Source Ensembles", fontweight="bold", pad=42, color=NAVY)
+        _clean_ax(ax, "x")
+        for idx_r, (lbl, r, is_ens) in enumerate(c2_standings):
+            yi = y[idx_r]
+            right_edge = max(r["auprc"], r["mean_allele_auprc"], r["by_locus"]["HLA-DQ"]["auprc"])
+            nov = r.get("novel_auprc") or 0.0
+            tag = f"  Novel={nov:.3f}, AUROC={r['auroc']:.3f}"
+            is_best_nov = nov >= 0.149
+            ax.text(
+                right_edge + 0.012,
+                yi,
+                tag,
+                va="center",
+                fontsize=7.9,
+                color=TEAL if is_best_nov else NAVY,
+                fontweight="bold" if (is_best_nov or "CapHLA Class II EL" in lbl or "CapHLA EL x HLAIIPred (" in lbl) else "normal",
+            )
+        ax.set_xlim(0, 1.32)
+        ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=3, frameon=True, facecolor="white", framealpha=0.95)
+        paths.append(_save(fig, "fig18b_class2_multitool_head_to_head.png"))
+
+        # ------------------------------------------------------------------
+        # Fig 18c: Flanking & Terminal-Padding Ablation Across All Four Flank-Aware Class II Models
+        # ------------------------------------------------------------------
+        flank_groups = [
+            (
+                "DeepMHCIIpro 1.0.2 EL",
+                mt_by_name["DeepMHCIIpro 1.0.2 EL (No-Flank)"],
+                mt_by_name["DeepMHCIIpro 1.0.2 EL (3-aa Flanks, X-Pad)"],
+                mt_by_name["DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad)"],
+            ),
+            (
+                "NetMHCIIpan 4.3h EL",
+                mt_by_name["NetMHCIIpan 4.3h EL (No-Flank)"],
+                mt_by_name["NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad)"],
+                mt_by_name["NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)"],
+            ),
+            (
+                "NetMHCIIpan 4.3k EL",
+                mt_by_name["NetMHCIIpan 4.3k EL (No-Flank)"],
+                mt_by_name["NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad)"],
+                mt_by_name["NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)"],
+            ),
+            (
+                "MixMHC2pred 2.0.2",
+                mt_by_name["MixMHC2pred 2.0.2 (No-Context)"],
+                mt_by_name["MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash)"],
+                mt_by_name["MixMHC2pred 2.0.2 (3-aa Flanks, Alanine-Pad)"],
+            ),
+            (
+                "Graph-pMHC",
+                mt_by_name["Graph-pMHC (No-Flank)"],
+                mt_by_name["Graph-pMHC (3-aa Flanks, Native End Token)"],
+                mt_by_name["Graph-pMHC (3-aa Flanks, Alanine-Pad)"],
+            ),
+        ]
+        fig, ax = plt.subplots(figsize=(10.2, 5.4))
+        x = np.arange(len(flank_groups))
+        w = 0.26
+        b_nf = ax.bar(x - w, [g[1]["auprc"] for g in flank_groups], width=w, color=SLATE, label="No-Flank / No-Context")
+        b_nat = ax.bar(x, [g[2]["auprc"] for g in flank_groups], width=w, color=BLUE, label="3-aa Flanks (Native End Token / DTU X-Pad)")
+        b_ala = ax.bar(x + w, [g[3]["auprc"] for g in flank_groups], width=w, color=TEAL, label="3-aa Flanks (Alanine Terminal Padding)")
+
+        # Highlight NetMHCIIpan 4.3k DTU X-Pad bar in red due to 79.6% terminal FP flood
+        b_nat[2].set_color(RED)
+
+        for bars, col_idx in ((b_nf, 1), (b_nat, 2), (b_ala, 3)):
+            for i_bar, b in enumerate(bars):
+                r_m = flank_groups[i_bar][col_idx]
+                v = b.get_height()
+                tfp = r_m["fp_top1_terminal_pct"]
+                lbl = f"{v:.3f}\n({tfp:.0f}% FP)" if tfp >= 20.0 else f"{v:.3f}"
+                ax.text(
+                    b.get_x() + b.get_width() / 2,
+                    v + 0.010,
+                    lbl,
+                    ha="center",
+                    va="bottom",
+                    fontsize=7.6,
+                    color="#991b1b" if tfp >= 20.0 else NAVY,
+                    fontweight="bold" if (tfp >= 20.0 or (i_bar >= 3 and col_idx == 2)) else "normal",
+                )
+        ax.set_xticks(x)
+        ax.set_xticklabels([g[0] for g in flank_groups], fontsize=8.8)
+        ax.set_ylabel("Matched 12–21-mer AUPRC Across 39 Class II Alleles")
+        ax.set_ylim(0, 0.72)
+        ax.set_title("Class II Flanking Context Lift and Terminal-Padding Sensitivity Across Four Predictors", fontweight="bold", pad=36, color=NAVY)
+        _clean_ax(ax, "y")
+        ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=3, frameon=True, facecolor="white", framealpha=0.95)
+        paths.append(_save(fig, "fig18c_class2_flank_context_ablation.png"))
+
+        # ------------------------------------------------------------------
+        # Fig 18d: Class II Proteome Prefilter Retention vs. Speed & Coverage
+        # ------------------------------------------------------------------
+        pref_rows = [
+            ("CapHLA Class II EL (No-Flank)", mt_by_name["CapHLA Class II EL (No-Flank)"], "2,178 pairs/s (T4 GPU) | 42/42 alleles | 12–25-mers", True),
+            ("HLAIIPred (No-Flank)", mt_by_name["HLAIIPred (No-Flank)"], "111 pairs/s (M1 MPS) | 39/42 alleles | 12–25-mers", False),
+            ("DeepMHCIIpro 1.0.2 EL (Alanine)", mt_by_name["DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad)"], "365 pairs/s (T4 GPU) | 42/42 alleles | 12–21-mers", False),
+            ("NetMHCIIpan 4.3h EL (Alanine)", mt_by_name["NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)"], "Academic CPU binary | 42/42 alleles | 12–25-mers", False),
+            ("NetMHCIIpan 4.3k EL (Alanine)", mt_by_name["NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)"], "Academic CPU binary | 42/42 alleles | 12–25-mers", False),
+            ("MixMHC2pred 2.0.2 (Native Dash)", mt_by_name["MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash)"], "1,620 pairs/s (1 CPU) | 39/42 alleles | 12–21-mers", False),
+            ("Graph-pMHC (Native End Token)", mt_by_name["Graph-pMHC (3-aa Flanks, Native End Token)"], "457 pairs/s (T4 GPU) | 42/42 alleles | 12–25-mers", False),
+            ("AEGIS (No-Flank)", mt_by_name["AEGIS (No-Flank)"], "4,425 pairs/s (T4 GPU) | 42/42 alleles | 12–25-mers", False),
+        ]
+        best_union = max(c2_mt["prefilter_unions"], key=lambda u: u["positive_recall_pct"])
+
+        fig, ax = plt.subplots(figsize=(10.6, 5.6))
+        y = np.arange(len(pref_rows))[::-1]
+        h = 0.25
+        ax.barh(y + h, [r["recall_decoy_10pct"] for _, r, _, _ in pref_rows], height=h, color=SKY, alpha=0.80, label="Top 10% Decoys Kept (10x reduction)")
+        ax.barh(y, [r["recall_decoy_5pct"] for _, r, _, _ in pref_rows], height=h, color=TEAL, label="Top 5% Decoys Kept (20x reduction)")
+        ax.barh(y - h, [r["recall_decoy_2pct"] for _, r, _, _ in pref_rows], height=h, color=BLUE, label="Top 2% Decoys Kept (50x reduction)")
+        ax.axvline(best_union["positive_recall_pct"], color=AMBER, linestyle="--", linewidth=1.35, label=f"Best 3% Union ({best_union['decoy_pass_pct']:.1f}% pass): {best_union['positive_recall_pct']:.1f}%")
+        ax.set_yticks(y)
+        ax.set_yticklabels([lbl for lbl, _, _, _ in pref_rows], fontsize=8.6)
+        ax.set_xlabel("Per-Allele Positive Ligand Recall at Fixed Ensembl 115 Decoy Cutoff (%)")
+        ax.set_title("Class II Proteome Prefilter Selection: Recall at 2%–10% Decoy Cutoffs vs. Throughput", fontweight="bold", pad=44, color=NAVY)
+        _clean_ax(ax, "x")
+        for idx_r, (_, r, meta_txt, is_win) in enumerate(pref_rows):
+            yi = y[idx_r]
+            text_x = max(r["recall_decoy_10pct"], best_union["positive_recall_pct"]) + 1.8
+            ax.text(
+                text_x,
+                yi,
+                f"{r['recall_decoy_5pct']:.1f}% @5%  |  {meta_txt}",
+                va="center",
+                fontsize=7.6,
+                color=TEAL if is_win else NAVY,
+                fontweight="bold" if is_win else "normal",
+            )
+        ax.set_xlim(0, 154)
+        ax.set_xticks([0, 20, 40, 60, 80, 100])
+        ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
+        paths.append(_save(fig, "fig18d_class2_prefilter_recall_speed.png"))
 
     # ------------------------------------------------------------------
     # Fig 15: Mechanistic Cascades vs. MS-Trained Models

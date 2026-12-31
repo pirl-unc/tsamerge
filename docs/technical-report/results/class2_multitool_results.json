@@ -1,0 +1,4938 @@
+{
+  "cohort": {
+    "n_rows_total": 94952,
+    "n_positives_total": 8632,
+    "n_alleles_total": 42,
+    "n_rows_12_21": 87615,
+    "n_positives_12_21": 7965,
+    "n_rows_matched_12_21_39alleles": 87450,
+    "n_positives_matched_12_21_39alleles": 7950,
+    "n_alleles_matched": 39,
+    "n_terminal_rows_total": 2340
+  },
+  "novelty_audit": {
+    "n_positives_total": 8632,
+    "n_positives_seen_prior": 7086,
+    "pct_positives_seen_prior": 82.09,
+    "n_positives_strictly_novel": 1546,
+    "n_decoys_seen_prior": 2927,
+    "pct_decoys_seen_prior": 3.39,
+    "n_positives_matched_strictly_novel": 1287
+  },
+  "by_study": [
+    {
+      "study_id": "pmid:40684438",
+      "reference_year": 2025,
+      "n_rows_total": 10912,
+      "n_positives_total": 992,
+      "n_alleles_total": 37,
+      "n_positives_matched": 968,
+      "n_alleles_matched": 36,
+      "auprc_by_model": {
+        "CapHLA Class II EL": 0.8621,
+        "HLAIIPred": 0.8002,
+        "DeepMHCIIpro 1.0.2 EL (Alanine)": 0.8154,
+        "NetMHCIIpan 4.3h EL (Alanine)": 0.7814,
+        "NetMHCIIpan 4.3k EL (Alanine)": 0.7795,
+        "MixMHC2pred 2.0.2 (Dash)": 0.7555,
+        "Graph-pMHC (Native)": 0.6292,
+        "AEGIS": 0.606
+      }
+    },
+    {
+      "study_id": "pmid:41534530",
+      "reference_year": 2026,
+      "n_rows_total": 50787,
+      "n_positives_total": 4617,
+      "n_alleles_total": 2,
+      "n_positives_matched": 4129,
+      "n_alleles_matched": 2,
+      "auprc_by_model": {
+        "CapHLA Class II EL": 0.7375,
+        "HLAIIPred": 0.6548,
+        "DeepMHCIIpro 1.0.2 EL (Alanine)": 0.6704,
+        "NetMHCIIpan 4.3h EL (Alanine)": 0.6217,
+        "NetMHCIIpan 4.3k EL (Alanine)": 0.5963,
+        "MixMHC2pred 2.0.2 (Dash)": 0.6074,
+        "Graph-pMHC (Native)": 0.6572,
+        "AEGIS": 0.3587
+      }
+    },
+    {
+      "study_id": "pmid:42155283",
+      "reference_year": 2026,
+      "n_rows_total": 32901,
+      "n_positives_total": 2991,
+      "n_alleles_total": 1,
+      "n_positives_matched": 2840,
+      "n_alleles_matched": 1,
+      "auprc_by_model": {
+        "CapHLA Class II EL": 0.517,
+        "HLAIIPred": 0.434,
+        "DeepMHCIIpro 1.0.2 EL (Alanine)": 0.3911,
+        "NetMHCIIpan 4.3h EL (Alanine)": 0.3538,
+        "NetMHCIIpan 4.3k EL (Alanine)": 0.3547,
+        "MixMHC2pred 2.0.2 (Dash)": 0.3442,
+        "Graph-pMHC (Native)": 0.2854,
+        "AEGIS": 0.3324
+      }
+    },
+    {
+      "study_id": "pmid:42433597",
+      "reference_year": 2026,
+      "n_rows_total": 352,
+      "n_positives_total": 32,
+      "n_alleles_total": 5,
+      "n_positives_matched": 13,
+      "n_alleles_matched": 3,
+      "auprc_by_model": {
+        "CapHLA Class II EL": 0.4688,
+        "HLAIIPred": 0.4324,
+        "DeepMHCIIpro 1.0.2 EL (Alanine)": 0.3306,
+        "NetMHCIIpan 4.3h EL (Alanine)": 0.3538,
+        "NetMHCIIpan 4.3k EL (Alanine)": 0.3946,
+        "MixMHC2pred 2.0.2 (Dash)": 0.5382,
+        "Graph-pMHC (Native)": 0.4199,
+        "AEGIS": 0.322
+      }
+    }
+  ],
+  "telemetry": {
+    "n_rows": 94952,
+    "n_alleles": 42,
+    "n_positives": 8632,
+    "mhctools_version": "4.55.0",
+    "torch_version": "2.16.0+cu132",
+    "device": "cuda",
+    "gpu_name": "Tesla T4",
+    "tools": {
+      "mixmhc2pred": {
+        "version_banner": "Output from MixMHC2pred (v2.0.2)",
+        "n_alleles_supported": 39,
+        "unsupported_alleles": {
+          "HLA-DRA*01:01/HLA-DRB1*01:07": "no_flank: rc=1 stderr=###############\n###############\n** Something went wrong!: The allele(s) 'DRB1_01_07' aren't defined in '/tmp/class2_work/mixmhc2pred_pkg/MixMHC2pred-release/PWMdef/',  cannot perform the computations.\n",
+          "HLA-DRA*01:01/HLA-DRB1*16:16": "no_flank: rc=1 stderr=###############\n###############\n** Something went wrong!: The allele(s) 'DRB1_16_16' aren't defined in '/tmp/class2_work/mixmhc2pred_pkg/MixMHC2pred-release/PWMdef/',  cannot perform the computations.\n",
+          "HLA-DRA*01:01/HLA-DRB4*01:04": "no_flank: rc=1 stderr=###############\n###############\n** Something went wrong!: The allele(s) 'DRB4_01_04' aren't defined in '/tmp/class2_work/mixmhc2pred_pkg/MixMHC2pred-release/PWMdef/',  cannot perform the computations.\n"
+        },
+        "n_rows_scored": 87450,
+        "wall_sec_all_4modes_16cpu": 61.3,
+        "cpu_sec_per_mode_1core": {
+          "no_flank": 56.52,
+          "dash": 53.97,
+          "xpad": 53.1,
+          "termA": 52.28
+        },
+        "dash_pairs_per_sec_1core": 1620.3,
+        "no_flank_pairs_per_sec_1core": 1547.2
+      },
+      "caphla": {
+        "predictor_version": "33ebdd6ce6dadbbb1c66b026ce4b5d81dbf3a831",
+        "n_alleles_supported": 42,
+        "unsupported_alleles": {},
+        "n_rows_scored": 94952,
+        "el_elapsed_sec": 43.59,
+        "el_pairs_per_sec": 2178.4,
+        "ba_elapsed_sec": 26.38,
+        "ba_pairs_per_sec": 3598.8
+      },
+      "deepmhciipro": {
+        "predictor_version": "1.0.2",
+        "n_alleles_supported": 42,
+        "unsupported_alleles": {},
+        "n_rows_scored": 87615,
+        "length_range": [
+          9,
+          21
+        ],
+        "timings": {
+          "el_no_flank_sec": 240.08,
+          "el_no_flank_pairs_per_sec": 364.9,
+          "el_flank_xpad_sec": 241.21,
+          "el_flank_xpad_pairs_per_sec": 363.2,
+          "el_flank_termA_sec": 235.8,
+          "ba_all_3modes_sec": 707.56
+        }
+      },
+      "aegis": {
+        "predictor_version": "zenodo-8210867",
+        "n_alleles_supported": 17,
+        "unsupported_alleles": {
+          "HLA-DPA1*01:03/HLA-DPB1*10:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DPA1*01:03/DPB1*10:01' (NetMHCIIpan key 'HLA-DPA10103-DPB11001'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DPA1*02:01/HLA-DPB1*04:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DPA1*02:01/DPB1*04:01' (NetMHCIIpan key 'HLA-DPA10201-DPB10401'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DPA1*02:01/HLA-DPB1*10:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DPA1*02:01/DPB1*10:01' (NetMHCIIpan key 'HLA-DPA10201-DPB11001'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DPA1*03:01/HLA-DPB1*04:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DPA1*03:01/DPB1*04:01' (NetMHCIIpan key 'HLA-DPA10301-DPB10401'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:01/HLA-DQB1*02:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:01/DQB1*02:01' (NetMHCIIpan key 'HLA-DQA10101-DQB10201'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:01/HLA-DQB1*03:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:01/DQB1*03:01' (NetMHCIIpan key 'HLA-DQA10101-DQB10301'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:01/HLA-DQB1*06:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:01/DQB1*06:01' (NetMHCIIpan key 'HLA-DQA10101-DQB10601'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:02/HLA-DQB1*06:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:02/DQB1*06:01' (NetMHCIIpan key 'HLA-DQA10102-DQB10601'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:03/HLA-DQB1*04:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:03/DQB1*04:01' (NetMHCIIpan key 'HLA-DQA10103-DQB10401'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:03/HLA-DQB1*06:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:03/DQB1*06:01' (NetMHCIIpan key 'HLA-DQA10103-DQB10601'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:04/HLA-DQB1*04:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:04/DQB1*04:01' (NetMHCIIpan key 'HLA-DQA10104-DQB10401'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:04/HLA-DQB1*05:03": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:04/DQB1*05:03' (NetMHCIIpan key 'HLA-DQA10104-DQB10503'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*01:05/HLA-DQB1*06:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*01:05/DQB1*06:01' (NetMHCIIpan key 'HLA-DQA10105-DQB10601'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DQA1*05:01/HLA-DQB1*06:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DQA1*05:01/DQB1*06:01' (NetMHCIIpan key 'HLA-DQA10501-DQB10601'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*01:07": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*01:07' (NetMHCIIpan key 'DRB1_0107'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*01:13": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*01:13' (NetMHCIIpan key 'DRB1_0113'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*03:04": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*03:04' (NetMHCIIpan key 'DRB1_0304'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*04:11": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*04:11' (NetMHCIIpan key 'DRB1_0411'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*08:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*08:01' (NetMHCIIpan key 'DRB1_0801'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*14:54": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*14:54' (NetMHCIIpan key 'DRB1_1454'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*15:02": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*15:02' (NetMHCIIpan key 'DRB1_1502'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB1*16:16": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB1*16:16' (NetMHCIIpan key 'DRB1_1616'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB3*03:01": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB3*03:01' (NetMHCIIpan key 'DRB3_0301'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB4*01:04": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB4*01:04' (NetMHCIIpan key 'DRB4_0104'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`.",
+          "HLA-DRA*01:01/HLA-DRB5*01:02": "UnsupportedAllele: No 34-aa MHC-II pseudosequence available for 'HLA-DRA*01:01/DRB5*01:02' (NetMHCIIpan key 'DRB5_0102'). Install `mhcseqs` for full IPD-MHC/IMGT class II coverage, or pass `pseudosequences=` / `pseudosequence_path=`."
+        },
+        "n_rows_scored": 88088,
+        "elapsed_sec": 19.91,
+        "pairs_per_sec": 4424.7
+      },
+      "graph_pmhc": {
+        "predictor_version": "6af66200d94b5c86e7883d43c0155969f94c480e",
+        "n_alleles_supported": 42,
+        "unsupported_alleles": {},
+        "n_rows_scored": 94952,
+        "timings": {
+          "no_flank_sec": 203.15,
+          "no_flank_pairs_per_sec": 467.4,
+          "flank_native_sec": 207.82,
+          "flank_native_pairs_per_sec": 456.9,
+          "flank_termA_sec": 210.9
+        }
+      }
+    },
+    "errors": {
+      "hlaiipred": "ValueError: HLAIIPred has no pseudosequence for 'DRB1*01:07'. Check the allele against the released HLA table.",
+      "merops": "TypeError: MEROPSCleavage.predict() got an unexpected keyword argument 'n_flanks'"
+    },
+    "total_wall_sec": 2799.2,
+    "output_columns": [
+      "study_id",
+      "reference_year",
+      "allele",
+      "nmp2_allele",
+      "gene_name",
+      "peptide",
+      "n_flank_3",
+      "c_flank_3",
+      "is_ms_hit",
+      "row_type",
+      "netmhciipan43b_el_no_flank",
+      "netmhciipan43b_el_pr_no_flank",
+      "netmhciipan43b_ba_no_flank",
+      "netmhciipan43b_ba_pr_no_flank",
+      "netmhciipan43b_el",
+      "netmhciipan43b_el_pr",
+      "netmhciipan43b_ba",
+      "netmhciipan43b_ba_pr",
+      "netmhciipan43h_el_no_flank",
+      "netmhciipan43h_el_pr_no_flank",
+      "netmhciipan43h_ba_no_flank",
+      "netmhciipan43h_ba_pr_no_flank",
+      "netmhciipan43h_el",
+      "netmhciipan43h_el_pr",
+      "netmhciipan43h_ba",
+      "netmhciipan43h_ba_pr",
+      "netmhciipan43k_el_no_flank",
+      "netmhciipan43k_el_pr_no_flank",
+      "netmhciipan43k_ba_no_flank",
+      "netmhciipan43k_ba_pr_no_flank",
+      "netmhciipan43k_el",
+      "netmhciipan43k_el_pr",
+      "netmhciipan43k_ba",
+      "netmhciipan43k_ba_pr",
+      "netmhciipan43b_el_termA",
+      "netmhciipan43b_el_pr_termA",
+      "netmhciipan43b_ba_termA",
+      "netmhciipan43b_ba_pr_termA",
+      "netmhciipan43h_el_termA",
+      "netmhciipan43h_el_pr_termA",
+      "netmhciipan43h_ba_termA",
+      "netmhciipan43h_ba_pr_termA",
+      "netmhciipan43k_el_termA",
+      "netmhciipan43k_el_pr_termA",
+      "netmhciipan43k_ba_termA",
+      "netmhciipan43k_ba_pr_termA",
+      "mixmhc2pred_el_no_flank",
+      "mixmhc2pred_el_pr_no_flank",
+      "mixmhc2pred_el",
+      "mixmhc2pred_el_pr",
+      "mixmhc2pred_el_xpad",
+      "mixmhc2pred_el_pr_xpad",
+      "mixmhc2pred_el_termA",
+      "mixmhc2pred_el_pr_termA",
+      "mixmhc2pred_pwm_score",
+      "mixmhc2pred_pwm_pr",
+      "caphla_el",
+      "caphla_el_pr",
+      "caphla_ba",
+      "deepmhciipro_el_no_flank",
+      "deepmhciipro_el_pr_no_flank",
+      "deepmhciipro_el",
+      "deepmhciipro_el_pr",
+      "deepmhciipro_el_termA",
+      "deepmhciipro_el_pr_termA",
+      "deepmhciipro_ba_no_flank",
+      "deepmhciipro_ba",
+      "deepmhciipro_ba_termA",
+      "aegis_el",
+      "aegis_el_pr",
+      "hlaiipred_el",
+      "hlaiipred_el_pr",
+      "graph_pmhc_el_no_flank",
+      "graph_pmhc_el_pr_no_flank",
+      "graph_pmhc_el",
+      "graph_pmhc_el_pr",
+      "graph_pmhc_el_termA",
+      "graph_pmhc_el_pr_termA"
+    ],
+    "local_backfills": {
+      "aegis": {
+        "predictor_version": "zenodo-8210867",
+        "device": "mps",
+        "n_alleles_supported": 42,
+        "n_alleles_total": 42,
+        "unsupported_alleles": {},
+        "n_rows_scored": 94952,
+        "elapsed_sec": 160.36,
+        "pairs_per_sec": 592.1
+      },
+      "hlaiipred": {
+        "predictor_version": null,
+        "device": "mps",
+        "n_alleles_supported": 39,
+        "n_alleles_total": 42,
+        "unsupported_alleles": [
+          "HLA-DRA*01:01/HLA-DRB1*01:07",
+          "HLA-DRA*01:01/HLA-DRB1*16:16",
+          "HLA-DRA*01:01/HLA-DRB4*01:04"
+        ],
+        "n_rows_scored": 94765,
+        "elapsed_sec": 853.28,
+        "pairs_per_sec": 111.1
+      },
+      "merops": {
+        "CTSL": {
+          "elapsed_sec": 24.01,
+          "n_finite": 92274
+        },
+        "LGMN": {
+          "elapsed_sec": 22.8,
+          "n_finite": 92274
+        }
+      }
+    }
+  },
+  "models_full_12_25": [
+    {
+      "name": "NetMHCIIpan 4.3k BA (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.3235,
+      "auroc": 0.7448,
+      "median_allele_auprc": 0.4632,
+      "mean_allele_auprc": 0.4778,
+      "interior_auprc": 0.3297,
+      "interior_auroc": 0.7618,
+      "terminal_auprc": 0.4379,
+      "novel_auprc": 0.0533,
+      "novel_auroc": 0.685,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 70.0,
+      "fp_top1_terminal_pct": 1.4,
+      "recall_decoy_1pct": 14.48,
+      "recall_decoy_2pct": 20.67,
+      "recall_decoy_5pct": 31.87,
+      "recall_decoy_10pct": 42.49,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3042,
+          "auroc": 0.7363,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 30.0924,
+          "mean_allele_recall_decoy_5pct": 42.1526
+        },
+        "HLA-DQ": {
+          "auprc": 0.4161,
+          "auroc": 0.8002,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 42.7518,
+          "mean_allele_recall_decoy_5pct": 32.8767
+        },
+        "HLA-DP": {
+          "auprc": 0.7686,
+          "auroc": 0.9493,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 77.9343,
+          "mean_allele_recall_decoy_5pct": 71.8303
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k BA (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.3835,
+      "auroc": 0.7719,
+      "median_allele_auprc": 0.4843,
+      "mean_allele_auprc": 0.4955,
+      "interior_auprc": 0.39,
+      "interior_auroc": 0.7866,
+      "terminal_auprc": 0.493,
+      "novel_auprc": 0.0621,
+      "novel_auroc": 0.6859,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 80.63,
+      "fp_top1_terminal_pct": 1.09,
+      "recall_decoy_1pct": 18.69,
+      "recall_decoy_2pct": 25.86,
+      "recall_decoy_5pct": 36.9,
+      "recall_decoy_10pct": 47.6,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3659,
+          "auroc": 0.7646,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 35.1722,
+          "mean_allele_recall_decoy_5pct": 38.8857
+        },
+        "HLA-DQ": {
+          "auprc": 0.4754,
+          "auroc": 0.8178,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.1572,
+          "mean_allele_recall_decoy_5pct": 39.1529
+        },
+        "HLA-DP": {
+          "auprc": 0.8013,
+          "auroc": 0.9582,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 80.2817,
+          "mean_allele_recall_decoy_5pct": 66.9117
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3h EL (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.473,
+      "auroc": 0.7932,
+      "median_allele_auprc": 0.7132,
+      "mean_allele_auprc": 0.684,
+      "interior_auprc": 0.4903,
+      "interior_auroc": 0.8117,
+      "terminal_auprc": 0.477,
+      "novel_auprc": 0.0965,
+      "novel_auroc": 0.689,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 93.79,
+      "fp_top1_terminal_pct": 3.39,
+      "recall_decoy_1pct": 28.0,
+      "recall_decoy_2pct": 34.44,
+      "recall_decoy_5pct": 43.93,
+      "recall_decoy_10pct": 53.24,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4416,
+          "auroc": 0.7797,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 40.9511,
+          "mean_allele_recall_decoy_5pct": 52.9609
+        },
+        "HLA-DQ": {
+          "auprc": 0.7921,
+          "auroc": 0.9691,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 79.1155,
+          "mean_allele_recall_decoy_5pct": 74.207
+        },
+        "HLA-DP": {
+          "auprc": 0.898,
+          "auroc": 0.9832,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.7324,
+          "mean_allele_recall_decoy_5pct": 76.2698
+        }
+      },
+      "family": "NetMHCIIpan 4.3h",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k EL (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.473,
+      "auroc": 0.7932,
+      "median_allele_auprc": 0.7132,
+      "mean_allele_auprc": 0.6841,
+      "interior_auprc": 0.4903,
+      "interior_auroc": 0.8117,
+      "terminal_auprc": 0.477,
+      "novel_auprc": 0.0965,
+      "novel_auroc": 0.6889,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 93.89,
+      "fp_top1_terminal_pct": 3.45,
+      "recall_decoy_1pct": 28.0,
+      "recall_decoy_2pct": 34.44,
+      "recall_decoy_5pct": 43.93,
+      "recall_decoy_10pct": 53.24,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4416,
+          "auroc": 0.7797,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 40.9511,
+          "mean_allele_recall_decoy_5pct": 52.9609
+        },
+        "HLA-DQ": {
+          "auprc": 0.7921,
+          "auroc": 0.9691,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 79.1155,
+          "mean_allele_recall_decoy_5pct": 74.207
+        },
+        "HLA-DP": {
+          "auprc": 0.898,
+          "auroc": 0.9832,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.7324,
+          "mean_allele_recall_decoy_5pct": 76.2698
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.5265,
+      "auroc": 0.825,
+      "median_allele_auprc": 0.7545,
+      "mean_allele_auprc": 0.7027,
+      "interior_auprc": 0.5419,
+      "interior_auroc": 0.8358,
+      "terminal_auprc": 0.5142,
+      "novel_auprc": 0.1112,
+      "novel_auroc": 0.6999,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 96.84,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 32.26,
+      "recall_decoy_2pct": 38.39,
+      "recall_decoy_5pct": 48.81,
+      "recall_decoy_10pct": 59.19,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4974,
+          "auroc": 0.8143,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 45.8188,
+          "mean_allele_recall_decoy_5pct": 50.9524
+        },
+        "HLA-DQ": {
+          "auprc": 0.8424,
+          "auroc": 0.9697,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 85.7494,
+          "mean_allele_recall_decoy_5pct": 77.2359
+        },
+        "HLA-DP": {
+          "auprc": 0.9033,
+          "auroc": 0.9818,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 80.7009
+        }
+      },
+      "family": "NetMHCIIpan 4.3h",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.5403,
+      "auroc": 0.8463,
+      "median_allele_auprc": 0.6862,
+      "mean_allele_auprc": 0.6607,
+      "interior_auprc": 0.5462,
+      "interior_auroc": 0.8394,
+      "terminal_auprc": 0.6335,
+      "novel_auprc": 0.0954,
+      "novel_auroc": 0.7087,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 88.11,
+      "fp_top1_terminal_pct": 80.53,
+      "recall_decoy_1pct": 32.45,
+      "recall_decoy_2pct": 41.83,
+      "recall_decoy_5pct": 53.75,
+      "recall_decoy_10pct": 64.15,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5186,
+          "auroc": 0.8375,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 51.1857,
+          "mean_allele_recall_decoy_5pct": 49.9878
+        },
+        "HLA-DQ": {
+          "auprc": 0.7385,
+          "auroc": 0.9631,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.2408,
+          "mean_allele_recall_decoy_5pct": 77.9347
+        },
+        "HLA-DP": {
+          "auprc": 0.875,
+          "auroc": 0.981,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 75.9034
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.546,
+      "auroc": 0.8348,
+      "median_allele_auprc": 0.7222,
+      "mean_allele_auprc": 0.7054,
+      "interior_auprc": 0.5419,
+      "interior_auroc": 0.8358,
+      "terminal_auprc": 0.6407,
+      "novel_auprc": 0.1134,
+      "novel_auroc": 0.7022,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 96.95,
+      "fp_top1_terminal_pct": 3.45,
+      "recall_decoy_1pct": 33.75,
+      "recall_decoy_2pct": 40.38,
+      "recall_decoy_5pct": 51.67,
+      "recall_decoy_10pct": 61.83,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5192,
+          "auroc": 0.8249,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 48.9266,
+          "mean_allele_recall_decoy_5pct": 52.6693
+        },
+        "HLA-DQ": {
+          "auprc": 0.8335,
+          "auroc": 0.9689,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 85.258,
+          "mean_allele_recall_decoy_5pct": 75.5692
+        },
+        "HLA-DP": {
+          "auprc": 0.8996,
+          "auroc": 0.9814,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 80.7009
+        }
+      },
+      "family": "NetMHCIIpan 4.3h",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.5272,
+      "auroc": 0.824,
+      "median_allele_auprc": 0.7387,
+      "mean_allele_auprc": 0.7088,
+      "interior_auprc": 0.5462,
+      "interior_auroc": 0.8394,
+      "terminal_auprc": 0.5133,
+      "novel_auprc": 0.108,
+      "novel_auroc": 0.6959,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 96.32,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 32.87,
+      "recall_decoy_2pct": 38.87,
+      "recall_decoy_5pct": 49.4,
+      "recall_decoy_10pct": 59.33,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4978,
+          "auroc": 0.8133,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 46.2931,
+          "mean_allele_recall_decoy_5pct": 52.2391
+        },
+        "HLA-DQ": {
+          "auprc": 0.8535,
+          "auroc": 0.9716,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 88.9435,
+          "mean_allele_recall_decoy_5pct": 80.9695
+        },
+        "HLA-DP": {
+          "auprc": 0.9076,
+          "auroc": 0.9825,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 80.8106
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (No-Context)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.428,
+      "auroc": 0.7511,
+      "median_allele_auprc": 0.5446,
+      "mean_allele_auprc": 0.5878,
+      "interior_auprc": 0.4433,
+      "interior_auroc": 0.7711,
+      "terminal_auprc": 0.3983,
+      "novel_auprc": 0.0868,
+      "novel_auroc": 0.6672,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 90.85,
+      "fp_top1_terminal_pct": 3.75,
+      "recall_decoy_1pct": 25.58,
+      "recall_decoy_2pct": 31.45,
+      "recall_decoy_5pct": 39.92,
+      "recall_decoy_10pct": 48.08,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4031,
+          "auroc": 0.7381,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 37.5119,
+          "mean_allele_recall_decoy_5pct": 50.0267
+        },
+        "HLA-DQ": {
+          "auprc": 0.611,
+          "auroc": 0.896,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 60.0985,
+          "mean_allele_recall_decoy_5pct": 46.6463
+        },
+        "HLA-DP": {
+          "auprc": 0.8526,
+          "auroc": 0.9652,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 84.507,
+          "mean_allele_recall_decoy_5pct": 78.0381
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5424,
+      "auroc": 0.8362,
+      "median_allele_auprc": 0.6853,
+      "mean_allele_auprc": 0.678,
+      "interior_auprc": 0.5373,
+      "interior_auroc": 0.8329,
+      "terminal_auprc": 0.6545,
+      "novel_auprc": 0.1193,
+      "novel_auroc": 0.6984,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.0,
+      "fp_top1_terminal_pct": 2.86,
+      "recall_decoy_1pct": 32.44,
+      "recall_decoy_2pct": 39.9,
+      "recall_decoy_5pct": 51.92,
+      "recall_decoy_10pct": 61.77,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.52,
+          "auroc": 0.8283,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 49.5021,
+          "mean_allele_recall_decoy_5pct": 60.1281
+        },
+        "HLA-DQ": {
+          "auprc": 0.7497,
+          "auroc": 0.9335,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 76.8473,
+          "mean_allele_recall_decoy_5pct": 71.1664
+        },
+        "HLA-DP": {
+          "auprc": 0.8732,
+          "auroc": 0.9711,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 87.7934,
+          "mean_allele_recall_decoy_5pct": 78.5754
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (3-aa Flanks, X-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5168,
+      "auroc": 0.8125,
+      "median_allele_auprc": 0.6814,
+      "mean_allele_auprc": 0.662,
+      "interior_auprc": 0.5373,
+      "interior_auroc": 0.8329,
+      "terminal_auprc": 0.4475,
+      "novel_auprc": 0.1147,
+      "novel_auroc": 0.6847,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.11,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 31.61,
+      "recall_decoy_2pct": 38.33,
+      "recall_decoy_5pct": 49.07,
+      "recall_decoy_10pct": 58.21,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4924,
+          "auroc": 0.8029,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 46.5012,
+          "mean_allele_recall_decoy_5pct": 59.815
+        },
+        "HLA-DQ": {
+          "auprc": 0.7461,
+          "auroc": 0.9329,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 75.8621,
+          "mean_allele_recall_decoy_5pct": 67.4068
+        },
+        "HLA-DP": {
+          "auprc": 0.8687,
+          "auroc": 0.9673,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.385,
+          "mean_allele_recall_decoy_5pct": 76.9088
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5192,
+      "auroc": 0.816,
+      "median_allele_auprc": 0.6819,
+      "mean_allele_auprc": 0.6657,
+      "interior_auprc": 0.5373,
+      "interior_auroc": 0.8329,
+      "terminal_auprc": 0.4581,
+      "novel_auprc": 0.1149,
+      "novel_auroc": 0.6872,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.11,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 31.69,
+      "recall_decoy_2pct": 38.43,
+      "recall_decoy_5pct": 49.31,
+      "recall_decoy_10pct": 58.38,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4949,
+          "auroc": 0.8067,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 46.7194,
+          "mean_allele_recall_decoy_5pct": 59.8569
+        },
+        "HLA-DQ": {
+          "auprc": 0.7467,
+          "auroc": 0.9333,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 76.601,
+          "mean_allele_recall_decoy_5pct": 71.1664
+        },
+        "HLA-DP": {
+          "auprc": 0.8697,
+          "auroc": 0.968,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.385,
+          "mean_allele_recall_decoy_5pct": 76.9088
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 PWM Only",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.436,
+      "auroc": 0.7699,
+      "median_allele_auprc": 0.5588,
+      "mean_allele_auprc": 0.6064,
+      "interior_auprc": 0.4501,
+      "interior_auroc": 0.7874,
+      "terminal_auprc": 0.4266,
+      "novel_auprc": 0.0897,
+      "novel_auroc": 0.7022,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 91.42,
+      "fp_top1_terminal_pct": 1.33,
+      "recall_decoy_1pct": 25.76,
+      "recall_decoy_2pct": 32.3,
+      "recall_decoy_5pct": 40.75,
+      "recall_decoy_10pct": 48.89,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.411,
+          "auroc": 0.7563,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 38.3031,
+          "mean_allele_recall_decoy_5pct": 52.663
+        },
+        "HLA-DQ": {
+          "auprc": 0.6208,
+          "auroc": 0.9034,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 61.5764,
+          "mean_allele_recall_decoy_5pct": 49.2045
+        },
+        "HLA-DP": {
+          "auprc": 0.8615,
+          "auroc": 0.9713,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 85.446,
+          "mean_allele_recall_decoy_5pct": 78.6257
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 BA (No-Flank)",
+      "n_rows": 87615,
+      "n_pos": 7965,
+      "n_alleles": 42,
+      "auprc": 0.4083,
+      "auroc": 0.7868,
+      "median_allele_auprc": 0.5501,
+      "mean_allele_auprc": 0.5466,
+      "interior_auprc": 0.419,
+      "interior_auroc": 0.804,
+      "terminal_auprc": 0.4357,
+      "novel_auprc": 0.077,
+      "novel_auroc": 0.71,
+      "novel_n_pos": 1299,
+      "precision_top1pct": 76.6,
+      "fp_top1_terminal_pct": 1.46,
+      "recall_decoy_1pct": 24.54,
+      "recall_decoy_2pct": 32.12,
+      "recall_decoy_5pct": 42.66,
+      "recall_decoy_10pct": 51.69,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3971,
+          "auroc": 0.7783,
+          "n_pos": 7346,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 40.5527,
+          "mean_allele_recall_decoy_5pct": 39.6093
+        },
+        "HLA-DQ": {
+          "auprc": 0.55,
+          "auroc": 0.8307,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 57.6355,
+          "mean_allele_recall_decoy_5pct": 48.3341
+        },
+        "HLA-DP": {
+          "auprc": 0.8469,
+          "auroc": 0.9684,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.8545,
+          "mean_allele_recall_decoy_5pct": 80.8353
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 BA (3-aa Flanks, X-Pad)",
+      "n_rows": 87615,
+      "n_pos": 7965,
+      "n_alleles": 42,
+      "auprc": 0.411,
+      "auroc": 0.7849,
+      "median_allele_auprc": 0.5457,
+      "mean_allele_auprc": 0.5485,
+      "interior_auprc": 0.4224,
+      "interior_auroc": 0.8028,
+      "terminal_auprc": 0.4306,
+      "novel_auprc": 0.0774,
+      "novel_auroc": 0.7087,
+      "novel_n_pos": 1299,
+      "precision_top1pct": 77.17,
+      "fp_top1_terminal_pct": 1.0,
+      "recall_decoy_1pct": 25.05,
+      "recall_decoy_2pct": 32.19,
+      "recall_decoy_5pct": 42.47,
+      "recall_decoy_10pct": 51.61,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3993,
+          "auroc": 0.7762,
+          "n_pos": 7346,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 40.2804,
+          "mean_allele_recall_decoy_5pct": 39.1917
+        },
+        "HLA-DQ": {
+          "auprc": 0.5533,
+          "auroc": 0.8293,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 58.867,
+          "mean_allele_recall_decoy_5pct": 49.0245
+        },
+        "HLA-DP": {
+          "auprc": 0.8542,
+          "auroc": 0.9679,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.8545,
+          "mean_allele_recall_decoy_5pct": 80.6693
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": true,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 EL (No-Flank)",
+      "n_rows": 87615,
+      "n_pos": 7965,
+      "n_alleles": 42,
+      "auprc": 0.5959,
+      "auroc": 0.8681,
+      "median_allele_auprc": 0.7515,
+      "mean_allele_auprc": 0.6871,
+      "interior_auprc": 0.6071,
+      "interior_auroc": 0.8741,
+      "terminal_auprc": 0.6223,
+      "novel_auprc": 0.1471,
+      "novel_auroc": 0.7251,
+      "novel_n_pos": 1299,
+      "precision_top1pct": 98.4,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.04,
+      "recall_decoy_2pct": 43.04,
+      "recall_decoy_5pct": 54.94,
+      "recall_decoy_10pct": 65.49,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5733,
+          "auroc": 0.8605,
+          "n_pos": 7346,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 52.4775,
+          "mean_allele_recall_decoy_5pct": 53.039
+        },
+        "HLA-DQ": {
+          "auprc": 0.7907,
+          "auroc": 0.9443,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 81.5271,
+          "mean_allele_recall_decoy_5pct": 71.1486
+        },
+        "HLA-DP": {
+          "auprc": 0.9121,
+          "auroc": 0.9788,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 89.2019,
+          "mean_allele_recall_decoy_5pct": 84.6695
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 EL (3-aa Flanks, X-Pad)",
+      "n_rows": 87615,
+      "n_pos": 7965,
+      "n_alleles": 42,
+      "auprc": 0.6024,
+      "auroc": 0.8713,
+      "median_allele_auprc": 0.7432,
+      "mean_allele_auprc": 0.6852,
+      "interior_auprc": 0.6187,
+      "interior_auroc": 0.8801,
+      "terminal_auprc": 0.5985,
+      "novel_auprc": 0.1504,
+      "novel_auroc": 0.7338,
+      "novel_n_pos": 1299,
+      "precision_top1pct": 98.86,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.88,
+      "recall_decoy_2pct": 43.59,
+      "recall_decoy_5pct": 55.82,
+      "recall_decoy_10pct": 65.61,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5804,
+          "auroc": 0.8645,
+          "n_pos": 7346,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 53.4985,
+          "mean_allele_recall_decoy_5pct": 56.1697
+        },
+        "HLA-DQ": {
+          "auprc": 0.8019,
+          "auroc": 0.9454,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 80.7882,
+          "mean_allele_recall_decoy_5pct": 70.1595
+        },
+        "HLA-DP": {
+          "auprc": 0.906,
+          "auroc": 0.9754,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 76.3796
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": true,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87615,
+      "n_pos": 7965,
+      "n_alleles": 42,
+      "auprc": 0.6029,
+      "auroc": 0.8713,
+      "median_allele_auprc": 0.7431,
+      "mean_allele_auprc": 0.6849,
+      "interior_auprc": 0.6187,
+      "interior_auroc": 0.8801,
+      "terminal_auprc": 0.5946,
+      "novel_auprc": 0.1506,
+      "novel_auroc": 0.7348,
+      "novel_n_pos": 1299,
+      "precision_top1pct": 98.86,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.88,
+      "recall_decoy_2pct": 43.6,
+      "recall_decoy_5pct": 55.93,
+      "recall_decoy_10pct": 65.71,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5809,
+          "auroc": 0.8646,
+          "n_pos": 7346,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 53.621,
+          "mean_allele_recall_decoy_5pct": 56.2024
+        },
+        "HLA-DQ": {
+          "auprc": 0.8018,
+          "auroc": 0.9454,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 80.7882,
+          "mean_allele_recall_decoy_5pct": 70.1595
+        },
+        "HLA-DP": {
+          "auprc": 0.9057,
+          "auroc": 0.9752,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 76.3796
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": true,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "Graph-pMHC (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.3816,
+      "auroc": 0.7709,
+      "median_allele_auprc": 0.439,
+      "mean_allele_auprc": 0.4787,
+      "interior_auprc": 0.3848,
+      "interior_auroc": 0.7756,
+      "terminal_auprc": 0.5611,
+      "novel_auprc": 0.0465,
+      "novel_auroc": 0.6198,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 78.84,
+      "fp_top1_terminal_pct": 1.49,
+      "recall_decoy_1pct": 22.57,
+      "recall_decoy_2pct": 28.32,
+      "recall_decoy_5pct": 38.08,
+      "recall_decoy_10pct": 46.72,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3722,
+          "auroc": 0.7649,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 37.681,
+          "mean_allele_recall_decoy_5pct": 42.3219
+        },
+        "HLA-DQ": {
+          "auprc": 0.2321,
+          "auroc": 0.7556,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 21.1302,
+          "mean_allele_recall_decoy_5pct": 19.6447
+        },
+        "HLA-DP": {
+          "auprc": 0.8408,
+          "auroc": 0.9604,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 85.446,
+          "mean_allele_recall_decoy_5pct": 75.8057
+        }
+      },
+      "family": "Graph-pMHC",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "Graph-pMHC (3-aa Flanks, Native End Token)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.5179,
+      "auroc": 0.8393,
+      "median_allele_auprc": 0.5773,
+      "mean_allele_auprc": 0.5515,
+      "interior_auprc": 0.4867,
+      "interior_auroc": 0.8298,
+      "terminal_auprc": 0.7776,
+      "novel_auprc": 0.073,
+      "novel_auroc": 0.6456,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 90.11,
+      "fp_top1_terminal_pct": 7.45,
+      "recall_decoy_1pct": 31.29,
+      "recall_decoy_2pct": 38.82,
+      "recall_decoy_5pct": 49.79,
+      "recall_decoy_10pct": 59.43,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5122,
+          "auroc": 0.8355,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 49.5507,
+          "mean_allele_recall_decoy_5pct": 46.0561
+        },
+        "HLA-DQ": {
+          "auprc": 0.3377,
+          "auroc": 0.8401,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 34.398,
+          "mean_allele_recall_decoy_5pct": 36.9956
+        },
+        "HLA-DP": {
+          "auprc": 0.8836,
+          "auroc": 0.9717,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 79.8703
+        }
+      },
+      "family": "Graph-pMHC",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "Graph-pMHC (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.4856,
+      "auroc": 0.8281,
+      "median_allele_auprc": 0.5798,
+      "mean_allele_auprc": 0.5405,
+      "interior_auprc": 0.4867,
+      "interior_auroc": 0.8298,
+      "terminal_auprc": 0.6275,
+      "novel_auprc": 0.0657,
+      "novel_auroc": 0.6385,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 89.47,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 28.27,
+      "recall_decoy_2pct": 35.02,
+      "recall_decoy_5pct": 45.97,
+      "recall_decoy_10pct": 56.34,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4777,
+          "auroc": 0.8237,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 45.4443,
+          "mean_allele_recall_decoy_5pct": 48.9254
+        },
+        "HLA-DQ": {
+          "auprc": 0.3455,
+          "auroc": 0.8411,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 34.8894,
+          "mean_allele_recall_decoy_5pct": 34.7646
+        },
+        "HLA-DP": {
+          "auprc": 0.876,
+          "auroc": 0.9704,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.8545,
+          "mean_allele_recall_decoy_5pct": 78.7989
+        }
+      },
+      "family": "Graph-pMHC",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "CapHLA Class II BA (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.1638,
+      "auroc": 0.6666,
+      "median_allele_auprc": 0.2197,
+      "mean_allele_auprc": 0.2489,
+      "interior_auprc": 0.1611,
+      "interior_auroc": 0.679,
+      "terminal_auprc": 0.3738,
+      "novel_auprc": 0.0316,
+      "novel_auroc": 0.6391,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 26.95,
+      "fp_top1_terminal_pct": 1.3,
+      "recall_decoy_1pct": 4.85,
+      "recall_decoy_2pct": 7.98,
+      "recall_decoy_5pct": 15.41,
+      "recall_decoy_10pct": 25.79,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.164,
+          "auroc": 0.6669,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 15.2272,
+          "mean_allele_recall_decoy_5pct": 15.2008
+        },
+        "HLA-DQ": {
+          "auprc": 0.1832,
+          "auroc": 0.673,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 19.9017,
+          "mean_allele_recall_decoy_5pct": 17.2769
+        },
+        "HLA-DP": {
+          "auprc": 0.1769,
+          "auroc": 0.7104,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 13.615,
+          "mean_allele_recall_decoy_5pct": 11.5957
+        }
+      },
+      "family": "CapHLA",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    },
+    {
+      "name": "CapHLA Class II EL (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.6696,
+      "auroc": 0.905,
+      "median_allele_auprc": 0.8383,
+      "mean_allele_auprc": 0.781,
+      "interior_auprc": 0.668,
+      "interior_auroc": 0.9076,
+      "terminal_auprc": 0.7816,
+      "novel_auprc": 0.1134,
+      "novel_auroc": 0.7571,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 97.26,
+      "fp_top1_terminal_pct": 3.85,
+      "recall_decoy_1pct": 43.95,
+      "recall_decoy_2pct": 52.64,
+      "recall_decoy_5pct": 65.73,
+      "recall_decoy_10pct": 76.27,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6507,
+          "auroc": 0.8992,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 63.9541,
+          "mean_allele_recall_decoy_5pct": 69.3853
+        },
+        "HLA-DQ": {
+          "auprc": 0.8454,
+          "auroc": 0.9706,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.4865,
+          "mean_allele_recall_decoy_5pct": 82.7274
+        },
+        "HLA-DP": {
+          "auprc": 0.9392,
+          "auroc": 0.9874,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.9577,
+          "mean_allele_recall_decoy_5pct": 92.0845
+        }
+      },
+      "family": "CapHLA",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    },
+    {
+      "name": "AEGIS (No-Flank)",
+      "n_rows": 94952,
+      "n_pos": 8632,
+      "n_alleles": 42,
+      "auprc": 0.3548,
+      "auroc": 0.7696,
+      "median_allele_auprc": 0.5162,
+      "mean_allele_auprc": 0.5554,
+      "interior_auprc": 0.3645,
+      "interior_auroc": 0.787,
+      "terminal_auprc": 0.4526,
+      "novel_auprc": 0.046,
+      "novel_auroc": 0.656,
+      "novel_n_pos": 1546,
+      "precision_top1pct": 75.26,
+      "fp_top1_terminal_pct": 1.28,
+      "recall_decoy_1pct": 15.94,
+      "recall_decoy_2pct": 22.39,
+      "recall_decoy_5pct": 35.23,
+      "recall_decoy_10pct": 47.43,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3424,
+          "auroc": 0.7655,
+          "n_pos": 8012,
+          "n_alleles": 22,
+          "recall_decoy_5pct": 33.7369,
+          "mean_allele_recall_decoy_5pct": 48.5223
+        },
+        "HLA-DQ": {
+          "auprc": 0.5023,
+          "auroc": 0.8567,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.4029,
+          "mean_allele_recall_decoy_5pct": 49.6244
+        },
+        "HLA-DP": {
+          "auprc": 0.6469,
+          "auroc": 0.9084,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 66.1972,
+          "mean_allele_recall_decoy_5pct": 70.121
+        }
+      },
+      "family": "AEGIS",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    },
+    {
+      "name": "HLAIIPred (No-Flank)",
+      "n_rows": 94765,
+      "n_pos": 8615,
+      "n_alleles": 39,
+      "auprc": 0.5861,
+      "auroc": 0.8758,
+      "median_allele_auprc": 0.7475,
+      "mean_allele_auprc": 0.7171,
+      "interior_auprc": 0.5956,
+      "interior_auroc": 0.8824,
+      "terminal_auprc": 0.652,
+      "novel_auprc": 0.0878,
+      "novel_auroc": 0.7149,
+      "novel_n_pos": 1533,
+      "precision_top1pct": 91.46,
+      "fp_top1_terminal_pct": 2.47,
+      "recall_decoy_1pct": 34.3,
+      "recall_decoy_2pct": 43.22,
+      "recall_decoy_5pct": 57.34,
+      "recall_decoy_10pct": 68.72,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5633,
+          "auroc": 0.8687,
+          "n_pos": 7995,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 55.4722,
+          "mean_allele_recall_decoy_5pct": 59.0774
+        },
+        "HLA-DQ": {
+          "auprc": 0.7733,
+          "auroc": 0.9509,
+          "n_pos": 407,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 75.6757,
+          "mean_allele_recall_decoy_5pct": 71.5596
+        },
+        "HLA-DP": {
+          "auprc": 0.916,
+          "auroc": 0.98,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.4883,
+          "mean_allele_recall_decoy_5pct": 91.8007
+        }
+      },
+      "family": "HLAIIPred",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    }
+  ],
+  "models_matched_12_21_39alleles": [
+    {
+      "name": "NetMHCIIpan 4.3k BA (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.3408,
+      "auroc": 0.755,
+      "median_allele_auprc": 0.4786,
+      "mean_allele_auprc": 0.4743,
+      "interior_auprc": 0.3479,
+      "interior_auroc": 0.7712,
+      "terminal_auprc": 0.412,
+      "novel_auprc": 0.0543,
+      "novel_auroc": 0.6891,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 72.77,
+      "fp_top1_terminal_pct": 1.26,
+      "recall_decoy_1pct": 15.75,
+      "recall_decoy_2pct": 22.09,
+      "recall_decoy_5pct": 33.23,
+      "recall_decoy_10pct": 44.29,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3213,
+          "auroc": 0.7468,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 31.4145,
+          "mean_allele_recall_decoy_5pct": 42.2858
+        },
+        "HLA-DQ": {
+          "auprc": 0.4156,
+          "auroc": 0.8001,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 42.6108,
+          "mean_allele_recall_decoy_5pct": 32.8527
+        },
+        "HLA-DP": {
+          "auprc": 0.7686,
+          "auroc": 0.9493,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 77.9343,
+          "mean_allele_recall_decoy_5pct": 71.8303
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k BA (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.4021,
+      "auroc": 0.7808,
+      "median_allele_auprc": 0.4913,
+      "mean_allele_auprc": 0.5001,
+      "interior_auprc": 0.41,
+      "interior_auroc": 0.7953,
+      "terminal_auprc": 0.463,
+      "novel_auprc": 0.0646,
+      "novel_auroc": 0.6867,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 81.81,
+      "fp_top1_terminal_pct": 1.26,
+      "recall_decoy_1pct": 20.28,
+      "recall_decoy_2pct": 27.5,
+      "recall_decoy_5pct": 38.55,
+      "recall_decoy_10pct": 49.27,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3846,
+          "auroc": 0.7738,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 36.8026,
+          "mean_allele_recall_decoy_5pct": 40.5768
+        },
+        "HLA-DQ": {
+          "auprc": 0.4754,
+          "auroc": 0.8177,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.2759,
+          "mean_allele_recall_decoy_5pct": 39.2551
+        },
+        "HLA-DP": {
+          "auprc": 0.8013,
+          "auroc": 0.9582,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 80.2817,
+          "mean_allele_recall_decoy_5pct": 66.9117
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3h EL (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.4966,
+      "auroc": 0.8064,
+      "median_allele_auprc": 0.7442,
+      "mean_allele_auprc": 0.7162,
+      "interior_auprc": 0.5127,
+      "interior_auroc": 0.8234,
+      "terminal_auprc": 0.4679,
+      "novel_auprc": 0.1087,
+      "novel_auroc": 0.7088,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 94.39,
+      "fp_top1_terminal_pct": 4.08,
+      "recall_decoy_1pct": 29.85,
+      "recall_decoy_2pct": 36.63,
+      "recall_decoy_5pct": 46.42,
+      "recall_decoy_10pct": 55.69,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4649,
+          "auroc": 0.7928,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 43.3774,
+          "mean_allele_recall_decoy_5pct": 61.5649
+        },
+        "HLA-DQ": {
+          "auprc": 0.7924,
+          "auroc": 0.9691,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 79.064,
+          "mean_allele_recall_decoy_5pct": 74.205
+        },
+        "HLA-DP": {
+          "auprc": 0.898,
+          "auroc": 0.9832,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.7324,
+          "mean_allele_recall_decoy_5pct": 76.2698
+        }
+      },
+      "family": "NetMHCIIpan 4.3h",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k EL (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.4966,
+      "auroc": 0.8064,
+      "median_allele_auprc": 0.7442,
+      "mean_allele_auprc": 0.7163,
+      "interior_auprc": 0.5127,
+      "interior_auroc": 0.8234,
+      "terminal_auprc": 0.468,
+      "novel_auprc": 0.1087,
+      "novel_auroc": 0.7088,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 94.62,
+      "fp_top1_terminal_pct": 4.26,
+      "recall_decoy_1pct": 29.85,
+      "recall_decoy_2pct": 36.63,
+      "recall_decoy_5pct": 46.42,
+      "recall_decoy_10pct": 55.69,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4649,
+          "auroc": 0.7928,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 43.3774,
+          "mean_allele_recall_decoy_5pct": 61.5649
+        },
+        "HLA-DQ": {
+          "auprc": 0.7924,
+          "auroc": 0.9691,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 79.064,
+          "mean_allele_recall_decoy_5pct": 74.205
+        },
+        "HLA-DP": {
+          "auprc": 0.898,
+          "auroc": 0.9832,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.7324,
+          "mean_allele_recall_decoy_5pct": 76.2698
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5503,
+      "auroc": 0.8383,
+      "median_allele_auprc": 0.7659,
+      "mean_allele_auprc": 0.7291,
+      "interior_auprc": 0.5649,
+      "interior_auroc": 0.8487,
+      "terminal_auprc": 0.5048,
+      "novel_auprc": 0.1251,
+      "novel_auroc": 0.7243,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.14,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 34.26,
+      "recall_decoy_2pct": 40.69,
+      "recall_decoy_5pct": 51.43,
+      "recall_decoy_10pct": 61.74,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.521,
+          "auroc": 0.8277,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 48.3972,
+          "mean_allele_recall_decoy_5pct": 57.786
+        },
+        "HLA-DQ": {
+          "auprc": 0.842,
+          "auroc": 0.9696,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 85.7143,
+          "mean_allele_recall_decoy_5pct": 77.2339
+        },
+        "HLA-DP": {
+          "auprc": 0.9033,
+          "auroc": 0.9818,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 80.7009
+        }
+      },
+      "family": "NetMHCIIpan 4.3h",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5544,
+      "auroc": 0.8569,
+      "median_allele_auprc": 0.7057,
+      "mean_allele_auprc": 0.6853,
+      "interior_auprc": 0.5692,
+      "interior_auroc": 0.8526,
+      "terminal_auprc": 0.6041,
+      "novel_auprc": 0.1002,
+      "novel_auroc": 0.7331,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 88.22,
+      "fp_top1_terminal_pct": 79.61,
+      "recall_decoy_1pct": 33.57,
+      "recall_decoy_2pct": 42.98,
+      "recall_decoy_5pct": 55.28,
+      "recall_decoy_10pct": 65.97,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5321,
+          "auroc": 0.8481,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 52.6122,
+          "mean_allele_recall_decoy_5pct": 54.3046
+        },
+        "HLA-DQ": {
+          "auprc": 0.7381,
+          "auroc": 0.963,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.2069,
+          "mean_allele_recall_decoy_5pct": 77.9327
+        },
+        "HLA-DP": {
+          "auprc": 0.875,
+          "auroc": 0.981,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 75.9034
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5655,
+      "auroc": 0.8465,
+      "median_allele_auprc": 0.759,
+      "mean_allele_auprc": 0.7314,
+      "interior_auprc": 0.5649,
+      "interior_auroc": 0.8487,
+      "terminal_auprc": 0.6154,
+      "novel_auprc": 0.1257,
+      "novel_auroc": 0.7257,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.91,
+      "fp_top1_terminal_pct": 3.7,
+      "recall_decoy_1pct": 35.48,
+      "recall_decoy_2pct": 42.18,
+      "recall_decoy_5pct": 53.53,
+      "recall_decoy_10pct": 63.86,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5383,
+          "auroc": 0.8365,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 50.7025,
+          "mean_allele_recall_decoy_5pct": 58.3478
+        },
+        "HLA-DQ": {
+          "auprc": 0.8331,
+          "auroc": 0.9688,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 85.2217,
+          "mean_allele_recall_decoy_5pct": 75.5672
+        },
+        "HLA-DP": {
+          "auprc": 0.8996,
+          "auroc": 0.9814,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 80.7009
+        }
+      },
+      "family": "NetMHCIIpan 4.3h",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5515,
+      "auroc": 0.8382,
+      "median_allele_auprc": 0.806,
+      "mean_allele_auprc": 0.7366,
+      "interior_auprc": 0.5692,
+      "interior_auroc": 0.8526,
+      "terminal_auprc": 0.5042,
+      "novel_auprc": 0.1213,
+      "novel_auroc": 0.7203,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.34,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 34.94,
+      "recall_decoy_2pct": 41.17,
+      "recall_decoy_5pct": 52.04,
+      "recall_decoy_10pct": 61.97,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5219,
+          "auroc": 0.8276,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 48.8746,
+          "mean_allele_recall_decoy_5pct": 58.9411
+        },
+        "HLA-DQ": {
+          "auprc": 0.8531,
+          "auroc": 0.9715,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 88.9163,
+          "mean_allele_recall_decoy_5pct": 80.9675
+        },
+        "HLA-DP": {
+          "auprc": 0.9076,
+          "auroc": 0.9825,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 80.8106
+        }
+      },
+      "family": "NetMHCIIpan 4.3k",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (No-Context)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.428,
+      "auroc": 0.7511,
+      "median_allele_auprc": 0.5446,
+      "mean_allele_auprc": 0.5878,
+      "interior_auprc": 0.4433,
+      "interior_auroc": 0.7711,
+      "terminal_auprc": 0.3983,
+      "novel_auprc": 0.0868,
+      "novel_auroc": 0.6672,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 90.85,
+      "fp_top1_terminal_pct": 3.75,
+      "recall_decoy_1pct": 25.58,
+      "recall_decoy_2pct": 31.45,
+      "recall_decoy_5pct": 39.92,
+      "recall_decoy_10pct": 48.08,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4031,
+          "auroc": 0.7381,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 37.5119,
+          "mean_allele_recall_decoy_5pct": 50.0267
+        },
+        "HLA-DQ": {
+          "auprc": 0.611,
+          "auroc": 0.896,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 60.0985,
+          "mean_allele_recall_decoy_5pct": 46.6463
+        },
+        "HLA-DP": {
+          "auprc": 0.8526,
+          "auroc": 0.9652,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 84.507,
+          "mean_allele_recall_decoy_5pct": 78.0381
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5424,
+      "auroc": 0.8362,
+      "median_allele_auprc": 0.6853,
+      "mean_allele_auprc": 0.678,
+      "interior_auprc": 0.5373,
+      "interior_auroc": 0.8329,
+      "terminal_auprc": 0.6545,
+      "novel_auprc": 0.1193,
+      "novel_auroc": 0.6984,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.0,
+      "fp_top1_terminal_pct": 2.86,
+      "recall_decoy_1pct": 32.44,
+      "recall_decoy_2pct": 39.9,
+      "recall_decoy_5pct": 51.92,
+      "recall_decoy_10pct": 61.77,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.52,
+          "auroc": 0.8283,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 49.5021,
+          "mean_allele_recall_decoy_5pct": 60.1281
+        },
+        "HLA-DQ": {
+          "auprc": 0.7497,
+          "auroc": 0.9335,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 76.8473,
+          "mean_allele_recall_decoy_5pct": 71.1664
+        },
+        "HLA-DP": {
+          "auprc": 0.8732,
+          "auroc": 0.9711,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 87.7934,
+          "mean_allele_recall_decoy_5pct": 78.5754
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (3-aa Flanks, X-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5168,
+      "auroc": 0.8125,
+      "median_allele_auprc": 0.6814,
+      "mean_allele_auprc": 0.662,
+      "interior_auprc": 0.5373,
+      "interior_auroc": 0.8329,
+      "terminal_auprc": 0.4475,
+      "novel_auprc": 0.1147,
+      "novel_auroc": 0.6847,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.11,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 31.61,
+      "recall_decoy_2pct": 38.33,
+      "recall_decoy_5pct": 49.07,
+      "recall_decoy_10pct": 58.21,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4924,
+          "auroc": 0.8029,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 46.5012,
+          "mean_allele_recall_decoy_5pct": 59.815
+        },
+        "HLA-DQ": {
+          "auprc": 0.7461,
+          "auroc": 0.9329,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 75.8621,
+          "mean_allele_recall_decoy_5pct": 67.4068
+        },
+        "HLA-DP": {
+          "auprc": 0.8687,
+          "auroc": 0.9673,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.385,
+          "mean_allele_recall_decoy_5pct": 76.9088
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5192,
+      "auroc": 0.816,
+      "median_allele_auprc": 0.6819,
+      "mean_allele_auprc": 0.6657,
+      "interior_auprc": 0.5373,
+      "interior_auroc": 0.8329,
+      "terminal_auprc": 0.4581,
+      "novel_auprc": 0.1149,
+      "novel_auroc": 0.6872,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.11,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 31.69,
+      "recall_decoy_2pct": 38.43,
+      "recall_decoy_5pct": 49.31,
+      "recall_decoy_10pct": 58.38,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4949,
+          "auroc": 0.8067,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 46.7194,
+          "mean_allele_recall_decoy_5pct": 59.8569
+        },
+        "HLA-DQ": {
+          "auprc": 0.7467,
+          "auroc": 0.9333,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 76.601,
+          "mean_allele_recall_decoy_5pct": 71.1664
+        },
+        "HLA-DP": {
+          "auprc": 0.8697,
+          "auroc": 0.968,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.385,
+          "mean_allele_recall_decoy_5pct": 76.9088
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 PWM Only",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.436,
+      "auroc": 0.7699,
+      "median_allele_auprc": 0.5588,
+      "mean_allele_auprc": 0.6064,
+      "interior_auprc": 0.4501,
+      "interior_auroc": 0.7874,
+      "terminal_auprc": 0.4266,
+      "novel_auprc": 0.0897,
+      "novel_auroc": 0.7022,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 91.42,
+      "fp_top1_terminal_pct": 1.33,
+      "recall_decoy_1pct": 25.76,
+      "recall_decoy_2pct": 32.3,
+      "recall_decoy_5pct": 40.75,
+      "recall_decoy_10pct": 48.89,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.411,
+          "auroc": 0.7563,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 38.3031,
+          "mean_allele_recall_decoy_5pct": 52.663
+        },
+        "HLA-DQ": {
+          "auprc": 0.6208,
+          "auroc": 0.9034,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 61.5764,
+          "mean_allele_recall_decoy_5pct": 49.2045
+        },
+        "HLA-DP": {
+          "auprc": 0.8615,
+          "auroc": 0.9713,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 85.446,
+          "mean_allele_recall_decoy_5pct": 78.6257
+        }
+      },
+      "family": "MixMHC2pred 2.0.2",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 BA (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.4086,
+      "auroc": 0.7868,
+      "median_allele_auprc": 0.5928,
+      "mean_allele_auprc": 0.5616,
+      "interior_auprc": 0.4194,
+      "interior_auroc": 0.8041,
+      "terminal_auprc": 0.4357,
+      "novel_auprc": 0.0772,
+      "novel_auroc": 0.7097,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 76.66,
+      "fp_top1_terminal_pct": 1.47,
+      "recall_decoy_1pct": 24.59,
+      "recall_decoy_2pct": 32.18,
+      "recall_decoy_5pct": 42.68,
+      "recall_decoy_10pct": 51.72,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3974,
+          "auroc": 0.7784,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 40.5675,
+          "mean_allele_recall_decoy_5pct": 41.8183
+        },
+        "HLA-DQ": {
+          "auprc": 0.55,
+          "auroc": 0.8307,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 57.6355,
+          "mean_allele_recall_decoy_5pct": 48.3341
+        },
+        "HLA-DP": {
+          "auprc": 0.8469,
+          "auroc": 0.9684,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.8545,
+          "mean_allele_recall_decoy_5pct": 80.8353
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 BA (3-aa Flanks, X-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.4113,
+      "auroc": 0.7849,
+      "median_allele_auprc": 0.6032,
+      "mean_allele_auprc": 0.5643,
+      "interior_auprc": 0.4227,
+      "interior_auroc": 0.8028,
+      "terminal_auprc": 0.4306,
+      "novel_auprc": 0.0776,
+      "novel_auroc": 0.7082,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 77.35,
+      "fp_top1_terminal_pct": 1.01,
+      "recall_decoy_1pct": 25.09,
+      "recall_decoy_2pct": 32.25,
+      "recall_decoy_5pct": 42.49,
+      "recall_decoy_10pct": 51.65,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3996,
+          "auroc": 0.7762,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 40.2946,
+          "mean_allele_recall_decoy_5pct": 41.3515
+        },
+        "HLA-DQ": {
+          "auprc": 0.5533,
+          "auroc": 0.8293,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 58.867,
+          "mean_allele_recall_decoy_5pct": 49.0245
+        },
+        "HLA-DP": {
+          "auprc": 0.8542,
+          "auroc": 0.9679,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.8545,
+          "mean_allele_recall_decoy_5pct": 80.6693
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": true,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 EL (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5964,
+      "auroc": 0.8684,
+      "median_allele_auprc": 0.756,
+      "mean_allele_auprc": 0.7098,
+      "interior_auprc": 0.6077,
+      "interior_auroc": 0.8744,
+      "terminal_auprc": 0.6227,
+      "novel_auprc": 0.1478,
+      "novel_auroc": 0.726,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 98.4,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.11,
+      "recall_decoy_2pct": 43.11,
+      "recall_decoy_5pct": 54.97,
+      "recall_decoy_10pct": 65.53,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5739,
+          "auroc": 0.8609,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 52.5031,
+          "mean_allele_recall_decoy_5pct": 56.8279
+        },
+        "HLA-DQ": {
+          "auprc": 0.7907,
+          "auroc": 0.9443,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 81.5271,
+          "mean_allele_recall_decoy_5pct": 71.1486
+        },
+        "HLA-DP": {
+          "auprc": 0.9121,
+          "auroc": 0.9788,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 89.2019,
+          "mean_allele_recall_decoy_5pct": 84.6695
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 EL (3-aa Flanks, X-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6028,
+      "auroc": 0.8713,
+      "median_allele_auprc": 0.7561,
+      "mean_allele_auprc": 0.7018,
+      "interior_auprc": 0.6191,
+      "interior_auroc": 0.8801,
+      "terminal_auprc": 0.5985,
+      "novel_auprc": 0.1507,
+      "novel_auroc": 0.7329,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 98.86,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.95,
+      "recall_decoy_2pct": 43.66,
+      "recall_decoy_5pct": 55.84,
+      "recall_decoy_10pct": 65.64,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5808,
+          "auroc": 0.8645,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 53.5125,
+          "mean_allele_recall_decoy_5pct": 59.3465
+        },
+        "HLA-DQ": {
+          "auprc": 0.8019,
+          "auroc": 0.9454,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 80.7882,
+          "mean_allele_recall_decoy_5pct": 70.1595
+        },
+        "HLA-DP": {
+          "auprc": 0.906,
+          "auroc": 0.9754,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 76.3796
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": true,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6033,
+      "auroc": 0.8713,
+      "median_allele_auprc": 0.7561,
+      "mean_allele_auprc": 0.7015,
+      "interior_auprc": 0.6191,
+      "interior_auroc": 0.8801,
+      "terminal_auprc": 0.5947,
+      "novel_auprc": 0.1509,
+      "novel_auroc": 0.734,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 98.86,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.95,
+      "recall_decoy_2pct": 43.67,
+      "recall_decoy_5pct": 55.95,
+      "recall_decoy_10pct": 65.74,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5813,
+          "auroc": 0.8646,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 53.6352,
+          "mean_allele_recall_decoy_5pct": 59.3831
+        },
+        "HLA-DQ": {
+          "auprc": 0.8018,
+          "auroc": 0.9454,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 80.7882,
+          "mean_allele_recall_decoy_5pct": 70.1595
+        },
+        "HLA-DP": {
+          "auprc": 0.9057,
+          "auroc": 0.9752,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 76.3796
+        }
+      },
+      "family": "DeepMHCIIpro 1.0.2",
+      "uses_flanks": true,
+      "open_source": true,
+      "max_len": 21
+    },
+    {
+      "name": "Graph-pMHC (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.3951,
+      "auroc": 0.7794,
+      "median_allele_auprc": 0.4443,
+      "mean_allele_auprc": 0.4949,
+      "interior_auprc": 0.4,
+      "interior_auroc": 0.7849,
+      "terminal_auprc": 0.5289,
+      "novel_auprc": 0.0494,
+      "novel_auroc": 0.647,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 80.21,
+      "fp_top1_terminal_pct": 1.16,
+      "recall_decoy_1pct": 23.86,
+      "recall_decoy_2pct": 29.61,
+      "recall_decoy_5pct": 39.51,
+      "recall_decoy_10pct": 47.86,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3861,
+          "auroc": 0.7736,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 39.2034,
+          "mean_allele_recall_decoy_5pct": 47.3052
+        },
+        "HLA-DQ": {
+          "auprc": 0.2319,
+          "auroc": 0.7549,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 20.936,
+          "mean_allele_recall_decoy_5pct": 19.5305
+        },
+        "HLA-DP": {
+          "auprc": 0.8408,
+          "auroc": 0.9604,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 85.446,
+          "mean_allele_recall_decoy_5pct": 75.8057
+        }
+      },
+      "family": "Graph-pMHC",
+      "uses_flanks": false,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "Graph-pMHC (3-aa Flanks, Native End Token)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5247,
+      "auroc": 0.8507,
+      "median_allele_auprc": 0.6026,
+      "mean_allele_auprc": 0.5734,
+      "interior_auprc": 0.5013,
+      "interior_auroc": 0.8439,
+      "terminal_auprc": 0.7365,
+      "novel_auprc": 0.0754,
+      "novel_auroc": 0.6867,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 89.7,
+      "fp_top1_terminal_pct": 7.78,
+      "recall_decoy_1pct": 31.66,
+      "recall_decoy_2pct": 39.3,
+      "recall_decoy_5pct": 50.3,
+      "recall_decoy_10pct": 60.25,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5188,
+          "auroc": 0.8472,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 50.075,
+          "mean_allele_recall_decoy_5pct": 51.9169
+        },
+        "HLA-DQ": {
+          "auprc": 0.3381,
+          "auroc": 0.8407,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 34.4828,
+          "mean_allele_recall_decoy_5pct": 37.0156
+        },
+        "HLA-DP": {
+          "auprc": 0.8836,
+          "auroc": 0.9717,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 79.8703
+        }
+      },
+      "family": "Graph-pMHC",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "Graph-pMHC (3-aa Flanks, Alanine-Pad)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.4992,
+      "auroc": 0.8415,
+      "median_allele_auprc": 0.623,
+      "mean_allele_auprc": 0.5625,
+      "interior_auprc": 0.5013,
+      "interior_auroc": 0.8439,
+      "terminal_auprc": 0.6087,
+      "novel_auprc": 0.0717,
+      "novel_auroc": 0.6803,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 89.93,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 29.27,
+      "recall_decoy_2pct": 36.4,
+      "recall_decoy_5pct": 47.18,
+      "recall_decoy_10pct": 57.6,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4916,
+          "auroc": 0.8374,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 46.7058,
+          "mean_allele_recall_decoy_5pct": 55.44
+        },
+        "HLA-DQ": {
+          "auprc": 0.346,
+          "auroc": 0.8417,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 34.9754,
+          "mean_allele_recall_decoy_5pct": 34.7886
+        },
+        "HLA-DP": {
+          "auprc": 0.876,
+          "auroc": 0.9704,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 86.8545,
+          "mean_allele_recall_decoy_5pct": 78.7989
+        }
+      },
+      "family": "Graph-pMHC",
+      "uses_flanks": true,
+      "open_source": false,
+      "max_len": 25
+    },
+    {
+      "name": "CapHLA Class II BA (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.1688,
+      "auroc": 0.6743,
+      "median_allele_auprc": 0.2112,
+      "mean_allele_auprc": 0.2457,
+      "interior_auprc": 0.1667,
+      "interior_auroc": 0.6858,
+      "terminal_auprc": 0.3526,
+      "novel_auprc": 0.0316,
+      "novel_auroc": 0.6511,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 28.03,
+      "fp_top1_terminal_pct": 1.27,
+      "recall_decoy_1pct": 5.13,
+      "recall_decoy_2pct": 8.39,
+      "recall_decoy_5pct": 16.0,
+      "recall_decoy_10pct": 26.7,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.1693,
+          "auroc": 0.6751,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 15.8505,
+          "mean_allele_recall_decoy_5pct": 17.6268
+        },
+        "HLA-DQ": {
+          "auprc": 0.1835,
+          "auroc": 0.6739,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 19.9507,
+          "mean_allele_recall_decoy_5pct": 17.3009
+        },
+        "HLA-DP": {
+          "auprc": 0.1769,
+          "auroc": 0.7104,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 13.615,
+          "mean_allele_recall_decoy_5pct": 11.5957
+        }
+      },
+      "family": "CapHLA",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    },
+    {
+      "name": "CapHLA Class II EL (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6851,
+      "auroc": 0.9113,
+      "median_allele_auprc": 0.8648,
+      "mean_allele_auprc": 0.8173,
+      "interior_auprc": 0.6875,
+      "interior_auroc": 0.9147,
+      "terminal_auprc": 0.7505,
+      "novel_auprc": 0.1238,
+      "novel_auroc": 0.7671,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.83,
+      "fp_top1_terminal_pct": 5.26,
+      "recall_decoy_1pct": 45.43,
+      "recall_decoy_2pct": 53.91,
+      "recall_decoy_5pct": 67.23,
+      "recall_decoy_10pct": 77.86,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6663,
+          "auroc": 0.9057,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 65.4072,
+          "mean_allele_recall_decoy_5pct": 77.6147
+        },
+        "HLA-DQ": {
+          "auprc": 0.8462,
+          "auroc": 0.9707,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.6995,
+          "mean_allele_recall_decoy_5pct": 82.8176
+        },
+        "HLA-DP": {
+          "auprc": 0.9392,
+          "auroc": 0.9874,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.9577,
+          "mean_allele_recall_decoy_5pct": 92.0845
+        }
+      },
+      "family": "CapHLA",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    },
+    {
+      "name": "AEGIS (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.3689,
+      "auroc": 0.781,
+      "median_allele_auprc": 0.6015,
+      "mean_allele_auprc": 0.5829,
+      "interior_auprc": 0.3784,
+      "interior_auroc": 0.7977,
+      "terminal_auprc": 0.4288,
+      "novel_auprc": 0.0467,
+      "novel_auroc": 0.6767,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 76.2,
+      "fp_top1_terminal_pct": 1.44,
+      "recall_decoy_1pct": 16.69,
+      "recall_decoy_2pct": 23.25,
+      "recall_decoy_5pct": 36.81,
+      "recall_decoy_10pct": 49.26,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3565,
+          "auroc": 0.7772,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 35.3158,
+          "mean_allele_recall_decoy_5pct": 55.5469
+        },
+        "HLA-DQ": {
+          "auprc": 0.5032,
+          "auroc": 0.8575,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.2759,
+          "mean_allele_recall_decoy_5pct": 49.5443
+        },
+        "HLA-DP": {
+          "auprc": 0.6469,
+          "auroc": 0.9084,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 66.1972,
+          "mean_allele_recall_decoy_5pct": 70.121
+        }
+      },
+      "family": "AEGIS",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    },
+    {
+      "name": "HLAIIPred (No-Flank)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6071,
+      "auroc": 0.8896,
+      "median_allele_auprc": 0.7593,
+      "mean_allele_auprc": 0.7267,
+      "interior_auprc": 0.6176,
+      "interior_auroc": 0.8971,
+      "terminal_auprc": 0.6274,
+      "novel_auprc": 0.097,
+      "novel_auroc": 0.7483,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 91.76,
+      "fp_top1_terminal_pct": 2.78,
+      "recall_decoy_1pct": 35.8,
+      "recall_decoy_2pct": 44.96,
+      "recall_decoy_5pct": 59.64,
+      "recall_decoy_10pct": 71.02,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5844,
+          "auroc": 0.8832,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 57.7957,
+          "mean_allele_recall_decoy_5pct": 61.9762
+        },
+        "HLA-DQ": {
+          "auprc": 0.7727,
+          "auroc": 0.9508,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 75.6158,
+          "mean_allele_recall_decoy_5pct": 71.5416
+        },
+        "HLA-DP": {
+          "auprc": 0.916,
+          "auroc": 0.98,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.4883,
+          "mean_allele_recall_decoy_5pct": 91.8007
+        }
+      },
+      "family": "HLAIIPred",
+      "uses_flanks": false,
+      "open_source": true,
+      "max_len": 25
+    }
+  ],
+  "ensembles_matched": [
+    {
+      "name": "CapHLA EL x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6899,
+      "auroc": 0.9188,
+      "median_allele_auprc": 0.8144,
+      "mean_allele_auprc": 0.7969,
+      "interior_auprc": 0.6961,
+      "interior_auroc": 0.9229,
+      "terminal_auprc": 0.732,
+      "novel_auprc": 0.1324,
+      "novel_auroc": 0.7739,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.11,
+      "fp_top1_terminal_pct": 2.94,
+      "recall_decoy_1pct": 44.65,
+      "recall_decoy_2pct": 54.29,
+      "recall_decoy_5pct": 67.79,
+      "recall_decoy_10pct": 78.55,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6707,
+          "auroc": 0.9137,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 65.6936,
+          "mean_allele_recall_decoy_5pct": 67.3625
+        },
+        "HLA-DQ": {
+          "auprc": 0.8884,
+          "auroc": 0.9791,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 91.133,
+          "mean_allele_recall_decoy_5pct": 85.2053
+        },
+        "HLA-DP": {
+          "auprc": 0.9321,
+          "auroc": 0.9861,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 95.3052,
+          "mean_allele_recall_decoy_5pct": 95.07
+        }
+      },
+      "n_models": 2,
+      "open_source": true
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6896,
+      "auroc": 0.9167,
+      "median_allele_auprc": 0.8248,
+      "mean_allele_auprc": 0.7897,
+      "interior_auprc": 0.6983,
+      "interior_auroc": 0.9211,
+      "terminal_auprc": 0.7195,
+      "novel_auprc": 0.1507,
+      "novel_auroc": 0.7735,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.25,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 45.08,
+      "recall_decoy_2pct": 53.33,
+      "recall_decoy_5pct": 66.74,
+      "recall_decoy_10pct": 77.27,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.669,
+          "auroc": 0.9113,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 64.5887,
+          "mean_allele_recall_decoy_5pct": 68.5237
+        },
+        "HLA-DQ": {
+          "auprc": 0.9068,
+          "auroc": 0.9808,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 92.3645,
+          "mean_allele_recall_decoy_5pct": 85.7632
+        },
+        "HLA-DP": {
+          "auprc": 0.9314,
+          "auroc": 0.9873,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.0188,
+          "mean_allele_recall_decoy_5pct": 90.032
+        }
+      },
+      "n_models": 3,
+      "open_source": true
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6778,
+      "auroc": 0.9094,
+      "median_allele_auprc": 0.8266,
+      "mean_allele_auprc": 0.7811,
+      "interior_auprc": 0.685,
+      "interior_auroc": 0.9133,
+      "terminal_auprc": 0.7268,
+      "novel_auprc": 0.1494,
+      "novel_auroc": 0.7679,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.03,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 44.04,
+      "recall_decoy_2pct": 51.94,
+      "recall_decoy_5pct": 64.57,
+      "recall_decoy_10pct": 75.58,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6573,
+          "auroc": 0.9036,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 62.2289,
+          "mean_allele_recall_decoy_5pct": 68.784
+        },
+        "HLA-DQ": {
+          "auprc": 0.8971,
+          "auroc": 0.9788,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 92.8571,
+          "mean_allele_recall_decoy_5pct": 86.0739
+        },
+        "HLA-DP": {
+          "auprc": 0.9221,
+          "auroc": 0.9846,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 91.0798,
+          "mean_allele_recall_decoy_5pct": 87.9912
+        }
+      },
+      "n_models": 2,
+      "open_source": true
+    },
+    {
+      "name": "Graph-pMHC (Native) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6725,
+      "auroc": 0.911,
+      "median_allele_auprc": 0.7727,
+      "mean_allele_auprc": 0.7491,
+      "interior_auprc": 0.6598,
+      "interior_auroc": 0.9083,
+      "terminal_auprc": 0.816,
+      "novel_auprc": 0.1196,
+      "novel_auroc": 0.7573,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.68,
+      "fp_top1_terminal_pct": 3.45,
+      "recall_decoy_1pct": 42.08,
+      "recall_decoy_2pct": 52.63,
+      "recall_decoy_5pct": 66.33,
+      "recall_decoy_10pct": 76.62,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6589,
+          "auroc": 0.9059,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 64.6706,
+          "mean_allele_recall_decoy_5pct": 66.8853
+        },
+        "HLA-DQ": {
+          "auprc": 0.7837,
+          "auroc": 0.966,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 81.5271,
+          "mean_allele_recall_decoy_5pct": 77.3655
+        },
+        "HLA-DP": {
+          "auprc": 0.9271,
+          "auroc": 0.9861,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 94.3662,
+          "mean_allele_recall_decoy_5pct": 87.685
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6675,
+      "auroc": 0.9081,
+      "median_allele_auprc": 0.8046,
+      "mean_allele_auprc": 0.7801,
+      "interior_auprc": 0.6639,
+      "interior_auroc": 0.9076,
+      "terminal_auprc": 0.7745,
+      "novel_auprc": 0.1418,
+      "novel_auroc": 0.7631,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.91,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 41.66,
+      "recall_decoy_2pct": 51.84,
+      "recall_decoy_5pct": 64.97,
+      "recall_decoy_10pct": 75.91,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6483,
+          "auroc": 0.9023,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 62.6381,
+          "mean_allele_recall_decoy_5pct": 68.3349
+        },
+        "HLA-DQ": {
+          "auprc": 0.8653,
+          "auroc": 0.9774,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 92.3645,
+          "mean_allele_recall_decoy_5pct": 86.3245
+        },
+        "HLA-DP": {
+          "auprc": 0.9169,
+          "auroc": 0.9849,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.9577,
+          "mean_allele_recall_decoy_5pct": 85.9503
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6609,
+      "auroc": 0.9053,
+      "median_allele_auprc": 0.8112,
+      "mean_allele_auprc": 0.7732,
+      "interior_auprc": 0.6627,
+      "interior_auroc": 0.9058,
+      "terminal_auprc": 0.7469,
+      "novel_auprc": 0.1495,
+      "novel_auroc": 0.7629,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.48,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 41.61,
+      "recall_decoy_2pct": 49.55,
+      "recall_decoy_5pct": 63.13,
+      "recall_decoy_10pct": 74.54,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.64,
+          "auroc": 0.8992,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 60.7557,
+          "mean_allele_recall_decoy_5pct": 68.5654
+        },
+        "HLA-DQ": {
+          "auprc": 0.8823,
+          "auroc": 0.9778,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 91.6256,
+          "mean_allele_recall_decoy_5pct": 84.3903
+        },
+        "HLA-DP": {
+          "auprc": 0.9166,
+          "auroc": 0.984,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 81.1884
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6571,
+      "auroc": 0.9021,
+      "median_allele_auprc": 0.8173,
+      "mean_allele_auprc": 0.7827,
+      "interior_auprc": 0.6663,
+      "interior_auroc": 0.9074,
+      "terminal_auprc": 0.6938,
+      "novel_auprc": 0.1416,
+      "novel_auroc": 0.7625,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.14,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 41.37,
+      "recall_decoy_2pct": 49.91,
+      "recall_decoy_5pct": 62.77,
+      "recall_decoy_10pct": 73.77,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6338,
+          "auroc": 0.8954,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 60.1828,
+          "mean_allele_recall_decoy_5pct": 70.0206
+        },
+        "HLA-DQ": {
+          "auprc": 0.9029,
+          "auroc": 0.9817,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 93.3498,
+          "mean_allele_recall_decoy_5pct": 86.1045
+        },
+        "HLA-DP": {
+          "auprc": 0.9216,
+          "auroc": 0.9882,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 93.4272,
+          "mean_allele_recall_decoy_5pct": 93.0932
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 (Alanine) x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6546,
+      "auroc": 0.9018,
+      "median_allele_auprc": 0.7548,
+      "mean_allele_auprc": 0.732,
+      "interior_auprc": 0.6681,
+      "interior_auroc": 0.9089,
+      "terminal_auprc": 0.6507,
+      "novel_auprc": 0.1456,
+      "novel_auroc": 0.7593,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.14,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 41.48,
+      "recall_decoy_2pct": 49.18,
+      "recall_decoy_5pct": 62.28,
+      "recall_decoy_10pct": 73.36,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.634,
+          "auroc": 0.8958,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 60.0873,
+          "mean_allele_recall_decoy_5pct": 60.5598
+        },
+        "HLA-DQ": {
+          "auprc": 0.8588,
+          "auroc": 0.9698,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 87.1921,
+          "mean_allele_recall_decoy_5pct": 78.9212
+        },
+        "HLA-DP": {
+          "auprc": 0.9179,
+          "auroc": 0.9842,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.1408,
+          "mean_allele_recall_decoy_5pct": 81.2225
+        }
+      },
+      "n_models": 2,
+      "open_source": true
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6511,
+      "auroc": 0.9007,
+      "median_allele_auprc": 0.8336,
+      "mean_allele_auprc": 0.7717,
+      "interior_auprc": 0.6621,
+      "interior_auroc": 0.9061,
+      "terminal_auprc": 0.6787,
+      "novel_auprc": 0.1491,
+      "novel_auroc": 0.762,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.71,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 41.06,
+      "recall_decoy_2pct": 48.99,
+      "recall_decoy_5pct": 60.89,
+      "recall_decoy_10pct": 72.6,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6275,
+          "auroc": 0.894,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 58.1776,
+          "mean_allele_recall_decoy_5pct": 65.1113
+        },
+        "HLA-DQ": {
+          "auprc": 0.9042,
+          "auroc": 0.9808,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 93.5961,
+          "mean_allele_recall_decoy_5pct": 86.4349
+        },
+        "HLA-DP": {
+          "auprc": 0.9222,
+          "auroc": 0.9863,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.0188,
+          "mean_allele_recall_decoy_5pct": 83.9212
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "Graph-pMHC (Native) x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6421,
+      "auroc": 0.9004,
+      "median_allele_auprc": 0.7585,
+      "mean_allele_auprc": 0.7233,
+      "interior_auprc": 0.631,
+      "interior_auroc": 0.8972,
+      "terminal_auprc": 0.7769,
+      "novel_auprc": 0.1133,
+      "novel_auroc": 0.7436,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 95.54,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 39.72,
+      "recall_decoy_2pct": 49.81,
+      "recall_decoy_5pct": 62.96,
+      "recall_decoy_10pct": 73.37,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6276,
+          "auroc": 0.8949,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 61.2195,
+          "mean_allele_recall_decoy_5pct": 67.0412
+        },
+        "HLA-DQ": {
+          "auprc": 0.7467,
+          "auroc": 0.9561,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 77.5862,
+          "mean_allele_recall_decoy_5pct": 75.2794
+        },
+        "HLA-DP": {
+          "auprc": 0.9242,
+          "auroc": 0.9836,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 94.8357,
+          "mean_allele_recall_decoy_5pct": 87.0088
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x MixMHC2pred 2.0.2 (Dash) x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.642,
+      "auroc": 0.8983,
+      "median_allele_auprc": 0.8162,
+      "mean_allele_auprc": 0.7752,
+      "interior_auprc": 0.6451,
+      "interior_auroc": 0.8994,
+      "terminal_auprc": 0.7206,
+      "novel_auprc": 0.1422,
+      "novel_auroc": 0.7572,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.48,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 39.4,
+      "recall_decoy_2pct": 48.14,
+      "recall_decoy_5pct": 61.22,
+      "recall_decoy_10pct": 72.42,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.619,
+          "auroc": 0.8914,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 58.6277,
+          "mean_allele_recall_decoy_5pct": 68.0912
+        },
+        "HLA-DQ": {
+          "auprc": 0.8856,
+          "auroc": 0.9797,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 91.8719,
+          "mean_allele_recall_decoy_5pct": 84.7307
+        },
+        "HLA-DP": {
+          "auprc": 0.9196,
+          "auroc": 0.9865,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.0188,
+          "mean_allele_recall_decoy_5pct": 84.6995
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k x MixMHC2pred 2.0.2 x DeepMHCIIpro 1.0.2 x CapHLA EL",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6414,
+      "auroc": 0.898,
+      "median_allele_auprc": 0.8207,
+      "mean_allele_auprc": 0.7694,
+      "interior_auprc": 0.6474,
+      "interior_auroc": 0.8999,
+      "terminal_auprc": 0.7049,
+      "novel_auprc": 0.1478,
+      "novel_auroc": 0.7582,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.71,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 39.87,
+      "recall_decoy_2pct": 47.74,
+      "recall_decoy_5pct": 60.21,
+      "recall_decoy_10pct": 72.25,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6181,
+          "auroc": 0.8912,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 57.5228,
+          "mean_allele_recall_decoy_5pct": 67.9804
+        },
+        "HLA-DQ": {
+          "auprc": 0.8885,
+          "auroc": 0.9792,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 92.6108,
+          "mean_allele_recall_decoy_5pct": 85.081
+        },
+        "HLA-DP": {
+          "auprc": 0.9179,
+          "auroc": 0.9854,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 91.0798,
+          "mean_allele_recall_decoy_5pct": 82.7267
+        }
+      },
+      "n_models": 4,
+      "open_source": false
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6405,
+      "auroc": 0.8975,
+      "median_allele_auprc": 0.7605,
+      "mean_allele_auprc": 0.7495,
+      "interior_auprc": 0.6418,
+      "interior_auroc": 0.8978,
+      "terminal_auprc": 0.7108,
+      "novel_auprc": 0.139,
+      "novel_auroc": 0.7532,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.45,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 39.43,
+      "recall_decoy_2pct": 47.94,
+      "recall_decoy_5pct": 61.81,
+      "recall_decoy_10pct": 73.5,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6198,
+          "auroc": 0.891,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 59.6644,
+          "mean_allele_recall_decoy_5pct": 67.3862
+        },
+        "HLA-DQ": {
+          "auprc": 0.8404,
+          "auroc": 0.9694,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 83.9901,
+          "mean_allele_recall_decoy_5pct": 80.9682
+        },
+        "HLA-DP": {
+          "auprc": 0.9185,
+          "auroc": 0.9862,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 93.4272,
+          "mean_allele_recall_decoy_5pct": 86.2488
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL x AEGIS",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.638,
+      "auroc": 0.9027,
+      "median_allele_auprc": 0.7947,
+      "mean_allele_auprc": 0.7742,
+      "interior_auprc": 0.6477,
+      "interior_auroc": 0.9083,
+      "terminal_auprc": 0.6891,
+      "novel_auprc": 0.113,
+      "novel_auroc": 0.7654,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 93.71,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 40.47,
+      "recall_decoy_2pct": 48.23,
+      "recall_decoy_5pct": 62.15,
+      "recall_decoy_10pct": 73.53,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6158,
+          "auroc": 0.8963,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 59.569,
+          "mean_allele_recall_decoy_5pct": 69.9766
+        },
+        "HLA-DQ": {
+          "auprc": 0.8884,
+          "auroc": 0.9783,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 92.8571,
+          "mean_allele_recall_decoy_5pct": 86.649
+        },
+        "HLA-DP": {
+          "auprc": 0.9138,
+          "auroc": 0.986,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.4883,
+          "mean_allele_recall_decoy_5pct": 88.8326
+        }
+      },
+      "n_models": 3,
+      "open_source": true
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6294,
+      "auroc": 0.8905,
+      "median_allele_auprc": 0.7797,
+      "mean_allele_auprc": 0.761,
+      "interior_auprc": 0.6452,
+      "interior_auroc": 0.8996,
+      "terminal_auprc": 0.607,
+      "novel_auprc": 0.1357,
+      "novel_auroc": 0.7534,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.45,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 38.97,
+      "recall_decoy_2pct": 46.69,
+      "recall_decoy_5pct": 60.09,
+      "recall_decoy_10pct": 71.32,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6041,
+          "auroc": 0.8829,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 57.3455,
+          "mean_allele_recall_decoy_5pct": 65.2074
+        },
+        "HLA-DQ": {
+          "auprc": 0.8926,
+          "auroc": 0.9781,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 91.8719,
+          "mean_allele_recall_decoy_5pct": 83.7114
+        },
+        "HLA-DP": {
+          "auprc": 0.9237,
+          "auroc": 0.9877,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 93.8967,
+          "mean_allele_recall_decoy_5pct": 86.4909
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 (Alanine) x Graph-pMHC (Native)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6184,
+      "auroc": 0.8842,
+      "median_allele_auprc": 0.7284,
+      "mean_allele_auprc": 0.6989,
+      "interior_auprc": 0.6081,
+      "interior_auroc": 0.8802,
+      "terminal_auprc": 0.7667,
+      "novel_auprc": 0.1261,
+      "novel_auroc": 0.7307,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.14,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 38.64,
+      "recall_decoy_2pct": 46.99,
+      "recall_decoy_5pct": 59.56,
+      "recall_decoy_10pct": 69.84,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6017,
+          "auroc": 0.8775,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 57.4956,
+          "mean_allele_recall_decoy_5pct": 59.3317
+        },
+        "HLA-DQ": {
+          "auprc": 0.7776,
+          "auroc": 0.9548,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 79.803,
+          "mean_allele_recall_decoy_5pct": 73.7068
+        },
+        "HLA-DP": {
+          "auprc": 0.903,
+          "auroc": 0.9796,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.0188,
+          "mean_allele_recall_decoy_5pct": 83.2843
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x DeepMHCIIpro 1.0.2 (Alanine) x Graph-pMHC (Native)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6147,
+      "auroc": 0.8828,
+      "median_allele_auprc": 0.7212,
+      "mean_allele_auprc": 0.7096,
+      "interior_auprc": 0.6048,
+      "interior_auroc": 0.8789,
+      "terminal_auprc": 0.7551,
+      "novel_auprc": 0.1323,
+      "novel_auroc": 0.7321,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.03,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 38.23,
+      "recall_decoy_2pct": 46.25,
+      "recall_decoy_5pct": 58.65,
+      "recall_decoy_10pct": 69.33,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5958,
+          "auroc": 0.8757,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 56.4862,
+          "mean_allele_recall_decoy_5pct": 66.043
+        },
+        "HLA-DQ": {
+          "auprc": 0.8058,
+          "auroc": 0.9615,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 80.5419,
+          "mean_allele_recall_decoy_5pct": 75.7218
+        },
+        "HLA-DP": {
+          "auprc": 0.9013,
+          "auroc": 0.9806,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 91.5493,
+          "mean_allele_recall_decoy_5pct": 83.0422
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x DeepMHCIIpro 1.0.2 (Alanine) x Graph-pMHC (Native)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6134,
+      "auroc": 0.8861,
+      "median_allele_auprc": 0.7724,
+      "mean_allele_auprc": 0.7281,
+      "interior_auprc": 0.6122,
+      "interior_auroc": 0.8843,
+      "terminal_auprc": 0.7142,
+      "novel_auprc": 0.1318,
+      "novel_auroc": 0.7401,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.34,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.89,
+      "recall_decoy_2pct": 44.96,
+      "recall_decoy_5pct": 57.92,
+      "recall_decoy_10pct": 69.76,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5916,
+          "auroc": 0.8787,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 55.2312,
+          "mean_allele_recall_decoy_5pct": 62.9681
+        },
+        "HLA-DQ": {
+          "auprc": 0.8489,
+          "auroc": 0.9721,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 88.67,
+          "mean_allele_recall_decoy_5pct": 81.7986
+        },
+        "HLA-DP": {
+          "auprc": 0.9121,
+          "auroc": 0.9836,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.0188,
+          "mean_allele_recall_decoy_5pct": 83.6074
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "CapHLA EL x AEGIS",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6042,
+      "auroc": 0.8986,
+      "median_allele_auprc": 0.751,
+      "mean_allele_auprc": 0.7377,
+      "interior_auprc": 0.6104,
+      "interior_auroc": 0.9044,
+      "terminal_auprc": 0.6907,
+      "novel_auprc": 0.0882,
+      "novel_auroc": 0.7603,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 91.19,
+      "fp_top1_terminal_pct": 1.3,
+      "recall_decoy_1pct": 33.46,
+      "recall_decoy_2pct": 44.86,
+      "recall_decoy_5pct": 60.82,
+      "recall_decoy_10pct": 73.3,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5848,
+          "auroc": 0.8929,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 58.6823,
+          "mean_allele_recall_decoy_5pct": 67.0084
+        },
+        "HLA-DQ": {
+          "auprc": 0.7966,
+          "auroc": 0.9623,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 81.7734,
+          "mean_allele_recall_decoy_5pct": 77.935
+        },
+        "HLA-DP": {
+          "auprc": 0.8886,
+          "auroc": 0.9833,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 94.3662,
+          "mean_allele_recall_decoy_5pct": 92.9705
+        }
+      },
+      "n_models": 2,
+      "open_source": true
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x DeepMHCIIpro 1.0.2 (Alanine)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5984,
+      "auroc": 0.8733,
+      "median_allele_auprc": 0.7318,
+      "mean_allele_auprc": 0.6968,
+      "interior_auprc": 0.6019,
+      "interior_auroc": 0.8735,
+      "terminal_auprc": 0.6722,
+      "novel_auprc": 0.141,
+      "novel_auroc": 0.7344,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.48,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.07,
+      "recall_decoy_2pct": 43.77,
+      "recall_decoy_5pct": 55.43,
+      "recall_decoy_10pct": 66.98,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5767,
+          "auroc": 0.8656,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 53.2397,
+          "mean_allele_recall_decoy_5pct": 64.1362
+        },
+        "HLA-DQ": {
+          "auprc": 0.8087,
+          "auroc": 0.96,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 77.8325,
+          "mean_allele_recall_decoy_5pct": 71.5322
+        },
+        "HLA-DP": {
+          "auprc": 0.8913,
+          "auroc": 0.9769,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.2629,
+          "mean_allele_recall_decoy_5pct": 77.2846
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x MixMHC2pred 2.0.2 (Dash) x Graph-pMHC (Native)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5951,
+      "auroc": 0.8751,
+      "median_allele_auprc": 0.7428,
+      "mean_allele_auprc": 0.7158,
+      "interior_auprc": 0.5863,
+      "interior_auroc": 0.8713,
+      "terminal_auprc": 0.7279,
+      "novel_auprc": 0.1252,
+      "novel_auroc": 0.7273,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.45,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 36.29,
+      "recall_decoy_2pct": 44.33,
+      "recall_decoy_5pct": 57.14,
+      "recall_decoy_10pct": 67.45,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5737,
+          "auroc": 0.8669,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 54.6037,
+          "mean_allele_recall_decoy_5pct": 66.1
+        },
+        "HLA-DQ": {
+          "auprc": 0.8195,
+          "auroc": 0.967,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 84.9754,
+          "mean_allele_recall_decoy_5pct": 80.4758
+        },
+        "HLA-DP": {
+          "auprc": 0.9067,
+          "auroc": 0.9828,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 91.5493,
+          "mean_allele_recall_decoy_5pct": 82.7701
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x Graph-pMHC (Native)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5946,
+      "auroc": 0.8774,
+      "median_allele_auprc": 0.7286,
+      "mean_allele_auprc": 0.7103,
+      "interior_auprc": 0.5857,
+      "interior_auroc": 0.8737,
+      "terminal_auprc": 0.7317,
+      "novel_auprc": 0.1178,
+      "novel_auroc": 0.7285,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.22,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 35.99,
+      "recall_decoy_2pct": 44.13,
+      "recall_decoy_5pct": 57.26,
+      "recall_decoy_10pct": 68.03,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5744,
+          "auroc": 0.8695,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 54.7674,
+          "mean_allele_recall_decoy_5pct": 63.0897
+        },
+        "HLA-DQ": {
+          "auprc": 0.8015,
+          "auroc": 0.9666,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 83.9901,
+          "mean_allele_recall_decoy_5pct": 78.6387
+        },
+        "HLA-DP": {
+          "auprc": 0.9073,
+          "auroc": 0.982,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.0188,
+          "mean_allele_recall_decoy_5pct": 83.4034
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x DeepMHCIIpro 1.0.2 (Alanine)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5928,
+      "auroc": 0.869,
+      "median_allele_auprc": 0.7727,
+      "mean_allele_auprc": 0.7065,
+      "interior_auprc": 0.6096,
+      "interior_auroc": 0.8791,
+      "terminal_auprc": 0.5668,
+      "novel_auprc": 0.1408,
+      "novel_auroc": 0.7392,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.14,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 37.31,
+      "recall_decoy_2pct": 43.94,
+      "recall_decoy_5pct": 54.25,
+      "recall_decoy_10pct": 65.28,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5673,
+          "auroc": 0.8602,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 51.3027,
+          "mean_allele_recall_decoy_5pct": 60.5019
+        },
+        "HLA-DQ": {
+          "auprc": 0.8608,
+          "auroc": 0.9717,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 89.1626,
+          "mean_allele_recall_decoy_5pct": 80.2603
+        },
+        "HLA-DP": {
+          "auprc": 0.9015,
+          "auroc": 0.9813,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 89.2019,
+          "mean_allele_recall_decoy_5pct": 77.8761
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x MixMHC2pred 2.0.2 (Dash) x DeepMHCIIpro 1.0.2 (Alanine)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5922,
+      "auroc": 0.8708,
+      "median_allele_auprc": 0.7627,
+      "mean_allele_auprc": 0.7062,
+      "interior_auprc": 0.601,
+      "interior_auroc": 0.8735,
+      "terminal_auprc": 0.6315,
+      "novel_auprc": 0.1396,
+      "novel_auroc": 0.7368,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 97.03,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 36.55,
+      "recall_decoy_2pct": 43.4,
+      "recall_decoy_5pct": 54.67,
+      "recall_decoy_10pct": 65.97,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5677,
+          "auroc": 0.8621,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 51.9302,
+          "mean_allele_recall_decoy_5pct": 61.662
+        },
+        "HLA-DQ": {
+          "auprc": 0.8447,
+          "auroc": 0.9704,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.2069,
+          "mean_allele_recall_decoy_5pct": 78.6233
+        },
+        "HLA-DP": {
+          "auprc": 0.9014,
+          "auroc": 0.9811,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 88.7324,
+          "mean_allele_recall_decoy_5pct": 78.6281
+        }
+      },
+      "n_models": 3,
+      "open_source": false
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x Graph-pMHC (Native)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5837,
+      "auroc": 0.8662,
+      "median_allele_auprc": 0.6863,
+      "mean_allele_auprc": 0.6753,
+      "interior_auprc": 0.5659,
+      "interior_auroc": 0.8605,
+      "terminal_auprc": 0.7552,
+      "novel_auprc": 0.1152,
+      "novel_auroc": 0.7103,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 96.22,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 35.94,
+      "recall_decoy_2pct": 44.79,
+      "recall_decoy_5pct": 56.19,
+      "recall_decoy_10pct": 65.94,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5681,
+          "auroc": 0.8588,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 54.2627,
+          "mean_allele_recall_decoy_5pct": 60.9241
+        },
+        "HLA-DQ": {
+          "auprc": 0.7122,
+          "auroc": 0.9408,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 73.6453,
+          "mean_allele_recall_decoy_5pct": 70.5296
+        },
+        "HLA-DP": {
+          "auprc": 0.8885,
+          "auroc": 0.9782,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 89.2019,
+          "mean_allele_recall_decoy_5pct": 81.5099
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "AEGIS x HLAIIPred",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5686,
+      "auroc": 0.8837,
+      "median_allele_auprc": 0.75,
+      "mean_allele_auprc": 0.7229,
+      "interior_auprc": 0.5813,
+      "interior_auroc": 0.8937,
+      "terminal_auprc": 0.602,
+      "novel_auprc": 0.0816,
+      "novel_auroc": 0.7486,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 88.33,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 30.88,
+      "recall_decoy_2pct": 41.02,
+      "recall_decoy_5pct": 56.88,
+      "recall_decoy_10pct": 70.09,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5467,
+          "auroc": 0.8769,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 54.5492,
+          "mean_allele_recall_decoy_5pct": 61.88
+        },
+        "HLA-DQ": {
+          "auprc": 0.7945,
+          "auroc": 0.9585,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 79.3103,
+          "mean_allele_recall_decoy_5pct": 75.9223
+        },
+        "HLA-DP": {
+          "auprc": 0.8877,
+          "auroc": 0.9826,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 94.3662,
+          "mean_allele_recall_decoy_5pct": 93.3693
+        }
+      },
+      "n_models": 2,
+      "open_source": true
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x MixMHC2pred 2.0.2 (Dash)",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5668,
+      "auroc": 0.8536,
+      "median_allele_auprc": 0.7482,
+      "mean_allele_auprc": 0.6963,
+      "interior_auprc": 0.5724,
+      "interior_auroc": 0.8551,
+      "terminal_auprc": 0.6223,
+      "novel_auprc": 0.1268,
+      "novel_auroc": 0.7233,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 95.88,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 34.47,
+      "recall_decoy_2pct": 41.37,
+      "recall_decoy_5pct": 53.42,
+      "recall_decoy_10pct": 63.87,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5415,
+          "auroc": 0.8436,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 50.6479,
+          "mean_allele_recall_decoy_5pct": 63.7081
+        },
+        "HLA-DQ": {
+          "auprc": 0.8253,
+          "auroc": 0.9672,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 84.2365,
+          "mean_allele_recall_decoy_5pct": 78.5619
+        },
+        "HLA-DP": {
+          "auprc": 0.89,
+          "auroc": 0.9804,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.1408,
+          "mean_allele_recall_decoy_5pct": 80.6272
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "DeepMHCIIpro 1.0.2 (Alanine) x AEGIS",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5625,
+      "auroc": 0.8699,
+      "median_allele_auprc": 0.719,
+      "mean_allele_auprc": 0.7056,
+      "interior_auprc": 0.5776,
+      "interior_auroc": 0.881,
+      "terminal_auprc": 0.5748,
+      "novel_auprc": 0.0909,
+      "novel_auroc": 0.7426,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 90.96,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 34.73,
+      "recall_decoy_2pct": 42.21,
+      "recall_decoy_5pct": 54.84,
+      "recall_decoy_10pct": 66.01,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.54,
+          "auroc": 0.8617,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 52.2303,
+          "mean_allele_recall_decoy_5pct": 63.13
+        },
+        "HLA-DQ": {
+          "auprc": 0.8198,
+          "auroc": 0.965,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 83.7438,
+          "mean_allele_recall_decoy_5pct": 76.5761
+        },
+        "HLA-DP": {
+          "auprc": 0.8677,
+          "auroc": 0.9801,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 89.6714,
+          "mean_allele_recall_decoy_5pct": 84.951
+        }
+      },
+      "n_models": 2,
+      "open_source": true
+    },
+    {
+      "name": "Graph-pMHC (Native) x AEGIS",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5438,
+      "auroc": 0.8683,
+      "median_allele_auprc": 0.6805,
+      "mean_allele_auprc": 0.6507,
+      "interior_auprc": 0.5308,
+      "interior_auroc": 0.864,
+      "terminal_auprc": 0.7272,
+      "novel_auprc": 0.0737,
+      "novel_auroc": 0.7221,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 87.41,
+      "fp_top1_terminal_pct": 0.91,
+      "recall_decoy_1pct": 30.58,
+      "recall_decoy_2pct": 39.85,
+      "recall_decoy_5pct": 54.35,
+      "recall_decoy_10pct": 65.33,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5314,
+          "auroc": 0.8629,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 53.0623,
+          "mean_allele_recall_decoy_5pct": 64.1276
+        },
+        "HLA-DQ": {
+          "auprc": 0.5936,
+          "auroc": 0.9092,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 58.6207,
+          "mean_allele_recall_decoy_5pct": 61.3658
+        },
+        "HLA-DP": {
+          "auprc": 0.8664,
+          "auroc": 0.9782,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.6103,
+          "mean_allele_recall_decoy_5pct": 81.9104
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (Dash) x AEGIS",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5281,
+      "auroc": 0.8531,
+      "median_allele_auprc": 0.684,
+      "mean_allele_auprc": 0.6864,
+      "interior_auprc": 0.5308,
+      "interior_auroc": 0.8547,
+      "terminal_auprc": 0.6279,
+      "novel_auprc": 0.0841,
+      "novel_auroc": 0.7258,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 87.99,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 30.47,
+      "recall_decoy_2pct": 38.47,
+      "recall_decoy_5pct": 52.11,
+      "recall_decoy_10pct": 63.46,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5069,
+          "auroc": 0.8445,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 49.5703,
+          "mean_allele_recall_decoy_5pct": 59.3768
+        },
+        "HLA-DQ": {
+          "auprc": 0.7475,
+          "auroc": 0.9461,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 77.3399,
+          "mean_allele_recall_decoy_5pct": 71.404
+        },
+        "HLA-DP": {
+          "auprc": 0.8431,
+          "auroc": 0.9777,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 91.5493,
+          "mean_allele_recall_decoy_5pct": 88.4374
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    },
+    {
+      "name": "NetMHCIIpan 4.3k (Alanine) x AEGIS",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.5226,
+      "auroc": 0.8454,
+      "median_allele_auprc": 0.7528,
+      "mean_allele_auprc": 0.6966,
+      "interior_auprc": 0.5388,
+      "interior_auroc": 0.8605,
+      "terminal_auprc": 0.5092,
+      "novel_auprc": 0.0826,
+      "novel_auroc": 0.7311,
+      "novel_n_pos": 1287,
+      "precision_top1pct": 89.36,
+      "fp_top1_terminal_pct": 0.0,
+      "recall_decoy_1pct": 31.03,
+      "recall_decoy_2pct": 38.18,
+      "recall_decoy_5pct": 51.43,
+      "recall_decoy_10pct": 62.15,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.4971,
+          "auroc": 0.835,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 48.5063,
+          "mean_allele_recall_decoy_5pct": 61.6716
+        },
+        "HLA-DQ": {
+          "auprc": 0.8042,
+          "auroc": 0.9655,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 83.9901,
+          "mean_allele_recall_decoy_5pct": 77.8457
+        },
+        "HLA-DP": {
+          "auprc": 0.86,
+          "auroc": 0.9799,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 90.1408,
+          "mean_allele_recall_decoy_5pct": 85.3972
+        }
+      },
+      "n_models": 2,
+      "open_source": false
+    }
+  ],
+  "merops_ablation": [
+    {
+      "name": "CapHLA EL alone",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6825,
+      "auroc": 0.9123,
+      "median_allele_auprc": 0.7774,
+      "mean_allele_auprc": 0.746,
+      "interior_auprc": 0.6848,
+      "interior_auroc": 0.9157,
+      "terminal_auprc": 0.7504,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 95.88,
+      "fp_top1_terminal_pct": 5.56,
+      "recall_decoy_1pct": 45.43,
+      "recall_decoy_2pct": 53.91,
+      "recall_decoy_5pct": 67.23,
+      "recall_decoy_10pct": 77.86,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6662,
+          "auroc": 0.9072,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 65.4072,
+          "mean_allele_recall_decoy_5pct": 77.6147
+        },
+        "HLA-DQ": {
+          "auprc": 0.8301,
+          "auroc": 0.9701,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.6995,
+          "mean_allele_recall_decoy_5pct": 82.8176
+        },
+        "HLA-DP": {
+          "auprc": 0.915,
+          "auroc": 0.9849,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.9577,
+          "mean_allele_recall_decoy_5pct": 92.0845
+        }
+      }
+    },
+    {
+      "name": "CapHLA EL x MEROPS CTSL^0.15",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6843,
+      "auroc": 0.9134,
+      "median_allele_auprc": 0.8023,
+      "mean_allele_auprc": 0.7544,
+      "interior_auprc": 0.6849,
+      "interior_auroc": 0.9158,
+      "terminal_auprc": 0.7594,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 95.88,
+      "fp_top1_terminal_pct": 5.56,
+      "recall_decoy_1pct": 45.36,
+      "recall_decoy_2pct": 54.19,
+      "recall_decoy_5pct": 67.36,
+      "recall_decoy_10pct": 77.91,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6684,
+          "auroc": 0.9085,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 65.5436,
+          "mean_allele_recall_decoy_5pct": 77.4122
+        },
+        "HLA-DQ": {
+          "auprc": 0.8267,
+          "auroc": 0.9692,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.6995,
+          "mean_allele_recall_decoy_5pct": 82.8176
+        },
+        "HLA-DP": {
+          "auprc": 0.9145,
+          "auroc": 0.9844,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.9577,
+          "mean_allele_recall_decoy_5pct": 92.0845
+        }
+      }
+    },
+    {
+      "name": "CapHLA EL x MEROPS LGMN^0.15",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6834,
+      "auroc": 0.9131,
+      "median_allele_auprc": 0.7767,
+      "mean_allele_auprc": 0.7515,
+      "interior_auprc": 0.6838,
+      "interior_auroc": 0.9153,
+      "terminal_auprc": 0.7605,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 96.11,
+      "fp_top1_terminal_pct": 5.88,
+      "recall_decoy_1pct": 45.14,
+      "recall_decoy_2pct": 54.0,
+      "recall_decoy_5pct": 67.4,
+      "recall_decoy_10pct": 77.92,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.6674,
+          "auroc": 0.9081,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 65.5845,
+          "mean_allele_recall_decoy_5pct": 72.4358
+        },
+        "HLA-DQ": {
+          "auprc": 0.8283,
+          "auroc": 0.9695,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 86.6995,
+          "mean_allele_recall_decoy_5pct": 82.8176
+        },
+        "HLA-DP": {
+          "auprc": 0.9147,
+          "auroc": 0.9844,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.9577,
+          "mean_allele_recall_decoy_5pct": 92.0845
+        }
+      }
+    },
+    {
+      "name": "AEGIS alone",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.3796,
+      "auroc": 0.8005,
+      "median_allele_auprc": 0.5385,
+      "mean_allele_auprc": 0.5265,
+      "interior_auprc": 0.3882,
+      "interior_auroc": 0.8155,
+      "terminal_auprc": 0.462,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 77.0,
+      "fp_top1_terminal_pct": 1.0,
+      "recall_decoy_1pct": 16.69,
+      "recall_decoy_2pct": 23.25,
+      "recall_decoy_5pct": 36.81,
+      "recall_decoy_10pct": 49.26,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3663,
+          "auroc": 0.7938,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 35.3158,
+          "mean_allele_recall_decoy_5pct": 55.5469
+        },
+        "HLA-DQ": {
+          "auprc": 0.4871,
+          "auroc": 0.8561,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.2759,
+          "mean_allele_recall_decoy_5pct": 49.5443
+        },
+        "HLA-DP": {
+          "auprc": 0.6414,
+          "auroc": 0.9245,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 66.1972,
+          "mean_allele_recall_decoy_5pct": 70.121
+        }
+      }
+    },
+    {
+      "name": "AEGIS x MEROPS CTSL^0.15",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.3826,
+      "auroc": 0.804,
+      "median_allele_auprc": 0.5313,
+      "mean_allele_auprc": 0.5321,
+      "interior_auprc": 0.3895,
+      "interior_auroc": 0.8155,
+      "terminal_auprc": 0.4842,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 75.97,
+      "fp_top1_terminal_pct": 2.38,
+      "recall_decoy_1pct": 16.72,
+      "recall_decoy_2pct": 23.43,
+      "recall_decoy_5pct": 36.91,
+      "recall_decoy_10pct": 49.69,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3696,
+          "auroc": 0.7977,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 35.4385,
+          "mean_allele_recall_decoy_5pct": 55.4598
+        },
+        "HLA-DQ": {
+          "auprc": 0.4857,
+          "auroc": 0.8562,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.2759,
+          "mean_allele_recall_decoy_5pct": 49.6801
+        },
+        "HLA-DP": {
+          "auprc": 0.6386,
+          "auroc": 0.924,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 65.7277,
+          "mean_allele_recall_decoy_5pct": 69.4407
+        }
+      }
+    },
+    {
+      "name": "AEGIS x MEROPS LGMN^0.15",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.3804,
+      "auroc": 0.8035,
+      "median_allele_auprc": 0.5374,
+      "mean_allele_auprc": 0.5339,
+      "interior_auprc": 0.387,
+      "interior_auroc": 0.8147,
+      "terminal_auprc": 0.4875,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 76.2,
+      "fp_top1_terminal_pct": 2.4,
+      "recall_decoy_1pct": 16.47,
+      "recall_decoy_2pct": 22.99,
+      "recall_decoy_5pct": 36.81,
+      "recall_decoy_10pct": 49.36,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.3671,
+          "auroc": 0.7973,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 35.3567,
+          "mean_allele_recall_decoy_5pct": 55.4897
+        },
+        "HLA-DQ": {
+          "auprc": 0.4877,
+          "auroc": 0.8542,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 48.0296,
+          "mean_allele_recall_decoy_5pct": 49.1755
+        },
+        "HLA-DP": {
+          "auprc": 0.6369,
+          "auroc": 0.9236,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 65.2582,
+          "mean_allele_recall_decoy_5pct": 55.8353
+        }
+      }
+    },
+    {
+      "name": "HLAIIPred alone",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6025,
+      "auroc": 0.8892,
+      "median_allele_auprc": 0.6687,
+      "mean_allele_auprc": 0.6691,
+      "interior_auprc": 0.6125,
+      "interior_auroc": 0.8966,
+      "terminal_auprc": 0.6309,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 91.19,
+      "fp_top1_terminal_pct": 2.6,
+      "recall_decoy_1pct": 35.8,
+      "recall_decoy_2pct": 44.96,
+      "recall_decoy_5pct": 59.64,
+      "recall_decoy_10pct": 71.02,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5841,
+          "auroc": 0.8833,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 57.7957,
+          "mean_allele_recall_decoy_5pct": 61.9762
+        },
+        "HLA-DQ": {
+          "auprc": 0.7546,
+          "auroc": 0.9509,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 75.6158,
+          "mean_allele_recall_decoy_5pct": 71.5416
+        },
+        "HLA-DP": {
+          "auprc": 0.8919,
+          "auroc": 0.9776,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.4883,
+          "mean_allele_recall_decoy_5pct": 91.8007
+        }
+      }
+    },
+    {
+      "name": "HLAIIPred x MEROPS CTSL^0.15",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6057,
+      "auroc": 0.8914,
+      "median_allele_auprc": 0.6786,
+      "mean_allele_auprc": 0.6756,
+      "interior_auprc": 0.6137,
+      "interior_auroc": 0.897,
+      "terminal_auprc": 0.6477,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 91.08,
+      "fp_top1_terminal_pct": 3.85,
+      "recall_decoy_1pct": 35.99,
+      "recall_decoy_2pct": 45.17,
+      "recall_decoy_5pct": 60.0,
+      "recall_decoy_10pct": 71.51,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.5877,
+          "auroc": 0.8858,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 58.2185,
+          "mean_allele_recall_decoy_5pct": 63.1074
+        },
+        "HLA-DQ": {
+          "auprc": 0.7521,
+          "auroc": 0.9498,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 75.1232,
+          "mean_allele_recall_decoy_5pct": 71.2385
+        },
+        "HLA-DP": {
+          "auprc": 0.8913,
+          "auroc": 0.9772,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.4883,
+          "mean_allele_recall_decoy_5pct": 91.8007
+        }
+      }
+    },
+    {
+      "name": "HLAIIPred x MEROPS LGMN^0.15",
+      "n_rows": 87450,
+      "n_pos": 7950,
+      "n_alleles": 39,
+      "auprc": 0.6043,
+      "auroc": 0.8903,
+      "median_allele_auprc": 0.6673,
+      "mean_allele_auprc": 0.6697,
+      "interior_auprc": 0.6122,
+      "interior_auroc": 0.8957,
+      "terminal_auprc": 0.6472,
+      "novel_auprc": null,
+      "novel_auroc": null,
+      "novel_n_pos": 0,
+      "precision_top1pct": 91.3,
+      "fp_top1_terminal_pct": 3.95,
+      "recall_decoy_1pct": 35.9,
+      "recall_decoy_2pct": 44.92,
+      "recall_decoy_5pct": 59.72,
+      "recall_decoy_10pct": 71.18,
+      "by_locus": {
+        "HLA-DR": {
+          "auprc": 0.586,
+          "auroc": 0.8846,
+          "n_pos": 7331,
+          "n_alleles": 19,
+          "recall_decoy_5pct": 57.8502,
+          "mean_allele_recall_decoy_5pct": 62.4324
+        },
+        "HLA-DQ": {
+          "auprc": 0.7565,
+          "auroc": 0.9504,
+          "n_pos": 406,
+          "n_alleles": 13,
+          "recall_decoy_5pct": 76.3547,
+          "mean_allele_recall_decoy_5pct": 72.1282
+        },
+        "HLA-DP": {
+          "auprc": 0.8926,
+          "auroc": 0.9773,
+          "n_pos": 213,
+          "n_alleles": 7,
+          "recall_decoy_5pct": 92.4883,
+          "mean_allele_recall_decoy_5pct": 91.8007
+        }
+      }
+    }
+  ],
+  "prefilter_unions": [
+    {
+      "name": "CapHLA EL (top 3%) OR MixMHC2pred 2.0.2 (top 3%)",
+      "decoy_pass_pct": 4.82,
+      "positive_recall_pct": 64.4
+    },
+    {
+      "name": "CapHLA EL (top 3%) OR DeepMHCIIpro 1.0.2 (top 3%)",
+      "decoy_pass_pct": 4.47,
+      "positive_recall_pct": 63.09
+    },
+    {
+      "name": "MixMHC2pred 2.0.2 (top 3%) OR DeepMHCIIpro 1.0.2 (top 3%)",
+      "decoy_pass_pct": 4.42,
+      "positive_recall_pct": 54.59
+    },
+    {
+      "name": "CapHLA EL (top 3%) OR AEGIS (top 3%)",
+      "decoy_pass_pct": 4.82,
+      "positive_recall_pct": 61.9
+    }
+  ]
+}

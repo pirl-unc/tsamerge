@@ -1,18 +1,19 @@
 # Full-Proteome MHC Epitope Prioritization Across Six Cancer Cell Lines and Three Mass Spectrometry Workflows
 
-*Living Technical Report | Synchronized with tsamerge 0.7.18  |  Updated 2026-12-30  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
+*Living Technical Report | Synchronized with tsamerge 0.7.19  |  Updated 2026-12-31  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
 
 
 ## Summary
 
 Choosing which candidate peptides to put in a cancer vaccine or T-cell therapy means separating a few hundred true MHC-presented ligands from millions of background proteome sequences. Modern neural presentation predictors trained on mass spectrometry immunopeptidomics outperform classic binding-affinity models, yet plugging them directly into older ranking formulas often fails in quiet, unexpected ways.
 
-To understand what actually drives ranking accuracy, we evaluated eleven Class I peptide-MHC configurations (including MHCflurry 2.5.45, NetMHCpan 4.2c and 4.2f, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) and thirteen antigen processing tools across 11,107,011 Ensembl Release 115 candidate evaluations spanning six cancer cell lines, three Data-Independent Acquisition (DIA) mass spectrometry workflows, 118 cancer-testis antigen (CTA) ligands, 40 targeted Parallel Reaction Monitoring (PRM) copy-number measurements, and 1,362 expressed somatic mutations. To audit DTU minor-version flanking behavior on Class II as well, we paired this with a post-2024 human mono-allelic Class II cohort across 42 HLA-DR, HLA-DQ, and HLA-DP alleles (94,952 evaluations) comparing NetMHCIIpan 4.3h and 4.3k (broader Class II multi-tool benchmarks are planned next).
+To understand what actually drives ranking accuracy, we evaluated eleven Class I peptide-MHC configurations (including MHCflurry 2.5.45, NetMHCpan 4.2c and 4.2f, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) and thirteen antigen processing tools across 11,107,011 Ensembl Release 115 candidate evaluations spanning six cancer cell lines, three Data-Independent Acquisition (DIA) mass spectrometry workflows, 118 cancer-testis antigen (CTA) ligands, 40 targeted Parallel Reaction Monitoring (PRM) copy-number measurements, and 1,362 expressed somatic mutations. To benchmark MHC Class II alongside Class I on post-2024 data, we paired this with a seven-tool Class II head-to-head across 42 human mono-allelic HLA-DR, HLA-DQ, and HLA-DP alleles (94,952 evaluations), comparing CapHLA Class II, HLAIIPred, DeepMHCIIpro 1.0.2, NetMHCIIpan 4.3h and 4.3k, MixMHC2pred 2.0.2, Graph-pMHC, AEGIS, and MEROPS endolysosomal proteases.
 
 - **Unreported functional HLA loss is common and strongly distorts benchmarks:** Four of 33 germline cell-line alleles sit at the ~1%–3% false-positive floor (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while eleven lower-abundance alleles remain clearly active on the cell surface. Masking only the four lost alleles lifts COLO829 accuracy from 0.221 to 0.285 AUPRC and P@500 from 56.2% to 72.2%.
-- **Probability saturation breaks legacy formulas far more than model choice:** Raw 0–1 neural presentation probabilities cluster near 1.0, allowing abundant weak binders to swamp true top-0.01% ligands (0.051 held-out AUPRC). Rescaling the exact same MHCflurry 2.5.45 outputs via inverse percentile rank, 1/(%Rank + 0.01), accounting for lower HLA-C surface expression (0.50x), and coupling with concave log2(1 + Peptide TPM) quadruples standalone accuracy to 0.197 (with predicted translation efficiency adding a modest lift).
-- **Architectural diversity drives ensemble gains, and open-source models rival proprietary leaders:** Combining distinct architectures and input contexts (flanked convolutional MHCflurry 2.5.45, flank-blind Transformer MHCPrime, and calibrated BigMHC EL, plus Pepsickle cleavage) suppresses single-model false positives, lifting held-out accuracy from 0.197 to 0.281 proteome AUPRC (73.5% P@500) and 0.661 on somatic mutations (7/9/9 top-5/10/20 recall), beating non-commercial HLApollo on somatic neoantigens (0.650) and approaching its proteome ceiling (0.297; adding Alanine-flanked NetMHCpan 4.2f reaches 0.288 and leads P@500 at 75.9% and CTAs at 0.336).
+- **Probability saturation breaks legacy formulas far more than model choice:** Raw 0–1 neural presentation probabilities cluster near 1.0, allowing abundant weak binders to swamp true top-0.01% ligands (0.051 held-out AUPRC). Rescaling the exact same MHCflurry 2.5.45 outputs via inverse percentile rank, 1/(%Rank + 0.01), accounting for lower HLA-C surface expression (0.50x), and coupling with concave log2(1 + Peptide TPM) quadruples standalone accuracy to 0.197.
+- **Architectural diversity drives Class I ensemble gains, and open-source models rival proprietary leaders:** Combining distinct architectures (flanked convolutional MHCflurry 2.5.45, flank-blind Transformer MHCPrime, and calibrated BigMHC EL, plus Pepsickle cleavage) lifts held-out accuracy from 0.197 to 0.281 proteome AUPRC (73.5% P@500) and 0.661 on somatic mutations (7/9/9 top-5/10/20 recall), beating non-commercial HLApollo on somatic neoantigens (0.650) and approaching its proteome ceiling (0.297; adding Alanine-flanked NetMHCpan 4.2f reaches 0.288 and leads P@500 at 75.9%).
 - **Protein-terminal X-padding triggers severe false-positive floods in flanked DTU models:** DTU's default X-padding for missing protein ends causes terminal peptides to dominate top false positives (49.5% in NetMHCpan 4.2c, 34.1% in 4.2f, and 80.5% in NetMHCIIpan 4.3k). Alanine terminal padding (default in mhctools >= 4.53.1) fixes Class I unconditionally (NetMHCpan 4.2f: 0.217 validation, 0.354 somatic) and eliminates NetMHCIIpan 4.3k Top-1% terminal false positives (96.3% P@1%, 0.0% terminal FPs).
+- **Open-source Class II models lead overall, strictly novel, and proteome prefilter benchmarks:** Across 39 matched post-2024 Class II alleles (12–21-mers), open-source CapHLA Class II EL leads overall AUPRC (0.6851), macro-allele AUPRC (0.8173), and 5%-decoy recall (67.2% at 2,178 pairs/s on a T4 GPU), while flanked DeepMHCIIpro 1.0.2 leads strictly novel unseen ligands (0.1509 AUPRC) and Top-1% precision (98.9%, 0.0% terminal FPs). Their open-source ensemble with HLAIIPred reaches 0.6896 overall and 0.1507 novel AUPRC (0.9167 AUROC), outperforming every proprietary combination, while native dash flanks lift MixMHC2pred 2.0.2 by +0.1144 AUPRC.
 - **MS Cysteine depletion imprints a blind spot that only targeted affinity rescue fixes:** Every DIA workflow depletes Cysteine peptides, and MS-trained eluted-ligand models inherit that bias. Global 10% affinity blending lowers overall precision without restoring Cysteine, whereas blending flank-blind NetMHCpan 4.2f BA strictly onto Cysteine-containing peptides triples Cysteine representation (0.20x to 0.71x) with minimal precision loss.
 
 
@@ -32,10 +33,10 @@ Rather than tuning all decisions simultaneously, this report walks through the p
 - **[6. Comparing and Ensembling Peptide-MHC Architectures](#6-comparing-and-ensembling-peptide-mhc-architectures)** — How eleven peptide-MHC models compare alone, in pairs, and under stepwise selection
 - **[7. Protecting Cysteine Epitopes Without Diluting Precision](#7-protecting-cysteine-epitopes-without-diluting-precision)** — How to protect Cysteine epitopes without weakening overall ranking precision
 - **[8. Held-Out Validation on Melanoma, Breast Cancer, and Somatic Mutations](#8-held-out-validation-on-melanoma-breast-cancer-and-somatic-mutations)** — Held-out evaluation of all locked rules on COLO829 melanoma, HCC1395 breast cancer, and somatic variants
-- **[9. DTU Minor Versions and Flanking Context (Class I and Class II)](#9-dtu-minor-versions-and-flanking-context-class-i-and-class-ii)** — Head-to-head audit of NetMHCpan 4.2c vs. 4.2f and NetMHCIIpan 4.3h vs. 4.3k with flanking context
+- **[9. DTU Minor Versions, Flanking Context, and Seven-Tool Class II Benchmark](#9-dtu-minor-versions-flanking-context-and-seven-tool-class-ii-benchmark)** — NetMHCpan 4.2c vs. 4.2f, flanking context, seven-tool Class II head-to-head, ensembles, and prefilter selection
 - **[10. Mechanistic Processing Cascades Versus MS-Trained Models](#10-mechanistic-processing-cascades-versus-ms-trained-models)** — How closely a stepwise biochemical cascade matches monolithic MS-trained predictors
 - **[11. Practical Scoring Recipes and Conclusions](#11-practical-scoring-recipes-and-conclusions)** — End-to-end synthesis, copy-ready Topiary scoring recipes, and conclusions
-- **[Appendix. Complete Reference Benchmark Tables](#appendix-complete-reference-benchmark-tables)** — Full 33-allele audit, provider QC, 13-model processing, 25-rule validation, DTU, and mechanistic tables
+- **[Appendix. Complete Reference Benchmark Tables](#appendix-complete-reference-benchmark-tables)** — Full 33-allele audit, provider QC, 13-model processing, 25-rule validation, DTU, 25-config Class II, and mechanistic tables
 
 
 ## 2. Study Design, Datasets, and HLA Haplotypes
@@ -94,12 +95,17 @@ Minor builds of DTU models behave identically without flanks yet diverge sharply
 
 | Predictor / Package | Exact Version | Scope and Calibration |
 | --- | --- | --- |
-| NetMHCpan 4.2c & 4.2f | DTU 4.2c and 4.2f (EL & BA) | Tested across No-Flank, DTU X-Pad, and Alanine -termAcon flanks |
-| NetMHCIIpan 4.3h & 4.3k | DTU 4.3h and 4.3k (EL & BA) | Tested on 42 post-2024 human Class II alleles across all 3 modes (4.3b == 4.3h) |
-| mhctools | OpenVax >= 4.53.1 (4.54.0 latest) | GRCh38 Ensembl 115 %Rank calibration + Alanine terminal-flank default |
+| NetMHCpan 4.2c & 4.2f | DTU 4.2c and 4.2f (EL & BA) | Class I tested across No-Flank, DTU X-Pad, and Alanine -termAcon flanks |
+| NetMHCIIpan 4.3h & 4.3k | DTU 4.3h and 4.3k (EL & BA) | Class II across 42 post-2024 alleles and all 3 flanking modes (4.3b == 4.3h) |
+| mhctools | OpenVax >= 4.53.1 (4.55.0 tested) | GRCh38 Ensembl 115 %Rank calibration + Alanine terminal-flank default |
 | MHCflurry 2.5.45 | OpenVax 2.5.45 (15-aa flanks & no-flank) | Class I presentation, binding affinity, and antigen processing |
 | MHCPrime / BigMHC EL / CapHLA EL | Open-source Class I EL models | Native MHCPrime %Rank; BigMHC/CapHLA calibrated on 10k GRCh38 peptides |
 | HLApollo | Genentech Class I (10-aa flanks) | Non-commercial full-MHC Transformer with 10-aa N/C flanking context |
+| CapHLA Class II (EL & BA) | Commit 33ebdd6c (open-source) | Flank-blind Class II EL & BA across all 42 alleles (12–25-mers) |
+| DeepMHCIIpro 1.0.2 | v1.0.2 (open-source, 3-aa flanks) | Class II EL & BA across No-Flank, X-Pad, and Alanine-Pad (42/42, 12–21-mers) |
+| HLAIIPred & AEGIS | Pfizer abe39f4f / Zenodo 8210867 (open) | Flank-blind Class II EL (HLAIIPred 39/42; AEGIS 42/42 via mhcseqs 2.63.1) |
+| MixMHC2pred 2.0.2 | v2.0.2 (academic, 3-aa flanks) | Class II EL across No-Context, Native Dash, X-Pad, Alanine-Pad, and PWM (39/42) |
+| Graph-pMHC & MEROPS | Commit 6af66200 (non-comm.) / CTSL, LGMN | Class II graph network (42/42, native $ end token) & endolysosomal protease PWMs |
 | Pepsickle 0.1.3 & NetCleave | Human proteasomal cleavage models | C-terminal, N+C-terminal, and internal cleavage probabilities |
 | NetMHCstabpan 1.0a | DTU 1.0a (Darwin) / 1.0b (Linux) | Class I complex half-life stability (Section 10 audit) |
 | orfdata SimpleTE v3 & RiboNN | orfdata 0.85.1+ / RiboNN | CPU translation efficiency (human & pan-mammalian joint) vs. neural TE |
@@ -327,9 +333,9 @@ Both Discovery controls held decisively: orthogonal Pepsickle beat re-added MHCf
 > **Section 8 takeaway.** Every Discovery choice holds without retuning: 43/43/14 MHCflurry/MHCPrime/BigMHC EL + Pepsickle leads open-source accuracy (0.281 full, 0.661 somatic), adding Alanine-flanked NetMHCpan 4.2f or HLApollo lifts proteome precision further, and masking lost alleles delivers the single largest cohort-level gain.
 
 
-## 9. DTU Minor Versions and Flanking Context (Class I and Class II)
+## 9. DTU Minor Versions, Flanking Context, and Seven-Tool Class II Benchmark
 
-*Goal: Audit whether recent DTU minor versions (NetMHCpan 4.2c vs. 4.2f; NetMHCIIpan 4.3h vs. 4.3k) change real proteome accuracy once 3-aa flanking context is enabled.*
+*Goal: Audit DTU minor versions and terminal-flank padding in Class I and Class II, then compare seven Class II predictors, open-source ensembles, and proteome prefilters across 42 post-2024 human alleles.*
 
 
 ### 9.1 Flank-free parity versus sharp flanking divergence
@@ -348,7 +354,7 @@ Switching those short terminal rows to Alanine padding (the default in mhctools 
 
 **Table 6. Class I Summary: NetMHCpan 4.2c vs. 4.2f Across Flanking Modes (Full 13-Row Table in Appendix Table A5)**
 
-| NetMHCpan Configuration | NUT Bio | Val Full | P@500 | C-Term FP% | Somatic (5/10/20) | Cys 5% |
+| NetMHCpan 4.2c / 4.2f Configuration | NUT Bio | Val Full | P@500 | C-Term FP% | Somatic (5/10/20) | Cys 5% |
 | --- | --- | --- | --- | --- | --- | --- |
 | NetMHCpan 4.2f BA (No-Flank) | 0.025 | 0.109 | 37.0% | 1.0% | 0.288 (3/6/7) | 1.02x |
 | NetMHCpan 4.2f BA (3-aa Flanks, Alanine-Pad) | 0.047 | 0.145 | 46.1% | 1.9% | 0.317 (3/7/8) | 0.86x |
@@ -369,16 +375,16 @@ Switching those short terminal rows to Alanine padding (the default in mhctools 
 **Figure 19 |** Protein-terminal share of top-ranked false positives before and after switching from DTU X-padding to Alanine -termAcon padding in Class I and Class II.
 
 
-### 9.3 Class II biology: interior gains versus terminal-padding split in NetMHCIIpan 4.3h and 4.3k
+### 9.3 Class II flanking context across NetMHCIIpan 4.3, MixMHC2pred 2.0.2, DeepMHCIIpro 1.0.2, and Graph-pMHC
 
-In our 42-allele post-2024 human Class II cohort (Figure 20, Table 7; full 12-row table in Appendix Table A6), protein-terminal peptides (2.46% of rows) are biologically fourfold enriched for genuine MS ligands (33.5% vs. 8.5% interior) because endosomal cathepsins easily cleave single-ended protein termini. On the 97.5% interior peptides with full 3+3 flanks, NetMHCIIpan 4.3k cleanly beat 4.3h (0.5462 vs. 0.5419).
+In our 42-allele post-2024 human Class II cohort (Figure 20, Table 7), protein-terminal peptides (2.46% of rows) are biologically fourfold enriched for genuine MS ligands (33.5% vs. 8.5% interior) because endosomal cathepsins easily cleave single-ended protein termini. On the 97.5% interior peptides with full 3+3 flanks, NetMHCIIpan 4.3k cleanly beat 4.3h (0.5462 vs. 0.5419). At protein termini, however, 4.3h and 4.3k responded oppositely to X- versus Alanine-padding (verified exact against FASTA -termAcon). In 4.3k, X-padding aggressively boosts terminal peptides (AUROC 0.8463) but floods Top-1% false positives (80.5% terminal FPs, cutting P@1% to 88.1% and HLA-DQ to 0.7385). Alanine padding eliminates 4.3k's terminal false positives (0.0%), restores P@1% (96.3%), and leads single-model HLA-DQ (0.8535) and HLA-DP (0.9076) among flanked predictors, whereas 4.3h with Alanine padding achieved the higher pooled DTU AUPRC (0.5460).
 
-At protein termini, however, 4.3h and 4.3k responded oppositely to X- versus Alanine-padding (verified exact against FASTA -termAcon). In 4.3k, X-padding aggressively boosts terminal peptides (AUROC 0.8463) but floods Top-1% false positives (80.5% terminal FPs, cutting P@1% to 88.1% and HLA-DQ to 0.7385). Alanine padding eliminates 4.3k's terminal false positives (0.0%), restores P@1% (96.3%), and wins HLA-DQ (0.8535) and HLA-DP (0.9076), while slightly under-scoring terminal HLA-DR ligands. Meanwhile, 4.3h paired with Alanine padding achieved the highest overall Class II AUPRC (0.5460, 96.9% P@1%).
+Extending the flanking ablation across all four flank-aware Class II architectures on the matched 12–21-mer / 39-allele intersection (87,450 rows, 7,950 ligands; Figure 21) revealed equally striking context effects outside DTU. Enabling MixMHC2pred 2.0.2's native dash (-) terminal context lifted AUPRC by +0.1144 over context-free scoring (0.4280 to 0.5424, with only 2.9% terminal FPs), outperforming both X-padding (0.5168) and Alanine padding (0.5192). Graph-pMHC similarly gained +0.1296 AUPRC from its native end-token flanks (0.3951 to 0.5247, vs. 0.4992 under Alanine padding). In contrast, open-source DeepMHCIIpro 1.0.2 EL gained steadily from 3-aa flanks (0.5964 No-Flank to 0.6033 Alanine-Pad) and stayed completely immune to X-padding false positives (0.0% terminal FPs under both X-Pad and Alanine-Pad).
 
 
-**Table 7. Class II Summary: NetMHCIIpan 4.3h vs. 4.3k on 42 Post-2024 Human Alleles (Full Table in Appendix Table A6)**
+**Table 7. NetMHCIIpan 4.3h vs. 4.3k Across Flanking Modes on All 42 Post-2024 Alleles (94,952 Rows)**
 
-| NetMHCIIpan EL Configuration | All (Interior) | P@1% | Term FP% | HLA-DR | HLA-DQ | HLA-DP |
+| NetMHCIIpan 4.3h / 4.3k EL Configuration | All (Interior) | P@1% | Term FP% | HLA-DR | HLA-DQ | HLA-DP |
 | --- | --- | --- | --- | --- | --- | --- |
 | NetMHCIIpan 4.3k EL (No-Flank) | 0.4730 (0.4903) | 93.9% | 3.4% | 0.4416 | 0.7921 | 0.8980 |
 | NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad) | 0.5265 (0.5419) | 96.8% | 0.0% | 0.4974 | 0.8424 | 0.9033 |
@@ -392,21 +398,65 @@ At protein termini, however, 4.3h and 4.3k responded oppositely to X- versus Ala
 **Figure 20 |** Class II NetMHCIIpan 4.3h vs. 4.3k across No-Flank, DTU X-padding, and Alanine padding across all 42 alleles and individual HLA-DR, HLA-DQ, and HLA-DP loci.
 
 
-> **Section 9 takeaway.** For Class I, always use Alanine-padded 3-aa flanks (mhctools >= 4.53.1) with NetMHCpan 4.2f EL (and keep flank-free BA strictly for Cysteine rescue). For Class II, NetMHCIIpan 4.3k leads all interior peptides and wins HLA-DQ, HLA-DP, and 0.0% terminal FPs under Alanine padding, while terminal-rich Class II studies should note 4.3k's terminal-padding trade-off.
+![Figure 21 | Matched 12–21-mer (39-allele) flanking and terminal-padding ablation across all four flank-aware Class II predictors: DeepMHCIIpro 1.0.2, NetMHCIIpan 4.3h and 4.3k, MixMHC2pred 2.0.2, and Graph-pMHC.](figures/fig18c_class2_flank_context_ablation.png)
+
+**Figure 21 |** Matched 12–21-mer (39-allele) flanking and terminal-padding ablation across all four flank-aware Class II predictors: DeepMHCIIpro 1.0.2, NetMHCIIpan 4.3h and 4.3k, MixMHC2pred 2.0.2, and Graph-pMHC.
+
+
+### 9.4 Seven-tool Class II head-to-head, novelty audit, ensembles, and prefilter selection
+
+Because DeepMHCIIpro 1.0.2 and MixMHC2pred 2.0.2 score lengths 12–21 (covering 92.3% of the 42-allele cohort) and MixMHC2pred 2.0.2 and HLAIIPred lack three rare alleles (HLA-DRB1*01:07, HLA-DRB1*16:16, and HLA-DRB4*01:04), we compared all seven Class II architectures on the strict matched intersection of 39 alleles and 12–21-mers (87,450 rows, 7,950 ligands; Table 8, Figure 22; exhaustive 25-configuration and ensemble tables in Appendix Tables A6 and A7).
+
+Open-source predictors led every metric. Standalone CapHLA Class II EL ranked first in pooled AUPRC (0.6851), macro-average allele AUPRC (0.8173), AUROC (0.9113), and 5%-decoy recall (67.2%), leading three of the four post-2024 source studies individually (2025 PMID 40684438: 0.8621; 2026 PMID 41534530: 0.7375; 2026 PMID 42155283: 0.5170). HLAIIPred placed second overall (0.6071 AUPRC, 0.8896 AUROC), closely followed by flanked DeepMHCIIpro 1.0.2 EL (0.6033 AUPRC, highest Top-1% precision at 98.9% with 0.0% terminal FPs). Among non-open tools, NetMHCIIpan 4.3h (0.5655) and 4.3k (0.5515, leading single-model HLA-DQ at 0.8531) led MixMHC2pred 2.0.2 (0.5424) and Graph-pMHC (0.5247), while AEGIS trailed (0.3689, full 42/42 coverage only once mhcseqs 2.63.1 supplies IPD-MHC pseudosequences). Locus stratification exposed a pronounced HLA-DQ weakness in Graph-pMHC (0.3381 across 13 HLA-DQ heterodimers, dropping to 0.228–0.285 on multiple HLA-DQA1*01 pairings despite strong HLA-DP performance at 0.8836).
+
+To separate true out-of-distribution generalization from recurring human self-ligands, we cross-referenced all 8,632 post-2024 positives against pre-2025 Hitlist Class II studies. Exactly 82.1% (7,086/8,632) of post-2024 MS ligands already appeared in earlier human Class II datasets (versus 3.39% of Ensembl 115 decoys). On the strictly novel 17.9% unseen sequences (1,287 matched positives), flanked DeepMHCIIpro 1.0.2 EL ranked first in AUPRC (0.1509), whereas CapHLA Class II EL ranked first in AUROC (0.7671). Combining these complementary open-source models resolved the trade-off: DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL x HLAIIPred achieved 0.6896 pooled AUPRC, 0.1507 strictly novel AUPRC, 0.9167 AUROC, 97.2% P@1%, and 0.9068 HLA-DQ AUPRC, outperforming every academic and proprietary ensemble; CapHLA EL x HLAIIPred led pooled AUPRC (0.6899) and AUROC (0.9188), while DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL preserved full 42/42 allele coverage (0.6778 overall, 0.1494 novel). Multiplying flank-blind models by MEROPS Cathepsin L cleavage (exponent 0.15) added small consistent lifts across all three flank-blind predictors (CapHLA EL 0.6825 to 0.6843; HLAIIPred 0.6025 to 0.6057; AEGIS 0.3796 to 0.3826; Appendix Table A7).
+
+Finally, we evaluated single-model and pairwise union prefilters for large-scale Class II proteome archives (where scoring 12–21-mers across 90 heterodimers requires ~3.15 billion pairs per model; Figure 23). CapHLA Class II EL at a top-5% per-allele decoy cutoff retained 67.2% of true MS ligands across 42/42 alleles and lengths 12–25 at 2,178 pairs/s on a single Tesla T4 GPU — exceeding every individual alternative by +7.6 to +30.4 percentage points and outperforming every 3%-union pair (best union: CapHLA EL (top 3%) OR MixMHC2pred 2.0.2 (top 3%) at 64.4% recall and 4.82% decoy pass rate). Gating slow flanked Class II models behind a CapHLA Class II EL top-5% prefilter reduces full 12–21-mer cloud proteome cost roughly tenfold while preserving two-thirds of all true MS ligands.
+
+
+**Table 8. Seven-Tool Class II Head-to-Head and Top Ensembles (Matched 12–21-mers, 39 Alleles, 87,450 Rows; Full Tables in Appendix Tables A6–A7)**
+
+| Class II Predictor or Ensemble | Lic. | Pooled (Macro) | Novel (AUROC) | AUROC | P@1% | R@5% | DR / DQ / DP |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CapHLA EL x HLAIIPred | Open | 0.6899 (0.7969) | 0.1324 (0.774) | 0.9188 | 96.1% | 67.8% | 0.671/0.888/0.932 |
+| DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL x HLAIIPred | Open | 0.6896 (0.7897) | 0.1507 (0.773) | 0.9167 | 97.2% | 66.7% | 0.669/0.907/0.931 |
+| DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL | Open | 0.6778 (0.7811) | 0.1494 (0.768) | 0.9094 | 97.0% | 64.6% | 0.657/0.897/0.922 |
+| CapHLA Class II EL (No-Flank) | Open | 0.6851 (0.8173) | 0.1238 (0.767) | 0.9113 | 97.8% | 67.2% | 0.666/0.846/0.939 |
+| NetMHCIIpan 4.3k (Alanine) x CapHLA EL | Acad/NC | 0.6571 (0.7827) | 0.1416 (0.762) | 0.9021 | 97.1% | 62.8% | 0.634/0.903/0.922 |
+| HLAIIPred (No-Flank) | Open | 0.6071 (0.7267) | 0.0970 (0.748) | 0.8896 | 91.8% | 59.6% | 0.584/0.773/0.916 |
+| DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad) | Open | 0.6033 (0.7015) | 0.1509 (0.734) | 0.8713 | 98.9% | 56.0% | 0.581/0.802/0.906 |
+| NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad) | Acad/NC | 0.5655 (0.7314) | 0.1257 (0.726) | 0.8465 | 96.9% | 53.5% | 0.538/0.833/0.900 |
+| NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad) | Acad/NC | 0.5515 (0.7366) | 0.1213 (0.720) | 0.8382 | 96.3% | 52.0% | 0.522/0.853/0.908 |
+| MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash) | Acad/NC | 0.5424 (0.6780) | 0.1193 (0.698) | 0.8362 | 96.0% | 51.9% | 0.520/0.750/0.873 |
+| Graph-pMHC (3-aa Flanks, Native End Token) | Acad/NC | 0.5247 (0.5734) | 0.0754 (0.687) | 0.8507 | 89.7% | 50.3% | 0.519/0.338/0.884 |
+| AEGIS (No-Flank) | Open | 0.3689 (0.5829) | 0.0467 (0.677) | 0.7810 | 76.2% | 36.8% | 0.356/0.503/0.647 |
+
+
+![Figure 22 | Seven-tool Class II head-to-head and top inverse-rank ensembles across 39 matched post-2024 human alleles (12–21-mers), showing pooled AUPRC, macro-allele AUPRC, HLA-DQ AUPRC, and strictly novel unseen-peptide AUPRC.](figures/fig18b_class2_multitool_head_to_head.png)
+
+**Figure 22 |** Seven-tool Class II head-to-head and top inverse-rank ensembles across 39 matched post-2024 human alleles (12–21-mers), showing pooled AUPRC, macro-allele AUPRC, HLA-DQ AUPRC, and strictly novel unseen-peptide AUPRC.
+
+
+![Figure 23 | Class II proteome prefilter recall at 2%, 5%, and 10% per-allele Ensembl 115 decoy cutoffs paired with measured throughput, allele coverage, and length support. Dashed amber line marks the best pairwise 3% union.](figures/fig18d_class2_prefilter_recall_speed.png)
+
+**Figure 23 |** Class II proteome prefilter recall at 2%, 5%, and 10% per-allele Ensembl 115 decoy cutoffs paired with measured throughput, allele coverage, and length support. Dashed amber line marks the best pairwise 3% union.
+
+
+> **Section 9 takeaway.** For Class I, always use Alanine-padded 3-aa flanks (mhctools >= 4.53.1) with NetMHCpan 4.2f EL (and keep flank-free BA strictly for Cysteine rescue). For Class II, open-source CapHLA Class II EL leads overall accuracy and serves as the decisive top-5% proteome prefilter, DeepMHCIIpro 1.0.2 (Alanine flanks) leads strictly novel peptides and Top-1% precision, their open-source ensemble with HLAIIPred beats every proprietary combination, and native dash flanks must be enabled whenever running MixMHC2pred 2.0.2.
 
 
 ## 10. Mechanistic Processing Cascades Versus MS-Trained Models
 
 *Goal: Test how closely an explicit biochemical cascade (mRNA -> translation -> proteasome/TAP/ERAP -> affinity equilibrium -> stability) approaches end-to-end MS-trained models.*
 
-To keep the comparison strictly fair, we supplied standalone MS-trained predictors with the exact same RiboNN translation efficiency, Bekker-Jensen baseline protein abundance (w = 0.25), and HLA-A/B-gated NetMHCstabpan 1.0a half-life bundle used by our stepwise mechanistic cascades (Figures 21 and 22; Table 8 summarizes key contrasts, with all 19 models in Appendix Table A7).
+To keep the comparison strictly fair, we supplied standalone MS-trained predictors with the exact same RiboNN translation efficiency, Bekker-Jensen baseline protein abundance (w = 0.25), and HLA-A/B-gated NetMHCstabpan 1.0a half-life bundle used by our stepwise mechanistic cascades (Figures 24 and 25; Table 9 summarizes key contrasts, with all 19 models in Appendix Table A8).
 
 A pure zero-MS biochemical cascade reached 0.136 on validation with unbiased Cysteine selection (1.15x). Plugging in flanked MHCflurry 2.5.45 Processing (still zero MS eluted-ligand pMHC training) matched standalone MHCflurry Flanked on COLO829/HCC1395 validation (0.200 vs. 0.196) while preserving near-neutral Cysteine (0.65x). On cleaner NUT Astral data, however, end-to-end eluted-ligand models still doubled the cascade (0.162–0.185 vs. 0.087), isolating non-additive binding-groove epistasis.
 
-Three practical caveats also emerged cleanly: normalizing ER competition by total pool size penalized high-volume alleles like HLA-A*02:01 (0.087 down to 0.047) whereas per-allele mean normalization stayed stable; Bekker-Jensen protein abundance offered a modest optional lift to whole-proteome P@500 (69.7% to 71.8%) and CTAs; and NetMHCstabpan 1.0a half-life lowered every active-allele ensemble (Figure 22) and should remain opt-in.
+Three practical caveats also emerged cleanly: normalizing ER competition by total pool size penalized high-volume alleles like HLA-A*02:01 (0.087 down to 0.047) whereas per-allele mean normalization stayed stable; Bekker-Jensen protein abundance offered a modest optional lift to whole-proteome P@500 (69.7% to 71.8%) and CTAs; and NetMHCstabpan 1.0a half-life lowered every active-allele ensemble (Figure 25) and should remain opt-in.
 
 
-**Table 8. Mechanistic Cascades vs. MS-Trained Models (Full 19-Model Table in Appendix Table A7)**
+**Table 9. Mechanistic Cascades vs. MS-Trained Models (Full 19-Model Table in Appendix Table A8)**
 
 | Model or Cascade | NUT Bio | Val Full | P@500 | Somatic | Cys 5% |
 | --- | --- | --- | --- | --- | --- |
@@ -418,14 +468,14 @@ Three practical caveats also emerged cleanly: normalizing ER competition by tota
 | MHCflurry/MHCPrime/Pepsickle + RiboNN + Bekker-Jensen + HLA-A/B half-life | 0.215 | 0.248 | 71.6% | 0.605 | 0.24x |
 
 
-![Figure 21 | Stepwise mechanistic antigen processing cascades versus MS-trained predictors supplied with identical abundance and stability features.](figures/fig15_mechanistic_apples_to_apples.png)
+![Figure 24 | Stepwise mechanistic antigen processing cascades versus MS-trained predictors supplied with identical abundance and stability features.](figures/fig15_mechanistic_apples_to_apples.png)
 
-**Figure 21 |** Stepwise mechanistic antigen processing cascades versus MS-trained predictors supplied with identical abundance and stability features.
+**Figure 24 |** Stepwise mechanistic antigen processing cascades versus MS-trained predictors supplied with identical abundance and stability features.
 
 
-![Figure 22 | Within-allele AUPRC change from adding NetMHCstabpan 1.0a half-life saturation across all 29 active HLA alleles in Discovery and Validation.](figures/fig16_per_allele_stability_29active.png)
+![Figure 25 | Within-allele AUPRC change from adding NetMHCstabpan 1.0a half-life saturation across all 29 active HLA alleles in Discovery and Validation.](figures/fig16_per_allele_stability_29active.png)
 
-**Figure 22 |** Within-allele AUPRC change from adding NetMHCstabpan 1.0a half-life saturation across all 29 active HLA alleles in Discovery and Validation.
+**Figure 25 |** Within-allele AUPRC change from adding NetMHCstabpan 1.0a half-life saturation across all 29 active HLA alleles in Discovery and Validation.
 
 
 > **Section 10 takeaway.** Flanked processing plus three-predictor affinity equilibrium narrows half the gap to MS-trained models with unbiased Cysteine selection, but binding-groove epistasis still favors deep eluted-ligand ensembles. Keep NetMHCstabpan 1.0a opt-in.
@@ -433,52 +483,47 @@ Three practical caveats also emerged cleanly: normalizing ER competition by tota
 
 ## 11. Practical Scoring Recipes and Conclusions
 
-*Goal: Pull every lesson together into one synthesis map and six ready-to-use Topiary scoring formulas.*
+*Goal: Pull every lesson together into one synthesis map and seven ready-to-use Topiary Class I and Class II scoring formulas.*
 
-Table 9 summarizes the complete decision chain from initial quality control through final ensemble selection. Ordered by real-world impact, the largest gains come from five simple habits: masking functionally lost HLA alleles, transforming neural ranks to 1/(%Rank + 0.01) with concave logarithmic abundance, multiplying complementary neural architectures, enabling Alanine terminal padding for DTU flanks, and protecting Cysteine peptides selectively.
+Table 10 summarizes the complete decision chain from initial quality control through final Class I and Class II ensemble selection. Ordered by real-world impact, the largest gains come from six simple habits: masking functionally lost HLA alleles, transforming neural ranks to 1/(%Rank + 0.01) with concave logarithmic abundance, multiplying complementary neural architectures, enabling Alanine terminal padding for DTU flanks (and native dash flanks for MixMHC2pred 2.0.2), protecting Cysteine peptides selectively, and using CapHLA Class II EL plus flanked DeepMHCIIpro 1.0.2 for Class II prefiltering and ranking.
 
 
-**Table 9. End-to-End Decision Map Linking Each Section to Its Production Rule and Held-Out Proof**
+**Table 10. End-to-End Decision Map Linking Each Section to Its Production Rule and Empirical Proof**
 
-| Stage | Recommended Production Rule | Held-Out Validation Proof |
+| Stage | Recommended Production Rule | Validation / Audit Proof |
 | --- | --- | --- |
 | HLA & MS QC (Sec. 3) | Mask alleles <8% A/B & <=32% same-locus; report @0.25% AUPRC | COLO829 0.221 -> 0.285; P@500 56.2% -> 72.2% |
 | Score & RNA (Sec. 4) | 1/(%Rank + 0.01), HLA-C 0.50, geomean, log2(1 + Peptide TPM x SimpleTE) | Solo MHCflurry 0.051 -> 0.197; CPU SimpleTE matches RiboNN |
 | Processing (Sec. 5) | Pepsickle N+C (beta = 0.15) on flanked ensembles; MHCflurry Proc for flank-blind | Pepsickle beats re-added MHCflurry Proc (0.254 vs. 0.242) |
-| Ensembling (Sec. 6 & 8) | 43/43/14 (+BigMHC EL) open-source, +4.2f Flanked, or +HLApollo | Open-source 3-model 0.281 full / 0.661 somatic; +4.2f 0.288 |
+| Class I Ensembles (Sec. 6, 8) | 43/43/14 (+BigMHC EL) open-source, +4.2f Flanked, or +HLApollo | Open-source 3-model 0.281 full / 0.661 somatic; +4.2f 0.288 |
 | Cysteine (Sec. 7) | Targeted 50/50 flank-blind NetMHCpan 4.2f BA on Cysteine peptides | Triples Cysteine top-5% (0.20x -> 0.71x) with no global dilution |
-| DTU Flanks (Sec. 9) | Alanine -termAcon padding via mhctools >= 4.53.1 for 4.2f & 4.3k | C-term FPs 34.1% -> 1.6%; 4.2f somatic 0.354; 4.3k #1 interior |
+| DTU Flanks (Sec. 9.1–9.3) | Alanine -termAcon via mhctools >= 4.53.1 (4.2f/4.3k); dash for MixMHC2pred | 4.2f C-term FPs 34.1% -> 1.6%; MixMHC2pred +0.1144 AUPRC |
+| Class II Multi-Tool (Sec. 9.4) | CapHLA EL top-5% prefilter; DeepMHCIIpro x CapHLA EL x HLAIIPred | CapHLA 67.2% R@5% (2,178/s T4); 3-model open 0.6896 / 0.1507 novel |
 | Mechanistic (Sec. 10) | Bekker-Jensen (w = 0.25) optional; keep NetMHCstabpan 1.0a opt-in | Bekker-Jensen lifts P@500 (69.7% -> 71.8%); half-life hurts ensembles |
 
 
 ### 11.1 Recommended Topiary Scoring Formulas
 
-The six formulas below implement every locked choice directly in topiary, mhctools (>= 4.53.1), orfdata (v0.85+), and tsamerge 0.7.18. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
+The seven formulas below implement every locked Class I and Class II choice directly in topiary, mhctools (>= 4.55.0), orfdata (v0.85+), and tsamerge 0.7.19. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
 
 
 ```python
-# Recommended Topiary Scoring Recipes (Active HLA Alleles, mhctools >= 4.53.1 Alanine Flanks)
+# Recommended Topiary Scoring Recipes (Active HLA Alleles, mhctools >= 4.55.0 Alanine Flanks)
 # Step 0: Run `tsamerge proteome-report` or HLA expression QC to mask lost alleles.
-
 locus_w   = 0.50 if allele.startswith("HLA-C") else 1.00
 abundance = log2(1.0 + peptide_tpm * exp(0.5 * simple_te_human))  # alt_tpm for variants
+proc_w    = clip(pepsickle_human_nterm_cterm, 0.05, 1.0) ** 0.15
 
-# 1. Lightweight Open-Source 2-Model Ensemble (Apache 2.0 / MIT)
+# 1. Lightweight Open-Source Class I 2-Model Ensemble (Apache 2.0 / MIT)
 open_source_core = (
-    locus_w
-    * sqrt((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (mhcprime_pr + 0.01)))
-    * clip(pepsickle_human_nterm_cterm, 0.05, 1.0) ** 0.15
+    locus_w * sqrt((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (mhcprime_pr + 0.01))) * proc_w
 )
 open_source_2model = open_source_core * abundance
 
-# 2. Best Fully Open-Source 3-Model (+BigMHC EL; Apache 2.0 / MIT, leads somatic)
+# 2. Best Fully Open-Source Class I 3-Model (+BigMHC EL; leads somatic neoantigens)
 open_source_3model = (
-    locus_w
-    * ((1.0 / (mhcflurry_pres_pr + 0.01)) ** 0.43)
-    * ((1.0 / (mhcprime_pr + 0.01)) ** 0.43)
-    * ((1.0 / (bigmhc_el_pr + 0.01)) ** 0.14)
-    * clip(pepsickle_human_nterm_cterm, 0.05, 1.0) ** 0.15
-    * abundance
+    locus_w * ((1.0 / (mhcflurry_pres_pr + 0.01)) ** 0.43) * ((1.0 / (mhcprime_pr + 0.01)) ** 0.43)
+    * ((1.0 / (bigmhc_el_pr + 0.01)) ** 0.14) * proc_w * abundance
 )
 
 # 3. Targeted Cysteine Rescue (uses flank-blind NetMHCpan 4.2f BA)
@@ -487,48 +532,41 @@ cysteine_rescue = (
     (0.50 * open_source_core + 0.50 * ba_nmp) if ("C" in peptide) else open_source_core
 ) * abundance
 
-# 4. Three-Model Flanked (+ NetMHCpan 4.2f Alanine 3-aa flanks; leads CTAs & P@500)
+# 4. Class I Three-Model Flanked (+ NetMHCpan 4.2f Alanine 3-aa flanks; leads CTAs & P@500)
 three_model_netmhcpan42f = (
-    locus_w
-    * (
-        (1.0 / (mhcflurry_pres_pr + 0.01))
-        * (1.0 / (mhcprime_pr + 0.01))
-        * (1.0 / (netmhcpan42f_el_pr + 0.01))
-    ) ** (1 / 3)
-    * clip(pepsickle_human_nterm_cterm, 0.05, 1.0) ** 0.15
-    * abundance
+    locus_w * ((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (mhcprime_pr + 0.01))
+    * (1.0 / (netmhcpan42f_el_pr + 0.01))) ** (1 / 3) * proc_w * abundance
 )
 
-# 5. Three-Model Equal (+ non-commercial HLApollo; highest proteome AUPRC)
+# 5. Class I Three-Model Equal (+ non-commercial HLApollo; highest proteome AUPRC)
 three_model_hlapollo = (
-    locus_w
-    * (
-        (1.0 / (mhcflurry_pres_pr + 0.01))
-        * (1.0 / (mhcprime_pr + 0.01))
-        * (1.0 / (hlapollo_pr + 0.01))
-    ) ** (1 / 3)
-    * clip(pepsickle_human_nterm_cterm, 0.05, 1.0) ** 0.15
-    * abundance
+    locus_w * ((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (mhcprime_pr + 0.01))
+    * (1.0 / (hlapollo_pr + 0.01))) ** (1 / 3) * proc_w * abundance
 )
 
-# 6. Pan-Mammalian (mouse/dog/NHP; NetMHCpan 4.2f Alanine-flanked + SimpleTE Joint)
+# 6. Pan-Mammalian Class I (mouse/dog/NHP; NetMHCpan 4.2f Alanine-flanked + SimpleTE Joint)
 pan_mammalian = (
-    locus_w
-    * sqrt((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (netmhcpan42f_el_pr + 0.01)))
-    * clip(pepsickle_human_nterm_cterm, 0.05, 1.0) ** 0.15
-    * log2(1.0 + peptide_tpm * exp(0.5 * simple_te_joint))
+    locus_w * sqrt((1.0 / (mhcflurry_pres_pr + 0.01)) * (1.0 / (netmhcpan42f_el_pr + 0.01)))
+    * proc_w * log2(1.0 + peptide_tpm * exp(0.5 * simple_te_joint))
 )
+
+# 7. Open-Source MHC Class II Ensemble (prefilter 12-21-mers at CapHLA EL <= 5% per allele)
+# Drop hlaiipred_el_pr on rare alleles outside its 39-allele table for full 42/42 coverage.
+class2_open_3model = (
+    (1.0 / (caphla_el_pr + 0.05)) * (1.0 / (deepmhciipro_el_pr + 0.05))
+    * (1.0 / (hlaiipred_el_pr + 0.05))
+) ** (1 / 3)
 ```
 
 
 ### 11.2 Conclusion
 
-Across 11,107,011 Class I candidate proteome evaluations from six tumor cell lines and 94,952 post-2024 human mono-allelic Class II evaluations across 42 HLA-DR/DQ/DP alleles, reliable MHC epitope prioritization rests on five clean fundamentals: auditing and masking functionally lost HLA alleles, scaling neural percentile ranks via 1/(%Rank + 0.01) paired with HLA-C locus weighting and concave logarithmic peptide abundance, multiplying distinct neural architectures, padding protein terminal flanks with Alanine in NetMHCpan 4.2f and NetMHCIIpan 4.3k (via mhctools >= 4.53.1), and rescuing Cysteine epitopes selectively via flank-blind NetMHCpan 4.2f BA.
+Across 11,107,011 Class I candidate proteome evaluations from six tumor cell lines and 94,952 post-2024 human mono-allelic Class II evaluations spanning seven predictor families across 42 HLA-DR/DQ/DP alleles, reliable MHC epitope prioritization rests on six clean fundamentals: auditing and masking functionally lost HLA alleles, scaling neural percentile ranks via 1/(%Rank + 0.01) paired with HLA-C locus weighting and concave logarithmic peptide abundance, multiplying complementary neural architectures, padding protein terminal flanks with Alanine in NetMHCpan 4.2f and NetMHCIIpan 4.3k (and enabling native dash flanks in MixMHC2pred 2.0.2), rescuing Cysteine epitopes selectively via flank-blind NetMHCpan 4.2f BA, and anchoring Class II pipelines on open-source CapHLA Class II EL (both as the top-5% proteome prefilter and in ensemble with flanked DeepMHCIIpro 1.0.2 and HLAIIPred).
 
 
 ## Appendix. Complete Reference Benchmark Tables
 
-To keep the main report airy and figure-led, the complete reference tables backing Figures 1–22 are archived below.
+To keep the main report airy and figure-led, the complete reference tables backing Figures 1–25 are archived below.
 
 
 **Appendix Table A1. Complete 33-Allele Three-Tier Status Audit (Active, Low-Abundance Active, and Lost / Near-FPR; TPM >= 10)**
@@ -655,25 +693,65 @@ To keep the main report airy and figure-led, the complete reference tables backi
 | NetMHCpan 4.2f EL (3-aa Flanks, Alanine-Pad, Active Runner-Up) | 0.103 / 0.122 | 0.217 (0.078) | 63.2% | 1.6% | 0.234 | 0.354 (3/6/9) | 0.11x |
 
 
-**Appendix Table A6. Complete 12-Configuration Class II NetMHCIIpan 4.3h vs. 4.3k Audit (42 Alleles, 94,952 Rows; 4.3b == 4.3h)**
+**Appendix Table A6. Complete 25-Configuration Seven-Tool Class II Audit (Matched 12–21-mers, 39 Alleles, 87,450 Rows)**
 
-| NetMHCIIpan Configuration | All (Interior) | AUROC | P@1% | Term FP% | HLA-DR | HLA-DQ | HLA-DP |
+| Class II Predictor Configuration | Pooled (Macro) | Novel | AUROC | P@1% (Term FP) | R@5% | DR / DQ / DP |
+| --- | --- | --- | --- | --- | --- | --- |
+| CapHLA Class II EL (No-Flank) | 0.6851 (0.8173) | 0.1238 | 0.9113 | 97.8% (5.3%) | 67.2% | 0.666/0.846/0.939 |
+| HLAIIPred (No-Flank) | 0.6071 (0.7267) | 0.0970 | 0.8896 | 91.8% (2.8%) | 59.6% | 0.584/0.773/0.916 |
+| DeepMHCIIpro 1.0.2 EL (3-aa Flanks, Alanine-Pad) | 0.6033 (0.7015) | 0.1509 | 0.8713 | 98.9% (0.0%) | 56.0% | 0.581/0.802/0.906 |
+| DeepMHCIIpro 1.0.2 EL (3-aa Flanks, X-Pad) | 0.6028 (0.7018) | 0.1507 | 0.8713 | 98.9% (0.0%) | 55.8% | 0.581/0.802/0.906 |
+| DeepMHCIIpro 1.0.2 EL (No-Flank) | 0.5964 (0.7098) | 0.1478 | 0.8684 | 98.4% (0.0%) | 55.0% | 0.574/0.791/0.912 |
+| NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad) | 0.5655 (0.7314) | 0.1257 | 0.8465 | 96.9% (3.7%) | 53.5% | 0.538/0.833/0.900 |
+| NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad) | 0.5544 (0.6853) | 0.1002 | 0.8569 | 88.2% (79.6%) | 55.3% | 0.532/0.738/0.875 |
+| NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad) | 0.5515 (0.7366) | 0.1213 | 0.8382 | 96.3% (0.0%) | 52.0% | 0.522/0.853/0.908 |
+| NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad) | 0.5503 (0.7291) | 0.1251 | 0.8383 | 97.1% (0.0%) | 51.4% | 0.521/0.842/0.903 |
+| MixMHC2pred 2.0.2 (3-aa Flanks, Native Dash) | 0.5424 (0.6780) | 0.1193 | 0.8362 | 96.0% (2.9%) | 51.9% | 0.520/0.750/0.873 |
+| Graph-pMHC (3-aa Flanks, Native End Token) | 0.5247 (0.5734) | 0.0754 | 0.8507 | 89.7% (7.8%) | 50.3% | 0.519/0.338/0.884 |
+| MixMHC2pred 2.0.2 (3-aa Flanks, Alanine-Pad) | 0.5192 (0.6657) | 0.1149 | 0.8160 | 96.1% (0.0%) | 49.3% | 0.495/0.747/0.870 |
+| MixMHC2pred 2.0.2 (3-aa Flanks, X-Pad) | 0.5168 (0.6620) | 0.1147 | 0.8125 | 96.1% (0.0%) | 49.1% | 0.492/0.746/0.869 |
+| Graph-pMHC (3-aa Flanks, Alanine-Pad) | 0.4992 (0.5625) | 0.0717 | 0.8415 | 89.9% (0.0%) | 47.2% | 0.492/0.346/0.876 |
+| NetMHCIIpan 4.3h EL (No-Flank) | 0.4966 (0.7162) | 0.1087 | 0.8064 | 94.4% (4.1%) | 46.4% | 0.465/0.792/0.898 |
+| NetMHCIIpan 4.3k EL (No-Flank) | 0.4966 (0.7163) | 0.1087 | 0.8064 | 94.6% (4.3%) | 46.4% | 0.465/0.792/0.898 |
+| MixMHC2pred 2.0.2 PWM Only | 0.4360 (0.6064) | 0.0897 | 0.7699 | 91.4% (1.3%) | 40.8% | 0.411/0.621/0.862 |
+| MixMHC2pred 2.0.2 (No-Context) | 0.4280 (0.5878) | 0.0868 | 0.7511 | 90.8% (3.8%) | 39.9% | 0.403/0.611/0.853 |
+| DeepMHCIIpro 1.0.2 BA (3-aa Flanks, X-Pad) | 0.4113 (0.5643) | 0.0776 | 0.7849 | 77.3% (1.0%) | 42.5% | 0.400/0.553/0.854 |
+| DeepMHCIIpro 1.0.2 BA (No-Flank) | 0.4086 (0.5616) | 0.0772 | 0.7868 | 76.7% (1.5%) | 42.7% | 0.397/0.550/0.847 |
+| NetMHCIIpan 4.3k BA (3-aa Flanks, Alanine-Pad) | 0.4021 (0.5001) | 0.0646 | 0.7808 | 81.8% (1.3%) | 38.5% | 0.385/0.475/0.801 |
+| Graph-pMHC (No-Flank) | 0.3951 (0.4949) | 0.0494 | 0.7794 | 80.2% (1.2%) | 39.5% | 0.386/0.232/0.841 |
+| AEGIS (No-Flank) | 0.3689 (0.5829) | 0.0467 | 0.7810 | 76.2% (1.4%) | 36.8% | 0.356/0.503/0.647 |
+| NetMHCIIpan 4.3k BA (No-Flank) | 0.3408 (0.4743) | 0.0543 | 0.7550 | 72.8% (1.3%) | 33.2% | 0.321/0.416/0.769 |
+| CapHLA Class II BA (No-Flank) | 0.1688 (0.2457) | 0.0316 | 0.6743 | 28.0% (1.3%) | 16.0% | 0.169/0.183/0.177 |
+
+
+**Appendix Table A7. Top 12 Class II Inverse-Rank Ensembles and MEROPS Cathepsin L / Legumain Ablation (Matched 12–21-mers, 39 Alleles)**
+
+| Ensemble or MEROPS Cleavage Ablation | Type | Pooled (Macro) | Novel (AUROC) | AUROC | P@1% | R@5% | DR / DQ / DP |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| NetMHCIIpan 4.3h BA (No-Flank) | 0.3235 (0.3297) | 0.7448 | 70.0% | 1.4% | 0.3042 | 0.4161 | 0.7686 |
-| NetMHCIIpan 4.3k BA (No-Flank) | 0.3235 (0.3297) | 0.7448 | 70.0% | 1.4% | 0.3042 | 0.4161 | 0.7686 |
-| NetMHCIIpan 4.3h BA (3-aa Flanks, DTU X-Pad) | 0.3845 (0.3893) | 0.7741 | 80.2% | 4.3% | 0.3659 | 0.4733 | 0.8132 |
-| NetMHCIIpan 4.3k BA (3-aa Flanks, DTU X-Pad) | 0.3922 (0.3900) | 0.7824 | 80.0% | 15.8% | 0.3754 | 0.4655 | 0.8022 |
-| NetMHCIIpan 4.3h BA (3-aa Flanks, Alanine-Pad) | 0.3826 (0.3893) | 0.7735 | 79.9% | 1.0% | 0.3639 | 0.4730 | 0.8140 |
-| NetMHCIIpan 4.3k BA (3-aa Flanks, Alanine-Pad) | 0.3835 (0.3900) | 0.7719 | 80.6% | 1.1% | 0.3659 | 0.4754 | 0.8013 |
-| NetMHCIIpan 4.3h EL (No-Flank) | 0.4730 (0.4903) | 0.7932 | 93.8% | 3.4% | 0.4416 | 0.7921 | 0.8980 |
-| NetMHCIIpan 4.3k EL (No-Flank) | 0.4730 (0.4903) | 0.7932 | 93.9% | 3.4% | 0.4416 | 0.7921 | 0.8980 |
-| NetMHCIIpan 4.3h EL (3-aa Flanks, DTU X-Pad) | 0.5265 (0.5419) | 0.8250 | 96.8% | 0.0% | 0.4974 | 0.8424 | 0.9033 |
-| NetMHCIIpan 4.3k EL (3-aa Flanks, DTU X-Pad) | 0.5403 (0.5462) | 0.8463 | 88.1% | 80.5% | 0.5186 | 0.7385 | 0.8750 |
-| NetMHCIIpan 4.3h EL (3-aa Flanks, Alanine-Pad) | 0.5460 (0.5419) | 0.8348 | 96.9% | 3.4% | 0.5192 | 0.8335 | 0.8996 |
-| NetMHCIIpan 4.3k EL (3-aa Flanks, Alanine-Pad) | 0.5272 (0.5462) | 0.8240 | 96.3% | 0.0% | 0.4978 | 0.8535 | 0.9076 |
+| CapHLA EL x HLAIIPred | Open | 0.6899 (0.7969) | 0.1324 (0.774) | 0.9188 | 96.1% | 67.8% | 0.671/0.888/0.932 |
+| DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL x HLAIIPred | Open | 0.6896 (0.7897) | 0.1507 (0.773) | 0.9167 | 97.2% | 66.7% | 0.669/0.907/0.931 |
+| DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL | Open | 0.6778 (0.7811) | 0.1494 (0.768) | 0.9094 | 97.0% | 64.6% | 0.657/0.897/0.922 |
+| Graph-pMHC (Native) x CapHLA EL | Acad/NC | 0.6725 (0.7491) | 0.1196 (0.757) | 0.9110 | 96.7% | 66.3% | 0.659/0.784/0.927 |
+| MixMHC2pred 2.0.2 (Dash) x CapHLA EL | Acad/NC | 0.6675 (0.7801) | 0.1418 (0.763) | 0.9081 | 96.9% | 65.0% | 0.648/0.865/0.917 |
+| MixMHC2pred 2.0.2 (Dash) x DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL | Acad/NC | 0.6609 (0.7732) | 0.1495 (0.763) | 0.9053 | 97.5% | 63.1% | 0.640/0.882/0.917 |
+| NetMHCIIpan 4.3k (Alanine) x CapHLA EL | Acad/NC | 0.6571 (0.7827) | 0.1416 (0.762) | 0.9021 | 97.1% | 62.8% | 0.634/0.903/0.922 |
+| DeepMHCIIpro 1.0.2 (Alanine) x HLAIIPred | Open | 0.6546 (0.7320) | 0.1456 (0.759) | 0.9018 | 97.1% | 62.3% | 0.634/0.859/0.918 |
+| NetMHCIIpan 4.3k (Alanine) x DeepMHCIIpro 1.0.2 (Alanine) x CapHLA EL | Acad/NC | 0.6511 (0.7717) | 0.1491 (0.762) | 0.9007 | 97.7% | 60.9% | 0.627/0.904/0.922 |
+| Graph-pMHC (Native) x HLAIIPred | Acad/NC | 0.6421 (0.7233) | 0.1133 (0.744) | 0.9004 | 95.5% | 63.0% | 0.628/0.747/0.924 |
+| NetMHCIIpan 4.3k (Alanine) x MixMHC2pred 2.0.2 (Dash) x CapHLA EL | Acad/NC | 0.6420 (0.7752) | 0.1422 (0.757) | 0.8983 | 97.5% | 61.2% | 0.619/0.886/0.920 |
+| NetMHCIIpan 4.3k x MixMHC2pred 2.0.2 x DeepMHCIIpro 1.0.2 x CapHLA EL | Acad/NC | 0.6414 (0.7694) | 0.1478 (0.758) | 0.8980 | 97.7% | 60.2% | 0.618/0.888/0.918 |
+| CapHLA EL alone | MEROPS | 0.6825 (0.7460) | - | 0.9123 | 95.9% | 67.2% | 0.666/0.830/0.915 |
+| CapHLA EL x MEROPS CTSL^0.15 | MEROPS | 0.6843 (0.7544) | - | 0.9134 | 95.9% | 67.4% | 0.668/0.827/0.914 |
+| CapHLA EL x MEROPS LGMN^0.15 | MEROPS | 0.6834 (0.7515) | - | 0.9131 | 96.1% | 67.4% | 0.667/0.828/0.915 |
+| AEGIS alone | MEROPS | 0.3796 (0.5265) | - | 0.8005 | 77.0% | 36.8% | 0.366/0.487/0.641 |
+| AEGIS x MEROPS CTSL^0.15 | MEROPS | 0.3826 (0.5321) | - | 0.8040 | 76.0% | 36.9% | 0.370/0.486/0.639 |
+| AEGIS x MEROPS LGMN^0.15 | MEROPS | 0.3804 (0.5339) | - | 0.8035 | 76.2% | 36.8% | 0.367/0.488/0.637 |
+| HLAIIPred alone | MEROPS | 0.6025 (0.6691) | - | 0.8892 | 91.2% | 59.6% | 0.584/0.755/0.892 |
+| HLAIIPred x MEROPS CTSL^0.15 | MEROPS | 0.6057 (0.6756) | - | 0.8914 | 91.1% | 60.0% | 0.588/0.752/0.891 |
+| HLAIIPred x MEROPS LGMN^0.15 | MEROPS | 0.6043 (0.6697) | - | 0.8903 | 91.3% | 59.7% | 0.586/0.756/0.893 |
 
 
-**Appendix Table A7. Complete 19-Model Mechanistic Cascade vs. MS-Trained Comparison**
+**Appendix Table A8. Complete 19-Model Mechanistic Cascade vs. MS-Trained Comparison**
 
 | Model / Mechanistic Cascade | NUT Bio | Held-Out (@0.25%) | P@500 | CTAs | Somatic | PRM rho | Cys 5% |
 | --- | --- | --- | --- | --- | --- | --- | --- |
