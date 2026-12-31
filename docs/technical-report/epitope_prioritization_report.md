@@ -1,6 +1,6 @@
 # Full-Proteome MHC Epitope Prioritization Across Six Cancer Cell Lines and Three Mass Spectrometry Workflows
 
-*Living Technical Report | Synchronized with tsamerge 0.7.19  |  Updated 2026-12-31  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
+*Living Technical Report | Synchronized with tsamerge 0.7.20  |  Updated 2026-12-31  |  11.1M Class I candidate evaluations + 94,952 post-2024 human Class II evaluations*
 
 
 ## Summary
@@ -9,7 +9,7 @@ Choosing which candidate peptides to put in a cancer vaccine or T-cell therapy m
 
 To understand what actually drives ranking accuracy, we evaluated eleven Class I peptide-MHC configurations (including MHCflurry 2.5.45, NetMHCpan 4.2c and 4.2f, MHCPrime, BigMHC EL, CapHLA EL, and HLApollo) and thirteen antigen processing tools across 11,107,011 Ensembl Release 115 candidate evaluations spanning six cancer cell lines, three Data-Independent Acquisition (DIA) mass spectrometry workflows, 118 cancer-testis antigen (CTA) ligands, 40 targeted Parallel Reaction Monitoring (PRM) copy-number measurements, and 1,362 expressed somatic mutations. To benchmark MHC Class II alongside Class I on post-2024 data, we paired this with a seven-tool Class II head-to-head across 42 human mono-allelic HLA-DR, HLA-DQ, and HLA-DP alleles (94,952 evaluations), comparing CapHLA Class II, HLAIIPred, DeepMHCIIpro 1.0.2, NetMHCIIpan 4.3h and 4.3k, MixMHC2pred 2.0.2, Graph-pMHC, AEGIS, and MEROPS endolysosomal proteases.
 
-- **Unreported functional HLA loss is common and strongly distorts benchmarks:** Four of 33 germline cell-line alleles sit at the ~1%–3% false-positive floor (including COLO829 HLA-B*08:01 and HLA-C*07:06 missed by genomic LOH callers), while eleven lower-abundance alleles remain clearly active on the cell surface. Masking only the four lost alleles lifts COLO829 accuracy from 0.221 to 0.285 AUPRC and P@500 from 56.2% to 72.2%.
+- **Unreported functional HLA loss is common and strongly distorts benchmarks:** Four of 33 germline cell-line alleles sit at the ~1%–3% false-positive floor (including COLO829 HLA-B*08:01 and HLA-C*07:01, intact in DNA but transcriptionally silenced in tumor RNA and missed by genomic LOH callers), while eleven lower-abundance alleles remain active. Masking only the four lost alleles lifts COLO829 accuracy from 0.221 to 0.285 AUPRC and P@500 from 56.2% to 72.2%.
 - **Probability saturation breaks legacy formulas far more than model choice:** Raw 0–1 neural presentation probabilities cluster near 1.0, allowing abundant weak binders to swamp true top-0.01% ligands (0.051 held-out AUPRC). Rescaling the exact same MHCflurry 2.5.45 outputs via inverse percentile rank, 1/(%Rank + 0.01), accounting for lower HLA-C surface expression (0.50x), and coupling with concave log2(1 + Peptide TPM) quadruples standalone accuracy to 0.197.
 - **Architectural diversity drives Class I ensemble gains, and open-source models rival proprietary leaders:** Combining distinct architectures (flanked convolutional MHCflurry 2.5.45, flank-blind Transformer MHCPrime, and calibrated BigMHC EL, plus Pepsickle cleavage) lifts held-out accuracy from 0.197 to 0.281 proteome AUPRC (73.5% P@500) and 0.661 on somatic mutations (7/9/9 top-5/10/20 recall), beating non-commercial HLApollo on somatic neoantigens (0.650) and approaching its proteome ceiling (0.297; adding Alanine-flanked NetMHCpan 4.2f reaches 0.288 and leads P@500 at 75.9%).
 - **Protein-terminal X-padding triggers severe false-positive floods in flanked DTU models:** DTU's default X-padding for missing protein ends causes terminal peptides to dominate top false positives (49.5% in NetMHCpan 4.2c, 34.1% in 4.2f, and 80.5% in NetMHCIIpan 4.3k). Alanine terminal padding (default in mhctools >= 4.53.1) fixes Class I unconditionally (NetMHCpan 4.2f: 0.217 validation, 0.354 somatic) and eliminates NetMHCIIpan 4.3k Top-1% terminal false positives (96.3% P@1%, 0.0% terminal FPs).
@@ -65,7 +65,7 @@ All modeling decisions are locked strictly on our four unpublished NUT carcinoma
 
 ### 2.2 HLA allele provenance and cell-line haplotype architecture
 
-Every benchmark allele traces to primary published or genomic typing (Table 2). The six Class I tumor lines span 33 (cell line, allele) pairs and 23 unique alleles: all four NUT carcinoma lines follow our published JITC 2026 study (PMID 41644270), COLO829 (CVCL_1137) follows Boegel et al. (PMID 26589293) verified against matched RNA-seq and whole-genome sequencing, and HCC1395 (CVCL_1249) uses concordant Cellosaurus and local DNA HLA-HD calls.
+Every benchmark allele traces to primary published or direct long-read typing (Table 2). The six Class I tumor lines span 33 (cell line, allele) pairs and 22 unique alleles: all four NUT carcinoma lines follow our published JITC 2026 study (PMID 41644270), COLO829 (CVCL_1137) carries A*01:01:01 (homozygous), B*08:01:04, B*40:02:01, C*03:04:01, and C*07:01:01 — confirmed concordantly by PacBio HiFi whole-genome sequencing (including seven full-length intron-spanning C*07:01:01 reads and zero C*07:06:01 reads), Kinnex full-length RNA sequencing, OptiType, T1K, and Bowen-James et al. (2025, Figure 3 HLA-HD; earlier Cellosaurus and 2015 seq2HLA records miscalled C*07:06 because C*07:01 and C*07:06 share identical exons 1–4 across the entire peptide-binding groove and differ only in exons 5–6, leaving all peptide-MHC predictions identical) — and HCC1395 (CVCL_1249) uses concordant Cellosaurus and local DNA HLA-HD calls.
 
 Because baseline Class II transcription is silent or very low across all six benchmark lines (CIITA 0.07–0.28 TPM in NUT carcinoma, 0.46 TPM in COLO829, and 0.90 TPM in HCC1395) and none underwent Class II immunoprecipitation, our Class II audit draws 42 human mono-allelic alleles strictly from four 2025–2026 studies (PMIDs 40684438, 41534530, 42155283, and 42433597): 22 HLA-DR, 13 HLA-DQ, and 7 HLA-DP alleles paired 1:10 with Ensembl Release 115 decoys carrying native 3-aa flanks.
 
@@ -80,7 +80,7 @@ For reusable population-scale proteome archives in topiary (OpenVax's epitope pr
 | 10-15 | Discovery | A*02:01, A*03:01, B*27:02*, B*35:01, C*02:02, C*03:03 | B*27:02 (5/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.07 TPM) |
 | 14169 | Discovery | A*02:01, A*29:02, B*07:02, B*44:02, C*05:01, C*07:02 | None (6/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.10 TPM) |
 | PER403 | Discovery | A*02:01, A*24:02, B*08:01*, B*35:01, C*04:01, C*07:01 | B*08:01 (5/6 active) | JITC 2026 (PMID 41644270) | Silent (CIITA 0.13 TPM) |
-| COLO829 | Validation | A*01:01, B*08:01*, B*40:02, C*03:04, C*07:06* | B*08:01, C*07:06 (3/5) | PMID 26589293 + WGS/RNA | Low/untyped (0.46 TPM) |
+| COLO829 | Validation | A*01:01, B*08:01*, B*40:02, C*03:04, C*07:01* | B*08:01, C*07:01 (3/5) | Bowen-James 2025 + HiFi/Kinnex | Low/untyped (0.46 TPM) |
 | HCC1395 | Validation | A*29:02, B*08:01, B*45:01, C*06:02, C*07:01 | None (5/5 active) | Cellosaurus + DNA HLA-HD | Low (0.90 TPM; DR/DQ/DP) |
 | Class II Panel | Class II Audit | 42 alleles: 22 HLA-DR, 13 HLA-DQ, 7 HLA-DP | N/A (mono-allelic) | 4 post-2024 PMIDs | Direct Class II IP |
 | Broad Archive | Planned | 84 Class I (101+ w/ mono); 71 Class II (98 w/ mono) | Per-haplotype QC | tsarina panels + 37 lines | Per-allele + haplotype |
@@ -122,7 +122,9 @@ Tumors frequently silence individual HLA Class I alleles via chromosome 6p21 los
 
 We therefore classify every (cell line, allele) pair into three tiers using two axes among expressed strong binders (NetMHCpan 4.2c EL <= 0.10%, Peptide TPM >= 10): recovery relative to the cell line's strongest HLA-A/B allele, and recovery relative to its sister allele at the same locus (Figure 1; full 33-row table in Appendix Table A1). Across all 33 pairs, these two axes partition total MS ligand share into three non-overlapping bands:
 
-First, exactly four alleles fall into the red Lost / Near-FPR zone (<8% of best HLA-A/B AND <=32% of their same-locus sister), generating only 1.9%–3.0% of total cell MS hits (right at the ~1%–3% MS false-positive and cross-assignment floor, and 3.1x–3.5x the 1.5%–2.0% weak-binder background): COLO829 HLA-B*08:01 and HLA-C*07:06 (missed by genomic LOHHLA calling), PER403 HLA-B*08:01 (missing the canonical P5 Lys/Arg anchor), and 10-15 HLA-B*27:02 (25-fold below A*02:01 and 3.5-fold below both of its own HLA-C alleles; its residual 136 hits still retain P2 Arg, consistent with severe silencing or a ~2% subclonal fraction). Second, eleven alleles fall into the amber Low Abundance (Active) tier (<15% of best HLA-A/B while above the loss floor), accounting for 3.2%–6.7% of cell MS hits with clear canonical motifs (nine HLA-C alleles plus 14169 HLA-B*44:02 at 100% P2 Glu and 10-15 HLA-B*35:01 at 74% P2 Pro) — clearly expressed on the cell surface and retained unmasked. Third, the remaining eighteen high-abundance Active alleles generate 7.2%–68.2% of cell hits (including HCC1395 HLA-B*08:01 at 40.7%, ruling out predictor or antibody error).
+First, exactly four alleles fall into the red Lost / Near-FPR zone (<8% of best HLA-A/B AND <=32% of their same-locus sister), generating only 1.9%–3.0% of total cell MS hits (right at the ~1%–3% MS false-positive and cross-assignment floor, and 3.1x–3.5x the 1.5%–2.0% weak-binder background): COLO829 HLA-B*08:01 and HLA-C*07:01 (missed by genomic LOHHLA calling), PER403 HLA-B*08:01 (missing the canonical P5 Lys/Arg anchor), and 10-15 HLA-B*27:02 (25-fold below A*02:01 and 3.5-fold below both of its own HLA-C alleles; its residual 136 hits still retain P2 Arg, consistent with severe silencing or a ~2% subclonal fraction). Second, eleven alleles fall into the amber Low Abundance (Active) tier (<15% of best HLA-A/B while above the loss floor), accounting for 3.2%–6.7% of cell MS hits with clear canonical motifs (nine HLA-C alleles plus 14169 HLA-B*44:02 at 100% P2 Glu and 10-15 HLA-B*35:01 at 74% P2 Pro) — clearly expressed on the cell surface and retained unmasked. Third, the remaining eighteen high-abundance Active alleles generate 7.2%–68.2% of cell hits (including HCC1395 HLA-B*08:01 at 40.7%, ruling out predictor or antibody error).
+
+Direct long-read sequencing of matched tumor and normal COLO829 cells resolves why genomic LOH callers missed the lost ancestral HLA-B*08:01:04–HLA-C*07:01:01 haplotype. In PacBio HiFi whole-genome reads matching all coding exons identically, both haplotypes remain physically intact in tumor DNA (11 vs. 9 reads for B*08:01:04 vs. B*40:02:01; 11 vs. 15 reads for C*07:01:01 vs. C*03:04:01; 0 reads for C*07:06:01). In full-length Kinnex RNA, however, HLA-B*08:01:04 drops 11.6-fold from normal to tumor (7,032 to 608 full-exon reads, a 5.9-fold drop relative to sister B*40:02:01, which shifts from 3,322 to 1,700 reads), while HLA-C*07:01:01 drops to 594 reads (0.39x of C*03:04:01 at 1,506 reads, compounded by miR-148a repression). Thus COLO829 silences its B*08:01–C*07:01 haplotype transcriptionally rather than by genomic deletion, proving why functional RNA or immunopeptidomics QC is essential alongside DNA LOH calling.
 
 
 ![Figure 1 | Three-tier functional HLA status audit across all 33 (cell line, allele) pairs. Red diamonds mark the four Lost / Near-FPR alleles (1.9%–3.0% of cell hits, masked); amber points mark eleven Low Abundance (Active) alleles (3.2%–6.7% of hits, retained); blue, teal, and slate points mark eighteen high-abundance Active alleles (7.2%–68.2% of hits).](figures/fig01_allele_loh_audit.png)
@@ -297,7 +299,7 @@ Every Discovery choice generalized cleanly on held-out Biognosys timsUltra-AIP i
 
 Adding 14% calibrated BigMHC EL lifted every held-out metric further, reaching 0.281 whole-proteome AUPRC (73.5% P@500), 0.322 CTAs, and the top somatic score of 0.661 (7/9/9), beating non-commercial HLApollo on somatic neoantigens (0.650). Where academic licenses apply, adding Alanine-padded NetMHCpan 4.2f led P@500 (75.9%) and CTAs (0.336), while adding HLApollo led overall whole-proteome AUPRC (0.297).
 
-Both Discovery controls held decisively: orthogonal Pepsickle beat re-added MHCflurry Processing on every validation tier (0.254 vs. 0.242 full; 0.658 vs. 0.583 somatic), and targeted Cysteine rescue tripled top-5% Cysteine selection (0.20x to 0.71x) with minimal cost. Masking COLO829's lost HLA-B*08:01/C*07:06 haplotype alone lifted every strong model by +0.063 to +0.089 AUPRC and +14% to +22% P@500 at an unchanged 1.95-million-peptide denominator (Figure 17).
+Both Discovery controls held decisively: orthogonal Pepsickle beat re-added MHCflurry Processing on every validation tier (0.254 vs. 0.242 full; 0.658 vs. 0.583 somatic), and targeted Cysteine rescue tripled top-5% Cysteine selection (0.20x to 0.71x) with minimal cost. Masking COLO829's silenced HLA-B*08:01/C*07:01 haplotype alone lifted every strong model by +0.063 to +0.089 AUPRC and +14% to +22% P@500 at an unchanged 1.95-million-peptide denominator (Figure 17).
 
 
 **Table 5. Held-Out Validation Highlights (COLO829 Active 3 Alleles & HCC1395; Full 25-Rule Table in Appendix Table A4)**
@@ -325,9 +327,9 @@ Both Discovery controls held decisively: orthogonal Pepsickle beat re-added MHCf
 **Figure 16 |** Held-out validation across all 1,362 expressed somatic mutations in COLO829 (active 3 alleles) and HCC1395, annotated with AUPRC and top-5/10/20 recall.
 
 
-![Figure 17 | Direct impact of masking lost HLA-B*08:01 and HLA-C*07:06 on COLO829 (same 1.95M candidates), raising every ensemble by +0.063 to +0.089 AUPRC and up to +22.0% P@500.](figures/fig14b_colo829_active_allele_impact.png)
+![Figure 17 | Direct impact of masking silenced HLA-B*08:01 and HLA-C*07:01 on COLO829 (same 1.95M candidates), raising every ensemble by +0.063 to +0.089 AUPRC and up to +22.0% P@500.](figures/fig14b_colo829_active_allele_impact.png)
 
-**Figure 17 |** Direct impact of masking lost HLA-B*08:01 and HLA-C*07:06 on COLO829 (same 1.95M candidates), raising every ensemble by +0.063 to +0.089 AUPRC and up to +22.0% P@500.
+**Figure 17 |** Direct impact of masking silenced HLA-B*08:01 and HLA-C*07:01 on COLO829 (same 1.95M candidates), raising every ensemble by +0.063 to +0.089 AUPRC and up to +22.0% P@500.
 
 
 > **Section 8 takeaway.** Every Discovery choice holds without retuning: 43/43/14 MHCflurry/MHCPrime/BigMHC EL + Pepsickle leads open-source accuracy (0.281 full, 0.661 somatic), adding Alanine-flanked NetMHCpan 4.2f or HLApollo lifts proteome precision further, and masking lost alleles delivers the single largest cohort-level gain.
@@ -504,7 +506,7 @@ Table 10 summarizes the complete decision chain from initial quality control thr
 
 ### 11.1 Recommended Topiary Scoring Formulas
 
-The seven formulas below implement every locked Class I and Class II choice directly in topiary, mhctools (>= 4.55.0), orfdata (v0.85+), and tsamerge 0.7.19. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
+The seven formulas below implement every locked Class I and Class II choice directly in topiary, mhctools (>= 4.55.0), orfdata (v0.85+), and tsamerge 0.7.20. Run tsamerge proteome-report first to audit per-allele HLA loss, tryptic carryover, and Cysteine bias automatically before prioritizing candidates.
 
 
 ```python
@@ -600,7 +602,7 @@ To keep the main report airy and figure-led, the complete reference tables backi
 | COLO829 | HLA-B*08:01 | 1.17% | 5.2% | 5.2% | 424 (1.9%) | P2: L:23%, A:23% \| P9: L:84%, V:8% | Lost |
 | COLO829 | HLA-B*40:02 | 22.32% | 100.0% | 100.0% | 11,237 (50.2%) | P2: E:96%, D:4% \| P9: L:61%, V:14% | Active |
 | COLO829 | HLA-C*03:04 | 12.94% | 58.0% | 100.0% | 3,594 (16.0%) | P2: A:61%, S:16% \| P9: L:86%, V:4% | Active |
-| COLO829 | HLA-C*07:06 | 1.20% | 5.4% | 9.3% | 513 (2.3%) | P2: R:62%, Q:11% \| P9: L:54%, Y:21% | Lost |
+| COLO829 | HLA-C*07:01 | 1.20% | 5.4% | 9.3% | 513 (2.3%) | P2: R:62%, Q:11% \| P9: L:54%, Y:21% | Lost |
 | HCC1395 | HLA-A*29:02 | 7.58% | 56.4% | 100.0% | 2,563 (19.2%) | P2: L:19%, V:16% \| P9: Y:98%, F:2% | Active |
 | HCC1395 | HLA-B*08:01 | 13.43% | 100.0% | 100.0% | 5,415 (40.7%) | P2: L:38%, A:10% \| P9: L:73%, V:10% | Active |
 | HCC1395 | HLA-B*45:01 | 10.22% | 76.1% | 76.1% | 3,709 (27.8%) | P2: E:100% \| P9: A:69%, V:15% | Active |
