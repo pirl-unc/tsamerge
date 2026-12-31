@@ -217,7 +217,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         ("PER403", "HLA-B*08:01"): (8, -2, "left"),
         ("10-15", "HLA-B*27:02"): (10, -10, "left"),
         ("COLO829", "HLA-B*08:01"): (48, -2, "left"),
-        ("COLO829", "HLA-C*07:06"): (48, 8, "left"),
+        ("COLO829", "HLA-C*07:01"): (48, 8, "left"),
         # Low-abundance ACTIVE alleles (amber/orange tier)
         ("PER403", "HLA-C*07:01"): (8, -2, "left"),
         ("PER403", "HLA-C*04:01"): (8, -16, "left"),
@@ -652,7 +652,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
         xg, xl = rg["full_colo829_auprc"], rl["full_colo829_auprc"]
         ax.plot([xg, xl], [i, i], color=TEAL, linewidth=2.6, zorder=3)
         ax.scatter(xg, i, color=RED, marker="D", s=58, zorder=5, label="All 5 Germline Alleles" if i == 0 else "")
-        ax.scatter(xl, i, color=BLUE, marker="o", s=74, zorder=6, label="Active 3 Alleles (B*08:01 & C*07:06 Masked)" if i == 0 else "")
+        ax.scatter(xl, i, color=BLUE, marker="o", s=74, zorder=6, label="Active 3 Alleles (B*08:01 & C*07:01 Masked)" if i == 0 else "")
         dp500 = rl["full_colo829_p500"] - rg["full_colo829_p500"]
         ax.text(
             xl + 0.008,
@@ -666,7 +666,7 @@ def make_all_figures(data: dict[str, Any]) -> list[Path]:
     ax.set_yticks(y)
     ax.set_yticklabels([RULE_DISPLAY_MAP.get(nm, _pin_nmp(nm)) for nm in impact_names], fontsize=8.3)
     ax.set_xlabel("COLO829 Whole-Proteome AUPRC (Identical 1.95M Candidate Pool)")
-    ax.set_title("Masking Lost HLA-B*08:01 and HLA-C*07:06 Lifts Every Model on COLO829", fontweight="bold", pad=28, color=NAVY)
+    ax.set_title("Masking Lost HLA-B*08:01 and HLA-C*07:01 Lifts Every Model on COLO829", fontweight="bold", pad=28, color=NAVY)
     ax.set_xlim(0.03, 0.56)
     _clean_ax(ax, "x")
     ax.legend(bbox_to_anchor=(0.5, 1.01), loc="lower center", ncol=2, frameon=True, facecolor="white", framealpha=0.95)
